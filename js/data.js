@@ -108,6 +108,15 @@
       emblem: { initials: 'CRPF', color1: '#991b1b', color2: '#450a0a', icon: '⚔️' }
     },
     {
+      id: 'jkssb-junior-assistant', name: 'JKSSB Junior Assistant', short: 'JKSSB JA',
+      tagline: 'J&K Services Selection Board Junior Assistant type test — 35 WPM with 90% accuracy; typing carries 20 of 100 merit marks.',
+      durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 35, requiredAccuracy: 90,
+      cascading: false, backspace: 'current', freeErrorPct: 0, penaltyPerExcess: 1,
+      scoringMode: 'net-correct', passageWords: 550, meritMarks: 20,
+      languages: ['en'], testCount: 50,
+      emblem: { initials: 'JKSSB', color1: '#065f46', color2: '#022c22', icon: '🏔️' }
+    },
+    {
       id: 'cisf-hcm', name: 'CISF Head Constable (Ministerial)', short: 'CISF HCM',
       tagline: 'Central Industrial Security Force typing practice, exam pattern.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
@@ -773,6 +782,10 @@
       'The Central Reserve Police Force is deployed across the country for internal security, elections and disaster relief whenever the nation calls.',
       'A CRPF Head Constable Ministerial prepares deployment orders, movement details and company records where one missing word can change the whole meaning.'
     ],
+    'jkssb-junior-assistant': [
+      'The Jammu and Kashmir Services Selection Board recruits Junior Assistants for government departments across the Union Territory, from Jammu to Kashmir and every district in between.',
+      'A JKSSB Junior Assistant prepares official files, noting, drafts and departmental records, and the type test carries twenty marks in the final merit list.'
+    ],
     'cisf-hcm': [
       'The Central Industrial Security Force protects airports, metro stations, power plants and other vital installations of the country.',
       'A CISF Head Constable Ministerial maintains duty charts, gate passes and security registers for thousands of personnel every single day.'
@@ -877,6 +890,9 @@
       body = buildFromBank(HINDI_BANK, seed, 305);
     } else if (examId === 'extra-tough') {
       body = buildFromBank(EXTRA_TOUGH, seed, 365);
+    } else if (exam && exam.passageWords) {
+      /* JKSSB JA: 550-word passage; signature adds ~55 words on top of body. */
+      body = buildFromBank(n % 3 === 0 ? HARD : MEDIUM.concat(HARD), seed, exam.passageWords - 55);
     } else if (DEFENCE_IDS[examId]) {
       /* Medium/hard mix; later tests lean harder. */
       var bank = (n % 3 === 0) ? HARD : MEDIUM.concat(HARD);
@@ -915,6 +931,13 @@
       { level: 'medium', target: 300 },
       { level: 'hard', target: 350 }
     ];
+    if (exam && exam.passageWords) {
+      levels = [
+        { level: 'easy', target: Math.round(exam.passageWords * 0.6) },
+        { level: 'medium', target: Math.round(exam.passageWords * 0.8) },
+        { level: 'hard', target: exam.passageWords - 55 }
+      ];
+    }
     var out = {};
     levels.forEach(function (cfg) {
       var list = [];

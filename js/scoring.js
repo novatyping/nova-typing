@@ -435,6 +435,12 @@
     var freeErrorPct = options.freeErrorPct == null ? 5 : Number(options.freeErrorPct);
     var penaltyPerExcess = options.penaltyPerExcess == null ? 10 : Number(options.penaltyPerExcess);
     var backspaceCount = options.backspaceCount == null ? 0 : Number(options.backspaceCount);
+    var requiredAccuracy = options.requiredAccuracy == null ? 0 : Number(options.requiredAccuracy);
+    /* 'net-correct' (JKSSB Junior Assistant): net speed = correct words
+       per minute, every wrong/missing/extra word simply does not count,
+       no free allowance and no extra penalty; qualification also needs
+       accuracy >= requiredAccuracy (90%). */
+    var netCorrectMode = options.scoringMode === 'net-correct';
 
     var expected = tokenize(originalText);
     var typed = tokenize(typedText);
@@ -496,11 +502,12 @@
 
     // ---- Allowance, penalty, penalized flags ---------------------------
     var allowanceBasis = basis;
-    var allowedPoints = Math.floor(allowanceBasis * freeErrorPct / 100);
+    var allowedPoints = netCorrectMode ? 0 : Math.floor(allowanceBasis * freeErrorPct / 100);
     var excessPoints = Math.max(0, weightedPoints - allowedPoints);
-    var wordUnitsDeducted = excessPoints * penaltyPerExcess;
+    var wordUnitsDeducted = netCorrectMode ? wrongWords : excessPoints * penaltyPerExcess;
     var referenceAlignedUnits = allowanceBasis - extraTokens;
-    var netWordUnits = Math.max(0, referenceAlignedUnits - wordUnitsDeducted);
+    var netWordUnits = netCorrectMode ? correctWords
+      : Math.max(0, referenceAlignedUnits - wordUnitsDeducted);
 
     var allowanceLeft = allowedPoints;
     entries.forEach(function (entry) {
@@ -537,7 +544,8 @@
       expected.length, Math.ceil(requiredWpm * durationMin));
     var completedUnits = allowanceBasis - fullMistakeExpectedTokens;
     var qualified = round2(netWpm) >= requiredWpm &&
-                    completedUnits >= requiredUnits;
+                    completedUnits >= requiredUnits &&
+                    (!requiredAccuracy || round2(accuracy) >= requiredAccuracy);
 
     // ---- Mistake summary (always 9 rows) --------------------------------
     var mistakeSummary = SUMMARY_DEFS.map(function (def) {

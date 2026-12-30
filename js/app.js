@@ -177,7 +177,11 @@
       cascading: !!exam.cascading,
       backspace: exam.backspace || 'off',
       freeErrorPct: exam.freeErrorPct != null ? exam.freeErrorPct : 5,
-      penaltyPerExcess: exam.penaltyPerExcess != null ? exam.penaltyPerExcess : 10
+      penaltyPerExcess: exam.penaltyPerExcess != null ? exam.penaltyPerExcess : 10,
+      requiredAccuracy: exam.requiredAccuracy || 0,
+      scoringMode: exam.scoringMode || '',
+      passageWords: exam.passageWords || 0,
+      meritMarks: exam.meritMarks || 0
     };
   }
   /* AR Typing Platform-style passage PDF metadata (see js/pdf.js):
@@ -493,7 +497,7 @@
   route('home', function () {
     var u = user();
     var tiles = [
-      ['folders', '📁', 'Exam Folders', 'BSF · CRPF · SSC · Extra Tough'],
+      ['folders', '📁', 'Exam Folders', 'BSF · CRPF · JKSSB · SSC · Extra Tough'],
       ['daily', '🗓️', 'Daily Passages', 'Easy · Medium · Hard'],
       ['live', '🏁', 'Live Room', 'Join or create a race'],
       ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
@@ -714,8 +718,14 @@
       row('Duration', exam.durationMin + ' minutes') +
       row('Required speed', r.requiredWpm + ' WPM (' + (lang === 'hi' ? 'Hindi' : 'English') + ')') +
       row('Minimum keystrokes', S.keysFor(r.requiredWpm, exam.durationMin).toLocaleString('en-IN') + ' keys (' + S.kdphFor(r.requiredWpm).toLocaleString('en-IN') + ' KDPH)') +
-      row('Formula', '5 key depressions = 1 word') +
-      row('Free mistakes', r.freeErrorPct + '% · then −' + r.penaltyPerExcess + ' words per excess mistake') +
+      (r.passageWords ? row('Passage', 'About ' + r.passageWords + ' words (English)') : '') +
+      (r.scoringMode === 'net-correct'
+        ? row('Formula', 'Net speed = correct words ÷ minutes') +
+          row('Accuracy required', r.requiredAccuracy + '% minimum', true) +
+          row('Free mistakes', 'None — every wrong, missing or extra word does not count') +
+          (r.meritMarks ? row('Merit weight', 'Type test = ' + r.meritMarks + ' of 100 marks (written 80 + typing ' + r.meritMarks + ')') : '')
+        : row('Formula', '5 key depressions = 1 word') +
+          row('Free mistakes', r.freeErrorPct + '% · then −' + r.penaltyPerExcess + ' words per excess mistake')) +
       row('Cascading (strict)', r.cascading ? 'ON' : 'OFF', true) +
       row('Backspace', r.backspace === 'off' ? 'OFF' : r.backspace === 'current' ? 'Current word only' : 'ON', true) +
       '</div>';
@@ -924,7 +934,7 @@
       setStat('words', typed.trim() ? typed.trim().split(/\s+/).length : 0);
       if (startAt && Date.now() - lastAnalyze > 1000) {
         lastAnalyze = Date.now();
-        var a = S.analyze(cfg.text, typed, { cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm, freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess });
+        var a = S.analyze(cfg.text, typed, { cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm, freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess, requiredAccuracy: r.requiredAccuracy, scoringMode: r.scoringMode });
         setStat('net', a.netWpm.toFixed(1));
         setStat('acc', a.accuracy.toFixed(1) + '%');
       }
@@ -965,7 +975,8 @@
       var mins = timeUp ? r.durationMin : Math.max(elapsedMin(), 1 / 60);
       var result = S.analyze(cfg.text, input.value, {
         cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm,
-        freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess, backspaceCount: backspaceCount
+        freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess, backspaceCount: backspaceCount,
+        requiredAccuracy: r.requiredAccuracy, scoringMode: r.scoringMode
       });
       var attempt = {
         id: Store.uid(), userId: user().id, at: Date.now(),
@@ -1056,7 +1067,9 @@
         var label = k.replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); });
         return info(label, sc[k]);
       }).join('') + '</div>' +
-      '<p class="muted small">Net speed uses deduction for mistakes beyond the free allowance (−' + r.penaltyPerExcess + ' words per excess mistake). Accuracy uses all weighted mistake points: Error rate = weighted mistake points ÷ denominator × 100; Accuracy = 100 − error rate.</p></div>' +
+      (r.scoringMode === 'net-correct'
+        ? '<p class="muted small">JKSSB pattern: Net speed = correct words ÷ minutes. Accuracy = correct words ÷ words typed × 100. To qualify you need at least ' + r.requiredWpm + ' WPM net speed AND at least ' + r.requiredAccuracy + '% accuracy. In the real selection the type test carries ' + (r.meritMarks || 20) + ' of 100 merit marks, in proportion to net speed.</p></div>'
+        : '<p class="muted small">Net speed uses deduction for mistakes beyond the free allowance (−' + r.penaltyPerExcess + ' words per excess mistake). Accuracy uses all weighted mistake points: Error rate = weighted mistake points ÷ denominator × 100; Accuracy = 100 − error rate.</p></div>') +
 
       (res.punctuationDetail && res.punctuationDetail.length ?
         '<div class="card card-pad"><h3 class="section-title">Punctuation Detail</h3><div class="table-wrap"><table class="data-table">' +

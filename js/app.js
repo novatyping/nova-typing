@@ -10,7 +10,9 @@
   var lastResult = null, lastTestConfig = null;
   var devUnlocked = sessionStorage.getItem('nova_dev') === '1';
   var activeRoomCleanup = null; // closes the live-room channel on route change
-  var soundOn = Store.LS.get('sound', true);
+  /* Test Audio preference (exam-hall background typing sound during a
+     test). Falls back to the older header 'sound' preference. */
+  var soundOn = Store.LS.get('testAudio', Store.LS.get('sound', true));
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -194,6 +196,7 @@
   function route(name, fn) { routes[name] = fn; }
   function navigate() {
     clearTimers();
+    stopTestAudio();
     if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
     document.body.classList.remove('nova-landscape');
     var hash = location.hash.replace(/^#\/?/, '') || 'home';
@@ -257,22 +260,165 @@
     applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
   });
   var soundBtn = document.getElementById('soundBtn');
-  function applySound() { soundBtn.textContent = soundOn ? '🔊' : '🔇'; Store.LS.set('sound', soundOn); }
-  applySound();
-  soundBtn.addEventListener('click', function () { soundOn = !soundOn; applySound(); toast('Typing sound ' + (soundOn ? 'ON' : 'OFF')); });
   document.getElementById('brandVersion').textContent = 'v' + (CFG.version || '1.0.0');
-
   var audioCtx = null;
+  function ensureAudioCtx() {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+    return audioCtx;
+  }
+
+  /* ================= TEST AUDIO (background typing sound) =================
+     Owner's original feature: a 10-minute background typing sound that
+     plays along with the test, with an On/Off option. His sound file was
+     replaced by generated keyboard ambience in the Space app (v8.8), but
+     the website port only kept a small header key-click icon, so the
+     option was nowhere visible on the test screens. Restored here:
+     a clearly labelled "Test Audio: On/Off" toggle on the test setup
+     screen AND the typing screen (header speaker controls the same
+     preference), and WebAudio-generated exam-hall keyboard ambience —
+     several virtual typists around the student — for the whole test.
+     No external audio file is needed. Preference is remembered. */
+  var testAudio = null; // { master, timer, roomSrc } while ambience plays
+  function testAudioBtnHtml() {
+    return '<button type="button" class="chip test-audio-btn' + (soundOn ? ' active' : '') +
+      '" data-test-audio aria-pressed="' + (soundOn ? 'true' : 'false') +
+      '" title="Background exam-hall typing sound during the test">' +
+      (soundOn ? '🔊 Test Audio: ON' : '🔇 Test Audio: OFF') + '</button>';
+  }
+  function applySound() {
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    soundBtn.title = 'Test audio ' + (soundOn ? 'ON' : 'OFF') + ' — background typing sound during the test';
+    Store.LS.set('testAudio', soundOn);
+    Store.LS.set('sound', soundOn); // older key, kept in sync
+    $all('[data-test-audio]').forEach(function (b) {
+      b.textContent = soundOn ? '🔊 Test Audio: ON' : '🔇 Test Audio: OFF';
+      b.classList.toggle('active', !!soundOn);
+      b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    });
+  }
+  function setSound(on, preview) {
+    soundOn = !!on;
+    applySound();
+    if (!soundOn) stopTestAudio();
+    else if (preview || document.getElementById('typingInput')) startTestAudio();
+    toast('Test audio ' + (soundOn ? 'ON — exam-hall typing sound will play during the test' : 'OFF'));
+  }
+  function bindTestAudio() {
+    $all('[data-test-audio]').forEach(function (btn) {
+      if (btn._testAudioBound) return; btn._testAudioBound = true;
+      btn.addEventListener('click', function () { setSound(!soundOn, true); });
+    });
+  }
+  applySound();
+  soundBtn.addEventListener('click', function () { setSound(!soundOn, false); });
+
+  function startTestAudio() {
+    if (!soundOn || testAudio) return;
+    try {
+      var ctx = ensureAudioCtx();
+      var master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, ctx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 0.6);
+      master.connect(ctx.destination);
+
+      /* Shared noise buffer for every key click. */
+      var len = ctx.sampleRate;
+      var noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var data = noiseBuf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+      /* Very low room tone under the keyboards. */
+      var roomSrc = ctx.createBufferSource(); roomSrc.buffer = noiseBuf; roomSrc.loop = true;
+      var roomFilter = ctx.createBiquadFilter(); roomFilter.type = 'lowpass'; roomFilter.frequency.value = 320;
+      var roomGain = ctx.createGain(); roomGain.gain.value = 0.012;
+      roomSrc.connect(roomFilter); roomFilter.connect(roomGain); roomGain.connect(master);
+      roomSrc.start();
+
+      function keySound(when, typist) {
+        /* Short filtered noise burst = key strike, plus a soft thock. */
+        var src = ctx.createBufferSource(); src.buffer = noiseBuf;
+        src.playbackRate.value = 0.9 + Math.random() * 0.35;
+        var bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.value = typist.tone * (0.85 + Math.random() * 0.4); bp.Q.value = 0.9;
+        var g = ctx.createGain();
+        var peak = typist.level * (0.65 + Math.random() * 0.7);
+        g.gain.setValueAtTime(peak, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
+        var out = g;
+        if (ctx.createStereoPanner) {
+          var pan = ctx.createStereoPanner();
+          pan.pan.value = Math.max(-0.85, Math.min(0.85, typist.pan + (Math.random() - 0.5) * 0.08));
+          g.connect(pan); out = pan;
+        }
+        src.connect(bp); bp.connect(g); out.connect(master);
+        src.start(when, Math.random() * 0.8, 0.09);
+        var o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = 170 + Math.random() * 130;
+        og.gain.setValueAtTime(peak * 0.35, when);
+        og.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+        o.connect(og); og.connect(master);
+        o.start(when); o.stop(when + 0.06);
+      }
+
+      /* Virtual typists around the hall: word bursts, then a pause,
+         each at its own speed, distance (level) and side (pan). */
+      var typists = [];
+      for (var t = 0; t < 6; t++) {
+        typists.push({
+          pan: -0.75 + t * 0.3 + (Math.random() - 0.5) * 0.12,
+          level: 0.028 + Math.random() * 0.045,
+          tone: 1500 + Math.random() * 1900,
+          speed: 0.16 + Math.random() * 0.14, // seconds per key in a burst
+          burst: 0,
+          next: ctx.currentTime + Math.random() * 0.8
+        });
+      }
+      var timer = setInterval(function () {
+        if (!testAudio) return;
+        var horizon = ctx.currentTime + 0.3;
+        typists.forEach(function (typist) {
+          while (typist.next < horizon) {
+            keySound(Math.max(typist.next, ctx.currentTime), typist);
+            if (typist.burst > 0) {
+              typist.burst--;
+              typist.next += typist.speed * (0.55 + Math.random() * 0.9);
+            } else {
+              typist.burst = 3 + Math.floor(Math.random() * 7); // a word
+              typist.next += 0.35 + Math.random() * 1.5; // think / read pause
+            }
+          }
+        });
+      }, 110);
+      testAudio = { master: master, timer: timer, roomSrc: roomSrc };
+    } catch (e) { testAudio = null; }
+  }
+  function stopTestAudio() {
+    if (!testAudio) return;
+    var a = testAudio; testAudio = null;
+    clearInterval(a.timer);
+    try {
+      var ctx = audioCtx, now = ctx ? ctx.currentTime : 0;
+      a.master.gain.cancelScheduledValues(now);
+      a.master.gain.setValueAtTime(Math.max(a.master.gain.value, 0.0001), now);
+      a.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      setTimeout(function () {
+        try { a.roomSrc.stop(); } catch (e) {}
+        try { a.master.disconnect(); } catch (e) {}
+      }, 380);
+    } catch (e) {}
+  }
+
   function keyClick() {
     if (!soundOn) return;
     try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      var ctx = ensureAudioCtx();
+      var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'square'; o.frequency.value = 1400 + Math.random() * 500;
-      g.gain.setValueAtTime(0.015, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.04);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + 0.045);
+      g.gain.setValueAtTime(0.015, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.04);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.045);
     } catch (e) {}
   }
 
@@ -626,7 +772,8 @@
       '<button class="chip' + (mode === 'screen' ? ' active' : '') + '" id="modeScreen">🖥️ Screen-to-Screen</button>' +
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
-      '<div class="row row-wrap">' + landscapeBtnHtml() + '</div>' +
+      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + '</div>' +
+      '<p class="muted small">🔊 <strong>Test Audio</strong> — background exam-hall typing sound plays along with the full test, like candidates typing around you. Keep it ON for real-exam pressure, or turn it OFF. Your choice is remembered.</p>' +
       '<div class="row row-wrap">' +
       '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
       '<button class="btn btn-ghost" id="setupPrint">🖨️ Print Passage</button>' +
@@ -644,6 +791,7 @@
     $('#setupPrint').addEventListener('click', function () { printPassage(cfg.title, cfg.text, setupMeta); });
     $('#setupStart').addEventListener('click', function () { runTest(cfg, r, mode); });
     bindLandscape();
+    bindTestAudio();
     window.scrollTo(0, 0);
   }
 
@@ -655,7 +803,7 @@
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = null, finished = false, backspaceCount = 0, lastAnalyze = 0;
 
-    app.innerHTML = '<section class="page typing-wrap" data-landscape-target><div class="row row-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1><span class="spacer"></span>' + landscapeBtnHtml() + '</div>' +
+    app.innerHTML = '<section class="page typing-wrap" data-landscape-target><div class="row row-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1><span class="spacer"></span>' + testAudioBtnHtml() + landscapeBtnHtml() + '</div>' +
       '<div class="stats-bar">' +
       liveStat('time', 'Time', fmtTime(totalSec)) + liveStat('gross', 'Gross WPM', '0') +
       liveStat('net', 'Net WPM', '0') + liveStat('acc', 'Accuracy', '100%') +
@@ -674,6 +822,8 @@
       '<button class="btn btn-primary" id="submitBtn">Submit Test</button></div></section>';
 
     bindLandscape();
+    bindTestAudio();
+    startTestAudio(); // exam-hall ambience for the whole test (if ON)
     var input = $('#typingInput'), box = $('#passageBox');
     var wordEls = $all('.word', box);
     function focusInput() { input.focus({ preventScroll: true }); }
@@ -728,7 +878,7 @@
     }
 
     input.addEventListener('input', function () {
-      if (!startAt && input.value.length) startAt = Date.now();
+      if (!startAt && input.value.length) { startAt = Date.now(); startTestAudio(); }
       render();
     });
 
@@ -754,6 +904,7 @@
       if (finished) return; finished = true;
       document.removeEventListener('keydown', focusOnce);
       clearTimers();
+      stopTestAudio();
       var mins = timeUp ? r.durationMin : Math.max(elapsedMin(), 1 / 60);
       var result = S.analyze(cfg.text, input.value, {
         cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm,

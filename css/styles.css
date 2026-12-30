@@ -169,6 +169,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 }
 .icon-btn:hover{transform:translateY(-2px);background:var(--surface-2);border-color:var(--border-strong)}
 .icon-btn:active{transform:translateY(0) scale(.97)}
+.icon-btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.share-btn{cursor:pointer}
+.share-btn svg{width:21px;height:21px;display:block}
 .container{position:relative;z-index:1;width:100%;max-width:1100px;margin:0 auto;padding:clamp(18px,4vw,36px) clamp(14px,4vw,28px) 110px}
 .page{animation:fadeUp .55s cubic-bezier(.22,.9,.32,1) both}
 .page-title{font-size:clamp(1.75rem,5vw,2.6rem);font-weight:900;margin-bottom:.35rem}
@@ -572,8 +575,6 @@ html[data-theme="light"] .modal{background:#fff}
 .social-text small{font-size:.76rem;font-weight:750;opacity:.92}
 .social-soon{filter:saturate(.35);opacity:.72;cursor:default;border-style:dashed}
 .social-soon:hover{transform:none;filter:saturate(.35)}
-.social-card .section-title{margin-top:0}
-.social-card .social-row{margin-bottom:2px}
 @media (max-width:560px){
   .social-row{gap:9px}
   .social-btn{flex:1 1 30%;min-width:96px;padding:8px 9px;gap:7px;justify-content:center;text-align:center}

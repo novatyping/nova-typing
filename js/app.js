@@ -10,8 +10,8 @@
   var lastResult = null, lastTestConfig = null;
   var devUnlocked = sessionStorage.getItem('nova_dev') === '1';
   var activeRoomCleanup = null; // closes the live-room channel on route change
-  /* Test Audio preference (exam-hall background typing sound during a
-     test). Falls back to the older header 'sound' preference. */
+  /* Test Audio preference (owner's own 10-minute typing sound file
+     during a test). Falls back to the older header 'sound' preference. */
   var soundOn = Store.LS.get('testAudio', Store.LS.get('sound', true));
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -30,6 +30,51 @@
   function userName() { var u = user(); return u ? u.name : 'Aspirant'; }
   function isLoggedIn() { return !!user(); }
   function isOwner() { return !!(Store.isOwner && Store.isOwner(user())); }
+
+  /* ================= SOCIAL LINKS (YouTube / Telegram / WhatsApp) =====
+     Three separate, clearly labelled brand buttons — never mixed up:
+     YouTube (red) opens YouTube, Telegram (blue) opens Telegram,
+     WhatsApp (green) opens WhatsApp. Links come from the owner-managed
+     settings (Profile → Social Links, owner account only); students
+     fetch the latest links on load. Empty link = "Coming soon". */
+  var SOCIAL_DEFS = [
+    { key: 'youtube', label: 'YouTube', sub: 'Watch lectures',
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 8.8v6.4L15.5 12z" fill="#fff"/></svg>' },
+    { key: 'telegram', label: 'Telegram', sub: 'Join channel',
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#229ed9"/><path d="M17.8 6.6 6.4 11.1c-.8.3-.8 1.4.1 1.7l2.9.9 1.1 3.4c.2.7 1.1.9 1.7.3l1.6-1.6 3 2.2c.6.5 1.6.1 1.7-.7l1.2-9.4c.1-.9-.8-1.6-1.9-1.3zM9.7 13.4l7-4.4c.2-.1.4.2.2.3l-6 5.4-.2 2.1-1-3.4z" fill="#fff"/></svg>' },
+    { key: 'whatsapp', label: 'WhatsApp', sub: 'Chat with us',
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#25d366"/><path d="M12 5.2A6.7 6.7 0 0 0 6.1 15L5 18.8l3.9-1A6.8 6.8 0 1 0 12 5.2zm3.4 9.5c-.1.4-.8.8-1.2.8-.3 0-.7.2-2.3-.5-2-.8-3.2-2.8-3.3-2.9-.1-.1-.8-1.1-.8-2s.5-1.4.7-1.6c.2-.2.4-.2.6-.2h.4c.1 0 .3 0 .5.4l.7 1.7c.1.2.1.3 0 .5l-.3.5-.3.4c-.1.1-.2.3-.1.5.1.2.6 1 1.3 1.6.9.8 1.6 1 1.9 1.1.2.1.4.1.5-.1l.7-.9c.2-.2.3-.2.6-.1l1.6.8c.3.1.5.2.5.3 0 .1 0 .5-.1.8z" fill="#fff"/></svg>' }
+  ];
+  var socialLinks = Store.socialLinks ? Store.socialLinks()
+    : { youtube: CFG.youtube || '', telegram: CFG.telegram || '', whatsapp: CFG.whatsapp || '' };
+  function socialBtnHtml(def) {
+    var url = socialLinks[def.key] || '';
+    var inner = '<span class="social-icon">' + def.icon + '</span>' +
+      '<span class="social-text"><strong>' + def.label + '</strong><small>' +
+      (url ? def.sub : 'Coming soon') + '</small></span>';
+    if (!url) {
+      return '<span class="social-btn social-' + def.key + ' social-soon" role="img" ' +
+        'aria-label="' + def.label + ' coming soon" title="' + def.label + ' coming soon">' + inner + '</span>';
+    }
+    return '<a class="social-btn social-' + def.key + '" href="' + esc(url) + '" target="_blank" rel="noopener" ' +
+      'aria-label="Open Nova Typing on ' + def.label + '" title="Open ' + def.label + '">' + inner + '</a>';
+  }
+  function socialRowHtml() {
+    return SOCIAL_DEFS.map(socialBtnHtml).join('');
+  }
+  /* Refresh every social row on the page (footer, Home, About, owner
+     preview) from the current links. */
+  function renderSocialLinks() {
+    $all('[data-social-row]').forEach(function (row) { row.innerHTML = socialRowHtml(); });
+  }
+  function refreshSocialLinks() {
+    if (!Store.fetchSocialLinks) { renderSocialLinks(); return Promise.resolve(socialLinks); }
+    return Store.fetchSocialLinks().then(function (links) {
+      if (links) socialLinks = links;
+      renderSocialLinks();
+      return socialLinks;
+    }).catch(function () { renderSocialLinks(); return socialLinks; });
+  }
 
   /* Landscape Full Screen for mobile typing: fullscreen + orientation
      lock where the browser allows it, wide layout + rotate hint as the
@@ -268,27 +313,26 @@
     return audioCtx;
   }
 
-  /* ================= TEST AUDIO (background typing sound) =================
-     Owner's original feature: a 10-minute background typing sound that
-     plays along with the test, with an On/Off option. His sound file was
-     replaced by generated keyboard ambience in the Space app (v8.8), but
-     the website port only kept a small header key-click icon, so the
-     option was nowhere visible on the test screens. Restored here:
-     a clearly labelled "Test Audio: On/Off" toggle on the test setup
-     screen AND the typing screen (header speaker controls the same
-     preference), and WebAudio-generated exam-hall keyboard ambience —
-     several virtual typists around the student — for the whole test.
-     No external audio file is needed. Preference is remembered. */
-  var testAudio = null; // { master, timer, roomSrc } while ambience plays
+  /* ================= TEST AUDIO (owner's own 10-minute file) ========
+     Owner correction: "But test audio mane jo send ki thii wahi hona
+     chahyea" — the test audio is HIS sent file, not generated ambience.
+     audio/test-audio.mp3 is that exact recording (full 10:13, compressed
+     to 64 kbps for the website, content unchanged). It plays during the
+     test when the toggle is ON, loops if a test runs longer, can be
+     switched on/off mid-test (resumes where it paused), and stops +
+     rewinds on finish / Back / route change. The small key-click sound
+     below stays separate. Preference is remembered. */
+  var testAudioEl = null;   // the <audio> element, created on first use
+  var testAudioFailed = false;
   function testAudioBtnHtml() {
     return '<button type="button" class="chip test-audio-btn' + (soundOn ? ' active' : '') +
       '" data-test-audio aria-pressed="' + (soundOn ? 'true' : 'false') +
-      '" title="Background exam-hall typing sound during the test">' +
+      '" title="Owner ki 10-minute typing audio test ke saath chalegi">' +
       (soundOn ? '🔊 Test Audio: ON' : '🔇 Test Audio: OFF') + '</button>';
   }
   function applySound() {
     soundBtn.textContent = soundOn ? '🔊' : '🔇';
-    soundBtn.title = 'Test audio ' + (soundOn ? 'ON' : 'OFF') + ' — background typing sound during the test';
+    soundBtn.title = 'Test audio ' + (soundOn ? 'ON' : 'OFF') + ' — 10-minute typing sound during the test';
     Store.LS.set('testAudio', soundOn);
     Store.LS.set('sound', soundOn); // older key, kept in sync
     $all('[data-test-audio]').forEach(function (b) {
@@ -300,9 +344,9 @@
   function setSound(on, preview) {
     soundOn = !!on;
     applySound();
-    if (!soundOn) stopTestAudio();
+    if (!soundOn) stopTestAudio(false); // pause, keep position for resume
     else if (preview || document.getElementById('typingInput')) startTestAudio();
-    toast('Test audio ' + (soundOn ? 'ON — exam-hall typing sound will play during the test' : 'OFF'));
+    toast('Test audio ' + (soundOn ? 'ON — 10-minute typing sound will play during the test' : 'OFF'));
   }
   function bindTestAudio() {
     $all('[data-test-audio]').forEach(function (btn) {
@@ -314,98 +358,33 @@
   soundBtn.addEventListener('click', function () { setSound(!soundOn, false); });
 
   function startTestAudio() {
-    if (!soundOn || testAudio) return;
+    if (!soundOn) return;
     try {
-      var ctx = ensureAudioCtx();
-      var master = ctx.createGain();
-      master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 0.6);
-      master.connect(ctx.destination);
-
-      /* Shared noise buffer for every key click. */
-      var len = ctx.sampleRate;
-      var noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-      var data = noiseBuf.getChannelData(0);
-      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
-      /* Very low room tone under the keyboards. */
-      var roomSrc = ctx.createBufferSource(); roomSrc.buffer = noiseBuf; roomSrc.loop = true;
-      var roomFilter = ctx.createBiquadFilter(); roomFilter.type = 'lowpass'; roomFilter.frequency.value = 320;
-      var roomGain = ctx.createGain(); roomGain.gain.value = 0.012;
-      roomSrc.connect(roomFilter); roomFilter.connect(roomGain); roomGain.connect(master);
-      roomSrc.start();
-
-      function keySound(when, typist) {
-        /* Short filtered noise burst = key strike, plus a soft thock. */
-        var src = ctx.createBufferSource(); src.buffer = noiseBuf;
-        src.playbackRate.value = 0.9 + Math.random() * 0.35;
-        var bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-        bp.frequency.value = typist.tone * (0.85 + Math.random() * 0.4); bp.Q.value = 0.9;
-        var g = ctx.createGain();
-        var peak = typist.level * (0.65 + Math.random() * 0.7);
-        g.gain.setValueAtTime(peak, when);
-        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
-        var out = g;
-        if (ctx.createStereoPanner) {
-          var pan = ctx.createStereoPanner();
-          pan.pan.value = Math.max(-0.85, Math.min(0.85, typist.pan + (Math.random() - 0.5) * 0.08));
-          g.connect(pan); out = pan;
-        }
-        src.connect(bp); bp.connect(g); out.connect(master);
-        src.start(when, Math.random() * 0.8, 0.09);
-        var o = ctx.createOscillator(), og = ctx.createGain();
-        o.type = 'sine'; o.frequency.value = 170 + Math.random() * 130;
-        og.gain.setValueAtTime(peak * 0.35, when);
-        og.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
-        o.connect(og); og.connect(master);
-        o.start(when); o.stop(when + 0.06);
-      }
-
-      /* Virtual typists around the hall: word bursts, then a pause,
-         each at its own speed, distance (level) and side (pan). */
-      var typists = [];
-      for (var t = 0; t < 6; t++) {
-        typists.push({
-          pan: -0.75 + t * 0.3 + (Math.random() - 0.5) * 0.12,
-          level: 0.028 + Math.random() * 0.045,
-          tone: 1500 + Math.random() * 1900,
-          speed: 0.16 + Math.random() * 0.14, // seconds per key in a burst
-          burst: 0,
-          next: ctx.currentTime + Math.random() * 0.8
+      if (!testAudioEl) {
+        testAudioEl = new Audio(CFG.testAudio || 'audio/test-audio.mp3');
+        testAudioEl.loop = true;          // test 10 min se lamba ho to dobara chalegi
+        testAudioEl.preload = 'auto';
+        testAudioEl.volume = 0.9;
+        testAudioEl.addEventListener('error', function () {
+          if (!testAudioFailed) { testAudioFailed = true; toast('Test audio file load nahi ho saki — internet check karein.'); }
         });
       }
-      var timer = setInterval(function () {
-        if (!testAudio) return;
-        var horizon = ctx.currentTime + 0.3;
-        typists.forEach(function (typist) {
-          while (typist.next < horizon) {
-            keySound(Math.max(typist.next, ctx.currentTime), typist);
-            if (typist.burst > 0) {
-              typist.burst--;
-              typist.next += typist.speed * (0.55 + Math.random() * 0.9);
-            } else {
-              typist.burst = 3 + Math.floor(Math.random() * 7); // a word
-              typist.next += 0.35 + Math.random() * 1.5; // think / read pause
-            }
-          }
-        });
-      }, 110);
-      testAudio = { master: master, timer: timer, roomSrc: roomSrc };
-    } catch (e) { testAudio = null; }
+      if (testAudioEl.paused) {
+        var pr = testAudioEl.play();
+        /* Autoplay blocked ho to pehle keystroke par dobara try hoga
+           (typing screen first keystroke par startTestAudio bulata hai). */
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+    } catch (e) {}
   }
-  function stopTestAudio() {
-    if (!testAudio) return;
-    var a = testAudio; testAudio = null;
-    clearInterval(a.timer);
+  /* stopTestAudio() = finish/Back/route change: pause + rewind.
+     stopTestAudio(false) = toggle OFF mid-test: pause only, taake
+     dobara ON karne par wahin se resume ho. */
+  function stopTestAudio(reset) {
+    if (!testAudioEl) return;
     try {
-      var ctx = audioCtx, now = ctx ? ctx.currentTime : 0;
-      a.master.gain.cancelScheduledValues(now);
-      a.master.gain.setValueAtTime(Math.max(a.master.gain.value, 0.0001), now);
-      a.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-      setTimeout(function () {
-        try { a.roomSrc.stop(); } catch (e) {}
-        try { a.master.disconnect(); } catch (e) {}
-      }, 380);
+      testAudioEl.pause();
+      if (reset !== false) testAudioEl.currentTime = 0;
     } catch (e) {}
   }
 
@@ -459,10 +438,14 @@
       '<a class="profile-pill" href="#/profile">' + (u && u.avatar ? '<img class="avatar" src="' + esc(u.avatar) + '" alt="">' : '<span class="avatar">' + esc(userName().charAt(0).toUpperCase()) + '</span>') +
       esc(u ? u.name : 'Login / Profile') + ' · My Profile →</a></div></div>' +
       '<div id="homeNotice"></div>' +
+      '<div class="card card-pad social-card"><h2 class="section-title">Join Nova Typing</h2>' +
+      '<p class="muted small">Har button apni app kholega — YouTube par lectures, Telegram channel par updates, WhatsApp par chat.</p>' +
+      '<div class="social-row" data-social-row></div></div>' +
       '<h2 class="section-title">All Features — everything is here, nothing removed ✅</h2><div class="grid-tiles">' +
       tiles.map(function (t) {
         return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
       }).join('') + '</div></section>';
+    renderSocialLinks();
     Store.fetchNotice().then(function (n) {
       var el = $('#homeNotice');
       if (el && n && n.title) {
@@ -773,7 +756,7 @@
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
       '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + '</div>' +
-      '<p class="muted small">🔊 <strong>Test Audio</strong> — background exam-hall typing sound plays along with the full test, like candidates typing around you. Keep it ON for real-exam pressure, or turn it OFF. Your choice is remembered.</p>' +
+      '<p class="muted small">🔊 <strong>Test Audio</strong> — 10-minute typing sound plays along with the full test, like candidates typing around you. Keep it ON for real-exam pressure, or turn it OFF. Your choice is remembered.</p>' +
       '<div class="row row-wrap">' +
       '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
       '<button class="btn btn-ghost" id="setupPrint">🖨️ Print Passage</button>' +
@@ -823,7 +806,7 @@
 
     bindLandscape();
     bindTestAudio();
-    startTestAudio(); // exam-hall ambience for the whole test (if ON)
+    startTestAudio(); // owner's 10-minute file for the whole test (if ON)
     var input = $('#typingInput'), box = $('#passageBox');
     var wordEls = $all('.word', box);
     function focusInput() { input.focus({ preventScroll: true }); }
@@ -1344,9 +1327,31 @@
           '<div class="field"><label class="label">Notice message</label><textarea class="textarea" id="ownerNoticeBody" rows="3" placeholder="Notice message for all students…"></textarea></div>' +
           '<div class="row row-wrap"><button class="btn btn-primary" id="ownerPostNotice">📢 Post New Notice</button>' +
           '<button class="btn btn-ghost" id="ownerEditNotice">✏️ Save Edit (current)</button>' +
-          '<button class="btn btn-danger" id="ownerDeleteNotice">🗑️ Delete Current Notice</button></div></div>'
+          '<button class="btn btn-danger" id="ownerDeleteNotice">🗑️ Delete Current Notice</button></div>'
+        : '') +
+
+      /* Owner Social Links manager: only the owner account sees this.
+         YouTube / Telegram / WhatsApp links students tap on Home,
+         About and the footer are handled from here. */
+      (isOwner()
+        ? '<div class="card card-pad owner-social"><h2 class="section-title">🔗 Social Links (Owner Only)</h2>' +
+          '<p class="muted small">Only your account (' + esc(u.email) + ') can handle these three links. ' +
+          'Student jis button par tap karega wahi app khulegi — YouTube, Telegram ya WhatsApp. ' +
+          'Koi field khaali chhodo to woh button “Coming soon” dikhayega.</p>' +
+          '<div class="field"><label class="label">▶️ YouTube URL ya @handle</label>' +
+          '<input class="input" id="ownerSocialYoutube" inputmode="url" autocomplete="off" placeholder="@upcominghcm ya https://youtube.com/@upcominghcm" value="' + esc(socialLinks.youtube || '') + '"></div>' +
+          '<div class="field"><label class="label">✈️ Telegram URL ya @channel</label>' +
+          '<input class="input" id="ownerSocialTelegram" inputmode="url" autocomplete="off" placeholder="@novatypingtelegramchannel ya https://t.me/novatypingtelegramchannel" value="' + esc(socialLinks.telegram || '') + '"></div>' +
+          '<div class="field"><label class="label">💬 WhatsApp number ya wa.me link</label>' +
+          '<input class="input" id="ownerSocialWhatsapp" inputmode="tel" autocomplete="off" placeholder="919876543210 ya https://wa.me/919876543210" value="' + esc(socialLinks.whatsapp || '') + '">' +
+          '<p class="muted small">Sirf 10-digit mobile number likho to country code 91 khud lag jayega. Khaali = WhatsApp Coming soon.</p></div>' +
+          '<div class="row row-wrap"><button class="btn btn-primary" id="ownerSaveSocial">💾 Save Social Links</button></div>' +
+          '<p class="muted small" id="ownerSocialStatus" role="status"></p>' +
+          '<h3 class="section-title">Preview — students ko aisa dikhega</h3>' +
+          '<div class="social-row" data-social-row></div></div>'
         : '') +
       '</section>';
+    renderSocialLinks();
     $('#logoutBtn').addEventListener('click', function () {
       Store.logout().then(function () { toast('Logged out. See you soon!'); location.hash = '#/login'; });
     });
@@ -1410,6 +1415,53 @@
           $('#ownerNoticeTitle').value = ''; $('#ownerNoticeBody').value = '';
           toast('Current notice deleted.');
         }).catch(function (err) { toast(err.message || 'Notice could not be deleted.'); });
+      });
+
+      /* Social Links manager: load the latest saved links into the
+         fields (without overwriting anything the owner already typed),
+         then Save validates/normalizes and stores them for students. */
+      var socialFields = {
+        youtube: $('#ownerSocialYoutube'),
+        telegram: $('#ownerSocialTelegram'),
+        whatsapp: $('#ownerSocialWhatsapp')
+      };
+      var socialInitial = {
+        youtube: socialFields.youtube.value,
+        telegram: socialFields.telegram.value,
+        whatsapp: socialFields.whatsapp.value
+      };
+      function fillSocialFields(links, force) {
+        ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
+          if (!socialFields[k]) return;
+          if (force || socialFields[k].value === socialInitial[k]) {
+            socialFields[k].value = links[k] || '';
+            socialInitial[k] = socialFields[k].value;
+          }
+        });
+      }
+      refreshSocialLinks().then(function (links) { fillSocialFields(links, false); });
+      $('#ownerSaveSocial').addEventListener('click', function () {
+        var btn = $('#ownerSaveSocial'), status = $('#ownerSocialStatus');
+        btn.disabled = true;
+        Store.saveSocialLinks({
+          youtube: socialFields.youtube.value,
+          telegram: socialFields.telegram.value,
+          whatsapp: socialFields.whatsapp.value
+        }).then(function (r) {
+          socialLinks = r.links;
+          fillSocialFields(r.links, true);
+          renderSocialLinks(); // footer + preview update immediately
+          if (r.cloud) {
+            status.textContent = '✅ Saved — ab har student ko yehi links milenge.';
+            toast('Social links saved — all students will see them.');
+          } else {
+            status.textContent = '⚠️ ' + r.warning;
+            toast('Social links saved on this device only.');
+          }
+        }).catch(function (err) {
+          status.textContent = '⚠️ ' + (err.message || 'Social links could not be saved.');
+          toast(err.message || 'Social links could not be saved.');
+        }).then(function () { btn.disabled = false; });
       });
     }
   }
@@ -2476,7 +2528,7 @@
       (Store.supabaseConfigured() ? 'Supabase connected (cloud login/rooms).' : 'Local mode — add Supabase keys in js/config.js for cloud login, notices for all users, and real live rooms.') + '</p>' +
       '<div class="stat-grid" id="devStats"><div class="stat-card"><div class="stat-label">Loading…</div></div></div>' +
       '<div class="card card-pad"><h3 class="section-title">📢 Notice Board</h3>' +
-      '<p class="muted">Notice sirf owner account se control hota hai — apni Profile mein <strong>Notice Control</strong> se post / edit / delete karein. Students ko sirf current notice dikhta hai.</p>' +
+      '<p class="muted">Notice aur YouTube/Telegram/WhatsApp links sirf owner account se control hote hain — apni Profile mein <strong>Notice Control</strong> aur <strong>Social Links</strong> se handle karein. Students ko sirf current notice aur wahi links dikhte hain.</p>' +
       '<a class="btn btn-primary" href="#/profile">Open My Profile</a></div>' +
       '<div class="card card-pad"><h3 class="section-title">🛠️ Maintenance Mode</h3>' +
       '<label class="toggle"><input type="checkbox" id="maintOn" ' + (maint.on ? 'checked' : '') + '> Maintenance ON (students see maintenance page)</label>' +
@@ -2507,9 +2559,10 @@
       'Hindi 30 WPM = 9,000 KDPH (1,500 keys). Mistakes up to 5% are free; each excess mistake deducts 10 words.</p>' +
       '<p><strong>Install:</strong> open this website in Chrome and tap “Add to Home screen” / “Install app”.</p>' +
       '<p>Developer: <strong>' + esc(CFG.developer) + '</strong></p>' +
-      '<div class="row row-wrap"><a class="btn btn-primary" href="' + esc(CFG.youtube) + '" target="_blank" rel="noopener">▶️ YouTube</a>' +
-      '<a class="btn btn-ghost" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">✈️ Telegram Channel</a>' +
-      '<button class="btn btn-ghost" id="shareSite">📤 Share Nova Typing</button></div></div></section>';
+      '<h3 class="section-title">Join Nova Typing</h3>' +
+      '<div class="social-row social-row-left" data-social-row></div>' +
+      '<div class="row row-wrap"><button class="btn btn-ghost" id="shareSite">📤 Share Nova Typing</button></div></div></section>';
+    renderSocialLinks();
     $('#shareSite').addEventListener('click', function () {
       var text = 'Nova Typing — free typing tests for BSF HCM, CRPF HCM, SSC. Practice here: ' + location.origin + location.pathname;
       if (navigator.share) navigator.share({ title: 'Nova Typing', text: text }).catch(function () {});
@@ -2547,6 +2600,8 @@
   }
   /* If the student arrived from an email password-reset link, establish
      the recovery session first, then route (to #/reset-password). */
+  renderSocialLinks();       // footer buttons with cached/default links
+  refreshSocialLinks();      // then latest owner-saved links for students
   Store.handleRecoveryRedirect().then(function () {
     navigate();
     if (window.hideNovaSplash) window.hideNovaSplash();

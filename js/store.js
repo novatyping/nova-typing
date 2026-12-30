@@ -117,6 +117,103 @@
     return !!(u && ownerEmail() && String(u.email || '').trim().toLowerCase() === ownerEmail());
   }
 
+  /* ---------- social links (owner-managed) ----------
+     Defaults come from js/config.js. The owner account can replace all
+     three links from Profile; they are stored in Supabase site_settings
+     (key/value) so every student fetches the latest links on load.
+     Until the updated schema.sql has been run (site_settings table
+     missing), saving falls back to this device's localStorage and the
+     UI says so clearly. Empty value = "Coming soon" for that button. */
+  var SOCIAL_KEYS = { youtube: 'social_youtube', telegram: 'social_telegram', whatsapp: 'social_whatsapp' };
+  function socialError(label, hint) {
+    return new Error(label + ' link sahi nahi hai. ' + hint);
+  }
+  function parseSocialUrl(s) {
+    var v = String(s || '').trim();
+    if (/^www\./i.test(v)) v = 'https://' + v;
+    if (!/^https?:\/\//i.test(v)) return null;
+    try { return new URL(v); } catch (e) { return null; }
+  }
+  /* Normalize one owner-entered social value to a safe https URL.
+     Accepts full links plus the short forms students/owner actually type:
+     YouTube @handle, Telegram @name, WhatsApp plain phone number.
+     Returns '' for empty (Coming soon); throws with a clear message for
+     anything that is not that platform's link (no javascript:/other
+     sites can ever reach an href). */
+  function normalizeSocialLink(kind, input) {
+    var s = String(input == null ? '' : input).trim();
+    if (!s) return '';
+    if (kind === 'youtube') {
+      var handle = s.replace(/^@/, '');
+      if (/^[\w][\w.-]{2,29}$/.test(handle) && s.indexOf('/') < 0 && s.indexOf('.com') < 0) {
+        return 'https://youtube.com/@' + handle;
+      }
+      var yu = parseSocialUrl(s.replace(/^(youtube\.com|youtu\.be)\//i, 'https://$1/'));
+      if (yu && /^(www\.|m\.)?youtube\.com$/i.test(yu.hostname) && yu.pathname.length > 1) {
+        return 'https://youtube.com' + yu.pathname + yu.search;
+      }
+      if (yu && /^youtu\.be$/i.test(yu.hostname) && yu.pathname.length > 1) {
+        return 'https://youtu.be' + yu.pathname + yu.search;
+      }
+      throw socialError('YouTube', 'Example: @upcominghcm ya https://youtube.com/@upcominghcm');
+    }
+    if (kind === 'telegram') {
+      var name = s.replace(/^@/, '');
+      if (/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(name) && s.indexOf('/') < 0) {
+        return 'https://t.me/' + name;
+      }
+      var tu = parseSocialUrl(s.replace(/^(t\.me|telegram\.me)\//i, 'https://$1/'));
+      if (tu && /^(t\.me|telegram\.me)$/i.test(tu.hostname) && tu.pathname.length > 1) {
+        return 'https://t.me' + tu.pathname + tu.search;
+      }
+      throw socialError('Telegram', 'Example: @novatypingtelegramchannel ya https://t.me/novatypingtelegramchannel');
+    }
+    if (kind === 'whatsapp') {
+      var wu = parseSocialUrl(s.replace(/^(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|whatsapp\.com)\//i, 'https://$1/'));
+      if (wu && /^wa\.me$/i.test(wu.hostname)) {
+        var waDigits = wu.pathname.replace(/\D/g, '');
+        if (waDigits.length >= 7 && waDigits.length <= 15) return 'https://wa.me/' + waDigits + wu.search;
+        throw socialError('WhatsApp', 'wa.me link mein country code ke saath number hona chahiye.');
+      }
+      if (wu && /^(api\.whatsapp\.com|chat\.whatsapp\.com|whatsapp\.com)$/i.test(wu.hostname) && wu.pathname.length > 1) {
+        return 'https://' + wu.hostname.toLowerCase() + wu.pathname + wu.search;
+      }
+      if (/^\+?[\d\s()-]+$/.test(s)) {
+        var digits = s.replace(/\D/g, '');
+        if (digits.length === 10 && /^[6-9]/.test(digits)) digits = '91' + digits; // Indian mobile without country code
+        else if (digits.length === 11 && digits.charAt(0) === '0') digits = '91' + digits.slice(1);
+        if (digits.length >= 7 && digits.length <= 15) return 'https://wa.me/' + digits;
+      }
+      throw socialError('WhatsApp', 'Example: 919876543210, +91 98765 43210 ya https://wa.me/919876543210');
+    }
+    throw new Error('Unknown social link: ' + kind);
+  }
+  function normalizeSocialLinks(input) {
+    input = input || {};
+    return {
+      youtube: normalizeSocialLink('youtube', input.youtube),
+      telegram: normalizeSocialLink('telegram', input.telegram),
+      whatsapp: normalizeSocialLink('whatsapp', input.whatsapp)
+    };
+  }
+  function defaultSocialLinks() {
+    var out = { youtube: 'https://youtube.com/@upcominghcm', telegram: 'https://t.me/novatypingtelegramchannel', whatsapp: '' };
+    ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
+      if (!String(CFG[k] || '').trim()) return; // empty config = keep built-in default / Coming soon
+      try { out[k] = normalizeSocialLink(k, CFG[k]); } catch (e) { /* keep built-in default */ }
+    });
+    return out;
+  }
+  function mergeSocialLinks(base, patch) {
+    var out = { youtube: base.youtube, telegram: base.telegram, whatsapp: base.whatsapp };
+    if (patch) ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(patch, k)) {
+        try { out[k] = normalizeSocialLink(k, patch[k]); } catch (e) { /* ignore a bad stored value */ }
+      }
+    });
+    return out;
+  }
+
   var Store = {
     LS: LS, hash: hash, uid: uid, todayStr: todayStr,
     ownerEmail: ownerEmail,
@@ -415,6 +512,67 @@
       });
     },
     setNotice: function (n) { return Store.saveNotice(n); },
+
+    /* ---------- social links: owner manages, students open ----------
+       Same owner rule as Notice Board: only CFG.ownerEmail sees the
+       Social Links manager in Profile, and site_settings RLS in
+       supabase/schema.sql independently allows writes only for that
+       email. Students fetch the latest links on load; each button
+       opens its own app/site (YouTube / Telegram / WhatsApp). */
+    normalizeSocialLink: normalizeSocialLink,
+    socialLinks: function () {
+      return mergeSocialLinks(defaultSocialLinks(), LS.get('socialLinks', null));
+    },
+    fetchSocialLinks: function () {
+      var fallback = Store.socialLinks();
+      return loadSupabase().then(function (sb) {
+        if (!sb) return fallback;
+        return sb.from('site_settings').select('key,value')
+          .in('key', [SOCIAL_KEYS.youtube, SOCIAL_KEYS.telegram, SOCIAL_KEYS.whatsapp])
+          .then(function (r) {
+            if (r.error || !r.data || !r.data.length) return fallback; // table not run yet / nothing saved
+            var patch = {};
+            r.data.forEach(function (row) {
+              ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
+                if (row.key === SOCIAL_KEYS[k]) patch[k] = row.value;
+              });
+            });
+            var links = mergeSocialLinks(fallback, patch);
+            LS.set('socialLinks', links);
+            return links;
+          }).catch(function () { return fallback; });
+      }).catch(function () { return fallback; });
+    },
+    /* Resolves {links, cloud, warning}. cloud=false means the links are
+       saved only on this device (schema.sql re-run still needed) — the
+       UI must show that note, never claim students got them. */
+    saveSocialLinks: function (input) {
+      if (!isOwner()) return Promise.reject(new Error('Only the owner account can manage social links.'));
+      var links;
+      try { links = normalizeSocialLinks(input); }
+      catch (e) { return Promise.reject(e); }
+      LS.set('socialLinks', links);
+      if (!supabaseConfigured()) {
+        return Promise.resolve({ links: links, cloud: false,
+          warning: 'Saved on this device only — Supabase connected nahi hai, students ko default links dikhenge.' });
+      }
+      return loadSupabase().then(function (sb) {
+        if (!sb) return { links: links, cloud: false,
+          warning: 'Saved on this device only — cloud connect nahi ho saka. Internet check karke dobara Save karein.' };
+        var now = new Date().toISOString();
+        var rows = ['youtube', 'telegram', 'whatsapp'].map(function (k) {
+          return { key: SOCIAL_KEYS[k], value: links[k], updated_at: now };
+        });
+        return sb.from('site_settings').upsert(rows, { onConflict: 'key' }).then(function (r) {
+          if (r.error) return { links: links, cloud: false,
+            warning: 'Saved on this device only — students tak bhejne ke liye Supabase SQL Editor mein updated schema.sql ek baar Run karein, phir yahan dobara Save karein.' };
+          return { links: links, cloud: true, warning: '' };
+        }).catch(function () {
+          return { links: links, cloud: false,
+            warning: 'Saved on this device only — cloud save fail ho gaya. Internet check karke dobara Save karein.' };
+        });
+      });
+    },
     maintenance: function () { return LS.get('maintenance', { on: false, message: '' }); },
     setMaintenance: function (m) { LS.set('maintenance', m); },
     devPinSet: function () { return !!LS.get('devpin', null); },
@@ -630,7 +788,10 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       normalizeRoomCode: normalizeRoomCode,
-      makeRoomCode: makeRoomCode
+      makeRoomCode: makeRoomCode,
+      normalizeSocialLink: normalizeSocialLink,
+      normalizeSocialLinks: normalizeSocialLinks,
+      defaultSocialLinks: defaultSocialLinks
     };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

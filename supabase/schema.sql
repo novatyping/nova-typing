@@ -41,10 +41,55 @@ create table if not exists public.rooms (
   created_at timestamptz not null default now()
 );
 
+-- v1.8.1 Live Room fix: poori room settings + race state bhi room row mein
+-- save hoti hai, taake guest ko host wale hi rules/matter/start milein.
+-- (Pehle sirf code/host/exam/duration/passage save hota tha.)
+alter table public.rooms add column if not exists title text not null default '';
+alter table public.rooms add column if not exists rebate_pct int not null default 5;
+alter table public.rooms add column if not exists cascading boolean not null default false;
+alter table public.rooms add column if not exists backspace text not null default 'off';
+alter table public.rooms add column if not exists page_mode boolean not null default true;
+alter table public.rooms add column if not exists target_wpm int not null default 35;
+alter table public.rooms add column if not exists target_accuracy int not null default 0;
+alter table public.rooms add column if not exists status text not null default 'waiting';
+alter table public.rooms add column if not exists instructions text not null default '';
+alter table public.rooms add column if not exists start_at timestamptz;
+alter table public.rooms add column if not exists host_client_id text not null default '';
+
+-- v1.8.1: har room ke participants aur un ke results yahan save hote hain,
+-- taake waiting room list aur leaderboard har phone par sync rahe
+-- (sirf realtime broadcast par bharosa nahi).
+create table if not exists public.room_participants (
+  id bigint generated always as identity primary key,
+  code text not null references public.rooms(code) on delete cascade,
+  client_id text not null,
+  name text not null default '',
+  is_host boolean not null default false,
+  net_wpm numeric,
+  gross_wpm numeric,
+  accuracy numeric,
+  qualified boolean,
+  joined_at timestamptz not null default now(),
+  finished_at timestamptz,
+  unique (code, client_id)
+);
+
 alter table public.profiles enable row level security;
 alter table public.attempts enable row level security;
 alter table public.notices  enable row level security;
 alter table public.rooms    enable row level security;
+alter table public.room_participants enable row level security;
+
+-- Table privileges (v1.8.1): SQL Editor se bani tables par kabhi kabhi
+-- anon/authenticated ko grant nahi milta, phir RLS policy hone ke bawajood
+-- "permission denied" aata hai aur room insert chup chaap fail ho jata tha.
+-- Ye grants safe hain: asal rok RLS policies hi lagati hain.
+grant select, insert, update, delete on public.profiles to anon, authenticated;
+grant select, insert, update, delete on public.attempts to anon, authenticated;
+grant select, insert, update, delete on public.notices to anon, authenticated;
+grant select, insert, update, delete on public.rooms to anon, authenticated;
+grant select, insert, update, delete on public.room_participants to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- Profiles: student apni profile padh/likh sakta hai; naam leaderboard ke liye public read.
 drop policy if exists "profiles read"   on public.profiles;
@@ -81,11 +126,41 @@ create policy "notices delete owner" on public.notices
   for delete to authenticated
   using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
 
--- Rooms: code se join karne ke liye read public; create logged-in ya guest host ke liye insert open.
+-- Rooms (v1.8.1): room code hi chabi hai. Host create kare, dost kisi bhi
+-- phone se code/link se join karein — is liye select/insert/update
+-- anon + authenticated dono ke liye open hai (login gate website par hai;
+-- session expire ho jaye tab bhi room kaam kare). Update host ke
+-- start/matter/instructions sync ke liye chahiye (pehle update policy thi
+-- hi nahi). Delete sirf 1 din se purane rooms ka, taake codes fresh rahein.
 drop policy if exists "rooms read"   on public.rooms;
 drop policy if exists "rooms insert" on public.rooms;
-create policy "rooms read"   on public.rooms for select using (true);
-create policy "rooms insert" on public.rooms for insert with check (true);
+drop policy if exists "rooms update" on public.rooms;
+drop policy if exists "rooms delete old" on public.rooms;
+create policy "rooms read"   on public.rooms
+  for select to anon, authenticated using (true);
+create policy "rooms insert" on public.rooms
+  for insert to anon, authenticated with check (true);
+create policy "rooms update" on public.rooms
+  for update to anon, authenticated using (true) with check (true);
+create policy "rooms delete old" on public.rooms
+  for delete to anon, authenticated
+  using (created_at < now() - interval '1 day');
 
--- Live room chat/race ke liye Realtime broadcast use hota hai (channel: room-<CODE>),
--- is ke liye koi extra table nahi chahiye. Supabase dashboard mein Realtime on rakhein (default on hota hai).
+-- Room participants (v1.8.1): join par apni row, finish par apna result.
+-- Code jaanne wala hi room tak pohonchta hai, is liye anon + authenticated
+-- select/insert/update open hai; purane rooms ke saath cascade delete.
+drop policy if exists "room participants read"   on public.room_participants;
+drop policy if exists "room participants insert" on public.room_participants;
+drop policy if exists "room participants update" on public.room_participants;
+create policy "room participants read" on public.room_participants
+  for select to anon, authenticated using (true);
+create policy "room participants insert" on public.room_participants
+  for insert to anon, authenticated with check (true);
+create policy "room participants update" on public.room_participants
+  for update to anon, authenticated using (true) with check (true);
+
+-- Live room chat/start/results ke instant signal ke liye Realtime broadcast
+-- use hota hai (channel: room-<CODE>); waiting room aur leaderboard room
+-- row + room_participants ko poll bhi karte hain, taake broadcast miss ho
+-- jaye tab bhi sync na toote. Supabase dashboard mein Realtime on rakhein
+-- (default on hota hai).

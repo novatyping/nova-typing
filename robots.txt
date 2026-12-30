@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://novatyping.example.com/sitemap.xml
+Sitemap: https://nova-typing.vercel.app/sitemap.xml

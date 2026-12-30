@@ -3,9 +3,22 @@
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
 Developer: **MrHCM (DAWAR MASOOD)**
+Live website: **https://nova-typing.vercel.app** (v1.6.0)
 
 Ye Nova Typing ka standalone website version hai — Muse wali patti nahi, apna link,
 Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
+
+## Accounts / Live setup
+
+- **Live website:** https://nova-typing.vercel.app
+- **GitHub:** `novatyping` — repository `novatyping/nova-typing`
+  (https://github.com/novatyping/nova-typing), website ki saari files yahin hain.
+- **Vercel:** `novatyping` account (GitHub se login), project `nova-typing`,
+  Hobby/free plan. GitHub repository se connected hai — GitHub par file update
+  hote hi Vercel khud website dobara deploy kar deta hai, naya link nahi banta.
+- **Supabase:** project **Nova Typing**, Mumbai region (ap-south-1), free plan.
+  Cloud login, profiles/attempts, notices aur real Live Rooms isi se chalte hain.
+  `js/config.js` mein Project URL + anon public key lagi hai (service-role key kabhi nahi).
 
 ---
 
@@ -46,24 +59,21 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
 
 ---
 
-## Deploy kaise karein (step by step, free)
+## Deploy / Update kaise hota hai
 
-### Option A — Vercel (sab se asaan, recommended)
+Website **live hai: https://nova-typing.vercel.app** — GitHub repository
+`novatyping/nova-typing` se Vercel par deploy hoti hai (free Hobby plan).
 
-1. [github.com](https://github.com) par free account banayein (agar nahi hai).
-2. GitHub par **New repository** banayein, naam `nova-typing` rakhein.
-3. Is folder ki saari files us repository mein upload kar dein
-   (GitHub page par "uploading an existing file" se drag-drop ho jata hai).
-4. [vercel.com](https://vercel.com) par GitHub se login karein → **Add New → Project** →
-   `nova-typing` repository choose karein → **Deploy**.
-5. 1 minute mein website live: `https://nova-typing-xxxx.vercel.app` jaisa link milega.
-6. Baad mein jab bhi files update karke GitHub par upload karenge, Vercel khud website update kar dega.
-
-### Option B — Cloudflare Pages / Netlify
-
-- **Cloudflare Pages:** dash.cloudflare.com → Workers & Pages → Create → Pages →
-  GitHub repository connect karein ya folder direct upload karein.
-- **Netlify:** app.netlify.com → Add new site → folder drag-drop kar dein. Bas.
+**Update process (har naye version par):**
+1. Muse updated files tayyar karke dega (zip ya sirf badli hui files ki list).
+2. Badli hui files GitHub repository `novatyping/nova-typing` mein upload karein
+   (github.com → repository → "Add file" → "Upload files", drag-drop; folder wali
+   files usi folder mein upload karein, jaise `js/config.js` → `js` folder).
+3. Commit karte hi Vercel **khud auto-deploy** kar dega — 1 minute ke andar
+   https://nova-typing.vercel.app par naya version live ho jayega. Naya link nahi
+   banana, students ko wahi link par update milega.
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.6.0)
+   aur service-worker cache bhi bump hota hai, taake students ko purana version na dikhe.
 
 ### Apna domain lagana (jab chaaho)
 
@@ -71,8 +81,9 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
    Cloudflare Registrar / Porkbun / GoDaddy se mil jata hai.
 2. Vercel project → **Settings → Domains** → apna domain add karein.
 3. Jahan se domain liya hai wahan Vercel ke bataye hue DNS records daal dein.
-4. `index.html` mein canonical link, `robots.txt` aur `sitemap.xml` mein
-   `novatyping.example.com` ko apne asal domain se badal dein.
+4. `js/config.js` (siteUrl), `index.html` (canonical/OG/JSON-LD), `robots.txt`
+   aur `sitemap.xml` mein `nova-typing.vercel.app` ko apne asal domain se badal dein,
+   aur Supabase Auth URL Configuration bhi naye domain se update karein.
 5. Google par laane ke liye [Google Search Console](https://search.google.com/search-console)
    mein website add karke sitemap submit kar dein.
 
@@ -86,13 +97,12 @@ cloud login, cloud profile/attempts, notices aur real Live Rooms ke liye code re
 Confirm-email OFF hai, taake student signup karte hi bina email confirmation ke turant
 login ho jaye. Database schema `supabase/schema.sql` mein hai aur Row Level Security on hai.
 
-**Website live hone par ek zaroori pending step — Auth URL Configuration:**
+**Zaroori step — Auth URL Configuration (live URL ke saath):**
 Forgot-password email ka link website par wapas laane ke liye Supabase dashboard mein
 **Authentication → URL Configuration** kholein aur:
-1. **Site URL** mein asal live website link rakhein (jaise `https://nova-typing-xxxx.vercel.app`
-   ya apna domain).
-2. **Redirect URLs** mein ye add karein (apna asal live link use karein):
-   - `https://nova-typing-xxxx.vercel.app/#/reset-password`
+1. **Site URL:** `https://nova-typing.vercel.app`
+2. **Redirect URLs** mein ye add karein:
+   - `https://nova-typing.vercel.app/#/reset-password`
    - `http://localhost:8080/#/reset-password` (sirf apne computer par test ke liye)
 
 Is ke baghair reset email ka link website par sahi jagah wapas nahi aayega. Email ka text
@@ -152,11 +162,13 @@ node tests/scoring.test.js   # scoring tests
 - Streak, chasing target, Daily Practice Coach — ye bhi date se khud chalte hain.
 
 **Feature updates (naya feature / design change):**
-1. Muse nayi updated files tayyar karke dega (zip ya sirf badli hui files).
-2. Aap woh files GitHub repository mein upload kar dein (drag-drop).
-3. Vercel/Cloudflare/Netlify GitHub se connected hai, to website **khud update**
-   ho jayegi — naya link nahi banana, students ko wahi link par naya version milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.5.0),
+1. Muse nayi updated files tayyar karke dega (zip ya sirf badli hui files ki list).
+2. Badli hui files GitHub repository `novatyping/nova-typing` mein upload kar dein
+   (drag-drop, folder structure waise hi rakhein).
+3. Vercel GitHub se connected hai, to commit hote hi website **khud auto-deploy**
+   ho jayegi — naya link nahi banana, students ko https://nova-typing.vercel.app
+   par hi naya version milega.
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.6.0),
    aur service worker cache bhi bump hota hai taake students ko purana version na dikhe.
 
 **Notice Board:**

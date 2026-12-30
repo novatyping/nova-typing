@@ -447,13 +447,22 @@
     } catch (e) {}
   }
 
-  if (isLoggedIn()) Store.fetchNotice().then(function (n) {
-    if (n && n.title && isLoggedIn()) {
-      var bar = document.getElementById('noticeBar');
-      bar.innerHTML = '📢 <strong>' + esc(n.title) + '</strong> — ' + esc(n.body || '') + ' <a href="#/notice">Read</a>';
-      bar.classList.remove('hidden');
-    }
-  }).catch(function () {});
+  /* News banner (v1.8.6): owner's notice wins; until he posts one, the
+     built-in BSF HCM result/typing news banner runs so students always
+     see current exam news at the top. */
+  function showNewsBanner(n) {
+    if (!n || !n.title || !isLoggedIn()) return;
+    var bar = document.getElementById('noticeBar');
+    bar.innerHTML = '<span><strong>' + esc(n.title) + '</strong> — ' + esc(n.body || '') +
+      ' <a href="#/notice">Read</a></span>';
+    bar.classList.remove('hidden');
+  }
+  if (isLoggedIn()) {
+    showNewsBanner(Store.notice() || D.NOTICE_DEFAULT);
+    Store.fetchNotice().then(function (n) {
+      showNewsBanner(n || D.NOTICE_DEFAULT);
+    }).catch(function () {});
+  }
 
   /* ================= HOME (separate from Profile) =================
      Home top shows only the student name + Profile entry. Progress,

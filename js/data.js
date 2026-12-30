@@ -750,8 +750,8 @@
   };
 
   var NOTICE_DEFAULT = {
-    title: 'Welcome to Nova Typing',
-    body: 'Free typing practice for every aspirant. Attempt one full test daily, focus on accuracy first, and check the Daily Passages section for fresh matter every morning. Best wishes for your examination.',
+    title: 'BSF HCM Result Update',
+    body: 'BSF Head Constable (Ministerial) written result is awaited — normalisation is in process and the typing/skill test date will be announced after the result. Keep your typing ready: one full 10-minute test daily, accuracy first. Official updates only on bsf.gov.in — do not trust rumours.',
     date: '2026-12-30'
   };
 

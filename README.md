@@ -3,7 +3,7 @@
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
 Developer: **MrHCM (DAWAR MASOOD)**
-Live website: **https://nova-typing.vercel.app** (v1.6.0)
+Live website: **https://nova-typing.vercel.app** (v1.8.0)
 
 Ye Nova Typing ka standalone website version hai — Muse wali patti nahi, apna link,
 Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
@@ -25,8 +25,11 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
 ## Website mein kya kya hai
 
 - **Exam Folders** — har exam ka apna folder emblem badge ke saath (BSF, CRPF, CISF, ITBP, SSB,
-  Delhi Police, SSC CGL/CHSL, DSSSB, UPSSSC, KVS & NVS, Haryana High Court, BSF Hindi, 🔥 Extra Tough),
-  numbered tests, sab free, **Print All Tests PDF** — AR Typing Platform style bundle:
+  Delhi Police, SSC CGL/CHSL, DSSSB, UPSSSC, KVS & NVS, Haryana High Court, BSF Hindi, 🔥 Extra Tough).
+  Har folder mein **do sections**: (1) **Daily Passages** — koi bhi date + Easy/Medium/Hard choose karke
+  type ya PDF, har exam ka daily matter doosre exam se alag aur har date par naya; (2) **Pre-existing Tests**
+  TEST-1..50, phir **Load More** se unlimited tests, sab free. Har exam ki apni signature lines har passage
+  mein hoti hain, is liye kisi do exam ke PDF kabhi match nahi hote. **Print All Tests PDF** — AR Typing Platform style bundle:
   cover page + Passage Index + har passage bordered serif page par, har line ke end par
   cumulative character count, footer mein page number.
 - **Simple one-box typing screen** — sahi word hara, galat laal, wahin par. Koi alag writing bar nahi.
@@ -46,12 +49,22 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
   URL Configuration mein asal website URL/redirect add karna baaki hai (neeche dekhein).
 - **Daily Passages** — date pehle choose karo (Today/Yesterday/koi date), phir Easy/Medium/Hard, har level 4 passages,
   white A4 PDF download. Har student ko usi date ke same passages milte hain, automatic.
-- **Daily Practice Coach + chasing target + streak.**
-- **Live Room** — code se join/create, waiting chat, instructions, 1-minute countdown, race, leaderboard podium, result PDF.
+- **Home alag, Profile alag** — Home par sirf student ka naam + Profile entry; My Typing Progress,
+  Daily Practice Coach, streak, chasing target, My Results aur (owner ke liye) Notice Control sab Profile mein.
+- **Landscape Full Screen** — mobile typing (exam/daily/live race/practice/game) par button dabane se
+  poori wide screen, jahan browser ijazat de wahan auto-rotate, warna rotate hint.
+- **Live Room (compact)** — sirf do options: **Join Room** / **Create Room**, ek waqt mein ek hi form.
+  Create form mein saare options: own/daily/library matter, BSF/CRPF/Super Strict/Friendly presets,
+  duration, rebate %, cascading, backspace, page/screen mode, qualifying WPM + accuracy.
+  Phir waiting chat, instructions, 1-minute countdown, race, leaderboard podium, result PDF.
 - **Steno Studio** — 80/100/120 WPM dictation natural voice mein (voice choose + preview), transcription Match Code check.
-- **Match Code, Speed Lab (15–120s) + weak-key heatmap, Lessons, Typing Games, Hindi Typing, Self Test.**
-- **Notice Board + Developer area (PIN)** — sirf aap notice post kar sakte ho, maintenance mode, analytics
-  (kitne users, kitne attempts, aaj kitne active).
+- **Match Code, Speed Lab (15–120s) + weak-key heatmap, Lessons, Hindi Typing, Self Test.**
+- **💥 Nova Word Blaster game** — girte hue words type karke blast karo; Easy/Normal/Hard, levels,
+  👑 BOSS words (2 hits), ⭐ gold / ❤️ life / ❄️ freeze power words, combo, particles aur sound.
+- **Notice Board (owner-only)** — sirf owner account **dawershah229@gmail.com** apni Profile ke
+  **Notice Control** se notice post/edit/delete kar sakta hai; students ko sirf current notice dikhta hai
+  (Home + Notice Board par). Supabase RLS bhi yahi rok lagati hai (neeche schema note dekhein).
+- **Developer area (PIN)** — maintenance mode, analytics (kitne users, kitne attempts, aaj kitne active).
 - **Animated 3D logo splash screen** — app khulte hi mobile boot logo ki tarah Nova Typing logo
   glow/shine ke saath aata hai, site load hote hi smooth fade out ho jata hai.
 - Vibrant 3D animated design, har page par fixed **Back button**, mobile responsive,
@@ -72,7 +85,7 @@ Website **live hai: https://nova-typing.vercel.app** — GitHub repository
 3. Commit karte hi Vercel **khud auto-deploy** kar dega — 1 minute ke andar
    https://nova-typing.vercel.app par naya version live ho jayega. Naya link nahi
    banana, students ko wahi link par update milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.6.0)
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.0)
    aur service-worker cache bhi bump hota hai, taake students ko purana version na dikhe.
 
 ### Apna domain lagana (jab chaaho)
@@ -119,8 +132,9 @@ Free limits (shuruaat ke liye kaafi): Vercel/Cloudflare free hosting, Supabase f
 ## Developer area
 
 Website ke footer mein **Developer** link hai. Pehli baar apna PIN banayein (sirf aap ko pata ho).
-Wahan se: notice post (sab students ko dikhega), maintenance mode on/off, aur analytics
-(registered users, total attempts, aaj ke active students).
+Wahan se: maintenance mode on/off aur analytics (registered users, total attempts,
+aaj ke active students). Notice Board ka control Developer area mein nahi hai — woh sirf
+owner account ki Profile mein hai (Notice Control).
 
 ## Files
 
@@ -168,12 +182,24 @@ node tests/scoring.test.js   # scoring tests
 3. Vercel GitHub se connected hai, to commit hote hi website **khud auto-deploy**
    ho jayegi — naya link nahi banana, students ko https://nova-typing.vercel.app
    par hi naya version milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.6.0),
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.0),
    aur service worker cache bhi bump hota hai taake students ko purana version na dikhe.
 
-**Notice Board:**
-- Supabase connected hai, is liye Developer area se post kiya notice **sab students**
-  ko dikhega. Maintenance mode bhi wahi se on/off hota hai.
+**Notice Board (v1.8.0):**
+- Sirf owner account **dawershah229@gmail.com** se login karke Profile → **Notice Control**
+  se notice post/edit/delete hoga; current notice sab students ko dikhega.
+- **Zaroori ek baar:** Supabase dashboard → SQL Editor mein updated `supabase/schema.sql`
+  poori file dobara Run karein, taake notices ki owner-only RLS policies lag jayein
+  (file idempotent hai, data delete nahi hota). Is ke baghair purani policy par koi bhi
+  logged-in student notice insert kar sakta hai, aur edit/delete kaam nahi karega.
+- Maintenance mode Developer area (PIN) se on/off hota hai.
 
 **Short mein:** roz ka content (passages/news) site khud banati hai; bade feature
 updates Muse tayyar karega, aap sirf GitHub par upload karenge, baaki auto-deploy.
+
+## v1.8.0 (30 Dec 2026) — Space v15.0 ke barabar
+
+Owner Notice Board (Profile se, sirf dawershah229@gmail.com), Nova Word Blaster game,
+compact Live Room (Join/Create), Landscape Full Screen button, Home/Profile alag,
+har exam folder mein Daily Passages + Pre-existing Tests (Load More unlimited) aur
+har exam ka alag signature matter. Service-worker cache: `nova-typing-v1.8.0`.

@@ -214,6 +214,36 @@
     return out;
   }
 
+
+  /* Parse a Supabase password-recovery redirect in every shape it can
+     arrive in. Our redirectTo already contains the app route
+     (#/reset-password), so Supabase appends its tokens after a SECOND
+     '#':  .../#/reset-password#access_token=...&type=recovery
+     A plain URLSearchParams(location.hash) misses those tokens and the
+     router then bounces the student to Login (reported 2026-12-30).
+     Also handles plain #access_token=..., ?code=... and error links. */
+  function parseRecoveryParams(hash, search) {
+    var out = {};
+    var candidates = [];
+    function add(str) { if (str) candidates.push(String(str)); }
+    add(String(search || '').replace(/^\?/, ''));
+    var h = String(hash || '').replace(/^#/, '');
+    h.split('#').forEach(function (seg) {
+      add(seg);
+      if (seg.indexOf('?') >= 0) add(seg.split('?').pop());
+    });
+    var m = h.match(/(access_token|refresh_token|type|code|error|error_code|error_description)=[\s\S]*$/);
+    if (m) add(m[0]);
+    candidates.forEach(function (c) {
+      try {
+        new URLSearchParams(c).forEach(function (v, k) {
+          if (['access_token','refresh_token','type','code','error','error_code','error_description'].indexOf(k) >= 0 && !out[k]) out[k] = v;
+        });
+      } catch (e) {}
+    });
+    return out;
+  }
+
   var Store = {
     LS: LS, hash: hash, uid: uid, todayStr: todayStr,
     ownerEmail: ownerEmail,
@@ -359,13 +389,11 @@
     _recoverySession: false,
     hasRecoverySession: function () { return Store._recoverySession; },
     handleRecoveryRedirect: function () {
-      var hash = String(global.location.hash || '').replace(/^#/, '');
-      var search = String(global.location.search || '').replace(/^\?/, '');
-      var hp = new URLSearchParams(hash), sp = new URLSearchParams(search);
-      var isRecovery = hp.get('type') === 'recovery' || sp.get('type') === 'recovery';
-      var accessToken = hp.get('access_token'), refreshToken = hp.get('refresh_token');
-      var code = sp.get('code');
-      if (!isRecovery && !accessToken && !code) return Promise.resolve(false);
+      var rp = parseRecoveryParams(global.location.hash, global.location.search);
+      var isRecovery = rp.type === 'recovery';
+      var accessToken = rp.access_token, refreshToken = rp.refresh_token;
+      var code = rp.code;
+      if (!isRecovery && !accessToken && !code && !rp.error && !rp.error_code) return Promise.resolve(false);
       if (!supabaseConfigured()) {
         history.replaceState(null, '', global.location.pathname + '#/reset-password');
         return Promise.resolve(true); // screen explains the link cannot work yet
@@ -377,6 +405,7 @@
           return true;
         };
         if (!sb) return done(false);
+        if (rp.error || rp.error_code) return done(false);
         if (accessToken && refreshToken) {
           return sb.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
             .then(function (r) { return done(!r.error); }).catch(function () { return done(false); });
@@ -791,7 +820,8 @@
       makeRoomCode: makeRoomCode,
       normalizeSocialLink: normalizeSocialLink,
       normalizeSocialLinks: normalizeSocialLinks,
-      defaultSocialLinks: defaultSocialLinks
+      defaultSocialLinks: defaultSocialLinks,
+      parseRecoveryParams: parseRecoveryParams
     };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

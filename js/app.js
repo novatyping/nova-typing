@@ -283,7 +283,15 @@
   /* ================= router ================= */
   var routes = {};
   function route(name, fn) { routes[name] = fn; }
+  var recoveryHandling = false;
   function navigate() {
+    if (!recoveryHandling && /(access_token|error_code)=/.test(location.hash)) {
+      recoveryHandling = true;
+      Store.handleRecoveryRedirect().then(function () {
+        recoveryHandling = false; navigate();
+      }).catch(function () { recoveryHandling = false; navigate(); });
+      return;
+    }
     clearTimers();
     stopTestAudio();
     if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
@@ -450,12 +458,27 @@
   /* News banner (v1.8.6): owner's notice wins; until he posts one, the
      built-in BSF HCM result/typing news banner runs so students always
      see current exam news at the top. */
+  var lastNewsKey = '';
   function showNewsBanner(n) {
     if (!n || !n.title || !isLoggedIn()) return;
+    var key = n.title + '|' + (n.body || '');
+    if (key === lastNewsKey) return; // do not restart the ticker on re-fetch
+    lastNewsKey = key;
     var bar = document.getElementById('noticeBar');
-    bar.innerHTML = '<span><strong>' + esc(n.title) + '</strong> — ' + esc(n.body || '') +
-      ' <a href="#/notice">Read</a></span>';
+    bar.classList.remove('news-settled');
+    /* Ticker (Dawar, 2026-12-30): text moves right-to-left only twice,
+       then stops and stays fully readable so students are not disturbed. */
+    bar.innerHTML = '<span class="news-track"><strong>' + esc(n.title) + '</strong> — ' +
+      esc(n.body || '') + ' <a href="#/notice">Read</a></span>';
     bar.classList.remove('hidden');
+    var track = bar.querySelector('.news-track');
+    if (track) {
+      var secs = Math.max(10, Math.min(20, Math.round(key.length / 9)));
+      track.style.animationDuration = secs + 's';
+      track.addEventListener('animationend', function () {
+        bar.classList.add('news-settled');
+      });
+    }
   }
   if (isLoggedIn()) {
     showNewsBanner(Store.notice() || D.NOTICE_DEFAULT);

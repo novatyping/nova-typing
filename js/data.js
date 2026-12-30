@@ -751,7 +751,7 @@
 
   var NOTICE_DEFAULT = {
     title: 'BSF HCM Result Update',
-    body: 'BSF Head Constable (Ministerial) written result is awaited — normalisation is in process and the typing/skill test date will be announced after the result. Keep your typing ready: one full 10-minute test daily, accuracy first. Official updates only on bsf.gov.in — do not trust rumours.',
+    body: 'Written result awaited; normalisation is in process. Typing/skill-test date will be announced after the result — keep practising daily. Official updates only on bsf.gov.in.',
     date: '2026-12-30'
   };
 

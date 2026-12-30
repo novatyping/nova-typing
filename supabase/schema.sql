@@ -58,12 +58,28 @@ drop policy if exists "attempts own" on public.attempts;
 create policy "attempts own" on public.attempts for all
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- Notices: sab padh sakte hain; likhna sirf logged-in developer account se
--- (website mein developer PIN ke peeche hai — apna email yahan daal kar aur sakht kar sakte hain).
-drop policy if exists "notices read"  on public.notices;
-drop policy if exists "notices write" on public.notices;
-create policy "notices read"  on public.notices for select using (true);
-create policy "notices write" on public.notices for insert with check (auth.role() = 'authenticated');
+-- Notices (v1.8.0): sab students sirf current notice padh sakte hain.
+-- Post / edit / delete sirf owner account se hoga:
+--   dawershah229@gmail.com  (website js/config.js ka ownerEmail bhi yahi hai)
+-- Ye poori file dobara Run karna safe hai (idempotent): policies pehle
+-- drop hoti hain, phir nayi owner-only policies banti hain. Data delete nahi hota.
+drop policy if exists "notices read"   on public.notices;
+drop policy if exists "notices write"  on public.notices;
+drop policy if exists "notices insert owner" on public.notices;
+drop policy if exists "notices update owner" on public.notices;
+drop policy if exists "notices delete owner" on public.notices;
+create policy "notices read" on public.notices
+  for select to anon, authenticated using (true);
+create policy "notices insert owner" on public.notices
+  for insert to authenticated
+  with check (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+create policy "notices update owner" on public.notices
+  for update to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com')
+  with check (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+create policy "notices delete owner" on public.notices
+  for delete to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
 
 -- Rooms: code se join karne ke liye read public; create logged-in ya guest host ke liye insert open.
 drop policy if exists "rooms read"   on public.rooms;

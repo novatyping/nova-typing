@@ -1,0 +1,1697 @@
+/* Nova Typing — standalone website app. Free for every aspirant.
+   Developer: MrHCM (DAWAR MASOOD) */
+(function () {
+  'use strict';
+  var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore, Pdf = window.NovaPdf;
+  var CFG = window.NOVA_CONFIG || {};
+  var app = document.getElementById('app');
+  var backBtn = document.getElementById('backBtn');
+  var timers = [];
+  var lastResult = null, lastTestConfig = null;
+  var devUnlocked = sessionStorage.getItem('nova_dev') === '1';
+  var soundOn = Store.LS.get('sound', true);
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function clearTimers() { timers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); timers = []; }
+  function every(ms, fn) { var t = setInterval(fn, ms); timers.push(t); return t; }
+  function after(ms, fn) { var t = setTimeout(fn, ms); timers.push(t); return t; }
+  function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function toast(msg) {
+    var w = document.getElementById('toastWrap');
+    var el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+    w.appendChild(el); setTimeout(function () { el.remove(); }, 3400);
+  }
+  function user() { return Store.currentUser(); }
+  function userName() { var u = user(); return u ? u.name : 'Aspirant'; }
+  function isLoggedIn() { return !!user(); }
+  function emblemHtml(exam, size) {
+    var e = exam.emblem || {};
+    return '<span class="emblem" style="--c1:' + esc(e.color1 || '#7c3aed') + ';--c2:' + esc(e.color2 || '#ec4899') + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' +
+      '<span class="emblem-initials">' + esc(e.initials || exam.short) + '</span></span>';
+  }
+  function rulesFor(exam, lang) {
+    return {
+      durationMin: exam.durationMin,
+      requiredWpm: lang === 'hi' ? exam.requiredWpmHi : exam.requiredWpmEn,
+      cascading: !!exam.cascading,
+      backspace: exam.backspace || 'off',
+      freeErrorPct: exam.freeErrorPct != null ? exam.freeErrorPct : 5,
+      penaltyPerExcess: exam.penaltyPerExcess != null ? exam.penaltyPerExcess : 10
+    };
+  }
+  /* AR Typing Platform-style passage PDF metadata (see js/pdf.js):
+     bordered serif page, 3-line header, line character counts. */
+  function pdfDate(iso) {
+    if (!iso) return Pdf.todayLabel();
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : iso;
+  }
+  function examDifficulty(exam, testNo) {
+    if (exam.id === 'extra-tough') return 'Extra Tough';
+    var defence = ['bsf-hcm','crpf-hcm','cisf-hcm','itbp-hcm','ssb-hcm','delhi-police-hcm'].indexOf(exam.id) >= 0;
+    return (defence ? testNo % 3 === 0 : testNo % 5 === 0) ? 'Hard' : 'Medium';
+  }
+  function examPdfMeta(exam, testNo, lang) {
+    var n = testNo || 1;
+    return {
+      kind: 'passage',
+      passageId: n,
+      title: exam.short + ' ' + (lang === 'hi' ? 'Hindi' : 'English') + ' Typing Test - TEST-' + n,
+      language: lang === 'hi' ? 'hi' : 'en',
+      date: pdfDate(),
+      examLabel: exam.id === 'bsf-hcm' || exam.id === 'bsf-hcm-hindi' ? 'BSF & All' : exam.short,
+      difficulty: examDifficulty(exam, n)
+    };
+  }
+  /* Bundle pages: cover + Passage Index + one page-start per passage. */
+  function bundlePages(coverTitle, subtitle, language, items) {
+    var counts = { Easy: 0, Medium: 0, Hard: 0 };
+    items.forEach(function (it) { if (counts[it.difficulty] != null) counts[it.difficulty]++; });
+    var pages = [{
+      kind: 'cover', title: coverTitle, subtitle: subtitle,
+      stats: [
+        ['Total Passages', items.length],
+        ['Easy', counts.Easy], ['Medium', counts.Medium], ['Hard', counts.Hard],
+        ['Language', language]
+      ]
+    }, {
+      kind: 'index',
+      rows: items.map(function (it, i) {
+        return { sl: i + 1, title: it.title, date: it.date, difficulty: it.difficulty };
+      })
+    }];
+    return pages.concat(items);
+  }
+  function downloadPassagePdf(title, subtitle, text, opts) {
+    opts = opts || {};
+    if (Pdf.hasDevanagari(text)) { toast('Hindi passage: use Print for correct font.'); printPassage(title, text, opts); return; }
+    var page = { kind: 'passage', title: opts.title || title, body: text };
+    ['passageId', 'language', 'date', 'examLabel', 'difficulty', 'words', 'characters'].forEach(function (k) {
+      if (opts[k] != null) page[k] = opts[k];
+    });
+    Pdf.download(title.replace(/[^\w\- ]/g, '').replace(/\s+/g, '-') + '.pdf', [page]);
+    toast('PDF downloaded — print it for page-to-screen practice.');
+  }
+  /* Browser-print fallback (Hindi/Devanagari) in the same bordered serif
+     layout: 3-line header, line character counts, centered footer. */
+  function printPassage(title, text, opts) {
+    opts = opts || {};
+    var w = window.open('', '_blank');
+    if (!w) { toast('Allow pop-ups to print.'); return; }
+    var words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    var chars = words.join(' ').length;
+    var host = String(CFG.siteUrl || 'https://novatyping.example.com').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    var lang = opts.language === 'hi' ? 'Hindi' : 'English';
+    var lines = [], line = [], offset = 0;
+    words.forEach(function (word) {
+      if (line.length && line.join(' ').length + 1 + word.length > 82) {
+        var lt = line.join(' ');
+        lines.push({ text: lt, chars: offset + lt.length });
+        offset += lt.length + 1; line = [];
+      }
+      line.push(word);
+    });
+    if (line.length) { var last = line.join(' '); lines.push({ text: last, chars: offset + last.length }); }
+    var bodyHtml = lines.map(function (ln) {
+      return '<div class="line"><span>' + esc(ln.text) + '</span><span class="count">' + ln.chars + '</span></div>';
+    }).join('');
+    w.document.write('<html><head><title>' + esc(title) + '</title><style>' +
+      '@page{size:A4 portrait;margin:10mm}' +
+      'body{font-family:"Times New Roman",Times,serif;color:#000;margin:0}' +
+      '.sheet{border:.9pt solid #000;padding:8mm 7mm 10mm;min-height:245mm;position:relative}' +
+      '.logo{position:absolute;top:6mm;right:7mm;width:11mm;height:11mm;border-radius:50%;background:#000;color:#fff;' +
+      'font-weight:700;font-size:15pt;text-align:center;line-height:11mm}' +
+      'h1,h2,.meta{text-align:center;margin:0}' +
+      'h1{font-size:13pt}h2{font-size:15pt;margin-top:2mm}.meta{font-size:11.5pt;font-weight:700;margin-top:2mm}' +
+      '.rule{border-bottom:.9pt solid #000;margin:4mm 0 6mm}' +
+      '.line{display:flex;justify-content:space-between;gap:8mm;font-size:13.5pt;line-height:1.6}' +
+      '.count{font-size:11pt}' +
+      '.footer{text-align:center;font-size:10pt;margin-top:4mm}' +
+      '</style></head><body><div class="sheet"><div class="logo">N</div>' +
+      '<h1>' + lang + ' Passage Id ' + (opts.passageId || 1) + '</h1>' +
+      '<h2>' + esc(opts.title || title) + '</h2>' +
+      '<div class="meta">Words: ' + words.length + ' | Characters: ' + chars +
+      ' | Date: ' + esc(opts.date || pdfDate()) + ' | ' + esc(opts.examLabel || 'Nova Typing') +
+      ' | ' + esc(opts.difficulty || 'Medium') + '</div>' +
+      '<div class="rule"></div>' + bodyHtml + '</div>' +
+      '<div class="footer">Nova Typing - ' + esc(host) + ' | Page 1 of 1</div>' +
+      '</body></html>');
+    w.document.close(); w.focus(); w.print();
+  }
+
+  /* ================= router ================= */
+  var routes = {};
+  function route(name, fn) { routes[name] = fn; }
+  function navigate() {
+    clearTimers();
+    var hash = location.hash.replace(/^#\/?/, '') || 'home';
+    var parts = hash.split('/').map(decodeURIComponent);
+    var name = parts[0] || 'home';
+    /* Login-first gate: without signup/login the app does not open.
+       Every feature route goes to the login screen; the page the
+       student wanted is remembered and opened right after login.
+       Only the auth screens (login / forgot / reset password) are public. */
+    var publicAuth = ['login', 'forgot-password', 'reset-password'];
+    if (!isLoggedIn() && publicAuth.indexOf(name) < 0) {
+      try { sessionStorage.setItem('nova_pending_route', hash); } catch (e) {}
+      if (location.hash !== '#/login') history.replaceState(null, '', '#/login');
+      backBtn.classList.add('hidden');
+      document.getElementById('noticeBar').classList.add('hidden');
+      document.body.classList.add('auth-locked');
+      renderAuth();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!isLoggedIn() && publicAuth.indexOf(name) >= 0) {
+      backBtn.classList.add('hidden');
+      document.getElementById('noticeBar').classList.add('hidden');
+      document.body.classList.add('auth-locked');
+      (routes[name] || renderAuth).apply(null, parts.slice(1));
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (isLoggedIn() && (name === 'login' || name === 'forgot-password')) {
+      history.replaceState(null, '', '#/home');
+      hash = 'home'; parts = ['home']; name = 'home';
+    }
+    document.body.classList.remove('auth-locked');
+    var maint = Store.maintenance();
+    if (maint.on && !devUnlocked && name !== 'developer') {
+      backBtn.classList.add('hidden');
+      app.innerHTML = '<section class="page center"><div class="card card-pad"><div style="font-size:52px">🛠️</div>' +
+        '<h1 class="page-title">Under Maintenance</h1><p class="page-sub">' + esc(maint.message || 'Nova Typing is being updated. Please check back soon.') + '</p></div></section>';
+      return;
+    }
+    backBtn.classList.toggle('hidden', name === 'home' || publicAuth.indexOf(name) >= 0);
+    var fn = routes[name] || routes.home;
+    fn.apply(null, parts.slice(1));
+    window.scrollTo(0, 0);
+    app.focus({ preventScroll: true });
+  }
+  window.addEventListener('hashchange', navigate);
+  backBtn.addEventListener('click', function () {
+    if (history.length > 1) history.back(); else location.hash = '#/home';
+  });
+
+  /* header controls */
+  var themeBtn = document.getElementById('themeBtn');
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    themeBtn.textContent = t === 'light' ? '☀️' : '🌙';
+    Store.LS.set('theme', t);
+  }
+  applyTheme(Store.LS.get('theme', 'dark'));
+  themeBtn.addEventListener('click', function () {
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+  });
+  var soundBtn = document.getElementById('soundBtn');
+  function applySound() { soundBtn.textContent = soundOn ? '🔊' : '🔇'; Store.LS.set('sound', soundOn); }
+  applySound();
+  soundBtn.addEventListener('click', function () { soundOn = !soundOn; applySound(); toast('Typing sound ' + (soundOn ? 'ON' : 'OFF')); });
+  document.getElementById('brandVersion').textContent = 'v' + (CFG.version || '1.0.0');
+
+  var audioCtx = null;
+  function keyClick() {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.value = 1400 + Math.random() * 500;
+      g.gain.setValueAtTime(0.015, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.04);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.045);
+    } catch (e) {}
+  }
+
+  if (isLoggedIn()) Store.fetchNotice().then(function (n) {
+    if (n && n.title && isLoggedIn()) {
+      var bar = document.getElementById('noticeBar');
+      bar.innerHTML = '📢 <strong>' + esc(n.title) + '</strong> — ' + esc(n.body || '') + ' <a href="#/notice">Read</a>';
+      bar.classList.remove('hidden');
+    }
+  }).catch(function () {});
+
+  /* ================= HOME ================= */
+  route('home', function () {
+    var u = user();
+    var streak = Store.streak();
+    var target = Store.chasingTarget();
+    var today = Store.todayStr();
+    var mine = Store.myAttempts();
+    var todayAttempts = mine.filter(function (a) { return Store.todayStr(new Date(a.at)) === today; });
+    var practiceMin = Math.round(todayAttempts.reduce(function (s, a) { return s + (a.durationMin || 0); }, 0));
+    var bestToday = todayAttempts.length ? Math.max.apply(null, todayAttempts.map(function (a) { return a.netWpm; })) : null;
+    var coach = Store.coachDone();
+    var tiles = [
+      ['folders', '📁', 'Exam Folders', 'BSF · CRPF · SSC · Extra Tough'],
+      ['daily', '🗓️', 'Daily Passages', 'Easy · Medium · Hard'],
+      ['live', '🏁', 'Live Room', 'Race with friends'],
+      ['more', '🧰', 'More Tools', 'Steno · Speed · Lessons & more']
+    ];
+    app.innerHTML =
+      '<section class="page">' +
+      '<div class="hero"><h1 class="hero-title">Good Morning, ' + esc(userName().toUpperCase()) + '! 👋</h1>' +
+      '<p class="hero-sub">Tap an icon — its page will open. Free for every aspirant.</p>' +
+      '<div class="row row-wrap center">' +
+      '<span class="streak-pill">🔥 ' + streak.count + '-day streak</span>' +
+      '<a class="profile-pill" href="#/profile">' + (u && u.avatar ? '<img class="avatar" src="' + esc(u.avatar) + '" alt="">' : '<span class="avatar">' + esc(userName().charAt(0).toUpperCase()) + '</span>') +
+      esc(u ? u.name : 'Login / Profile') + '</a></div></div>' +
+
+      '<div class="coach-card card card-pad"><div class="row"><div><h2 class="section-title">📅 My Daily Practice Coach</h2>' +
+      '<p class="muted">' + new Date().toDateString() + ' · ' + coach.length + '/3 steps done today · 🎯 chasing ' + target.wpm + ' WPM · ' + target.accuracy + '%</p></div>' +
+      '<span class="spacer"></span><a class="btn btn-primary" href="#/daily">Practice today</a></div>' +
+      '<div class="progress-track"><div class="progress-fill" style="width:' + (coach.length / 3 * 100) + '%"></div></div>' +
+      coachStep(1, coach, 'Warm-up — Speed Lab or a short drill', '1–3 minutes to wake up the fingers before the main set', '#/speed', 'Start Warm-up') +
+      coachStep(2, coach, 'Main exam set — one full 10-minute test', 'BSF HCM pattern, Page-to-Screen, backspace OFF — like the real exam', '#/folder/bsf-hcm', 'Start Main Test') +
+      coachStep(3, coach, 'Review — read your detailed result', 'See mistake types and fix your weakest words', '#/analytics', 'Review Result') +
+      '</div>' +
+
+      '<div class="stat-grid">' +
+      statCard('Tests today', todayAttempts.length) +
+      statCard('Practice time', practiceMin + ' min') +
+      statCard('Best net today', bestToday != null ? bestToday + ' WPM' : '—') +
+      '</div>' +
+
+      '<h2 class="section-title">Start Practising</h2><div class="grid-tiles">' +
+      tiles.map(function (t) {
+        return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
+      }).join('') + '</div></section>';
+  });
+  function coachStep(n, done, title, sub, href, btn) {
+    var isDone = done.indexOf(n) >= 0;
+    return '<div class="coach-step' + (isDone ? ' done' : '') + '"><span class="badge ' + (isDone ? 'badge-green' : 'badge-blue') + '">' + (isDone ? '✓' : n) + '</span>' +
+      '<div><strong>' + esc(title) + '</strong><div class="muted small">' + esc(sub) + '</div></div><span class="spacer"></span>' +
+      '<a class="btn btn-sm ' + (isDone ? 'btn-ghost' : 'btn-primary') + '" href="' + href + '">' + btn + '</a></div>';
+  }
+  function statCard(label, value) {
+    return '<div class="stat-card"><div class="stat-label">' + esc(label) + '</div><div class="stat-value">' + esc(value) + '</div></div>';
+  }
+  function markCoach(n) {
+    var done = Store.coachDone();
+    if (done.indexOf(n) < 0) { done.push(n); Store.setCoachDone(done); }
+  }
+
+  /* ================= MORE TOOLS ================= */
+  route('more', function () {
+    var tools = [
+      ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
+      ['match', '✅', 'Match Code', 'Check your typing'],
+      ['speed', '⚡', 'Speed Lab', '15s – 120s tests'],
+      ['lessons', '🎓', 'Lessons', 'Beginner to pro'],
+      ['games', '🎮', 'Typing Games', 'Fun practice'],
+      ['hindi', 'अ', 'Hindi Typing', 'Mangal · 30 WPM'],
+      ['selftest', '✍️', 'Self Test', 'Paste your matter'],
+      ['analytics', '📊', 'My Results', 'History & graph'],
+      ['notice', '📢', 'Notice Board', 'Updates'],
+      ['about', 'ℹ️', 'About Nova', 'Features & developer']
+    ];
+    app.innerHTML = '<section class="page"><h1 class="page-title">🧰 More Tools</h1>' +
+      '<p class="page-sub">All extra features in one place — nothing removed, just neatly grouped.</p>' +
+      '<div class="grid-tiles">' + tools.map(function (t) {
+        return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
+      }).join('') + '</div>' +
+      '<div class="formula-banner card card-pad center"><strong>BSF HCM Formula:</strong> 1 word = 5 key depressions · English 35 WPM = 10,500 KDPH (1,750 keys / 10 min) · Hindi 30 WPM = 9,000 KDPH · 5% mistakes free, then −10 words per excess mistake</div>' +
+      '</section>';
+  });
+
+  /* ================= FOLDERS ================= */
+  route('folders', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">📁 Exam Folders</h1>' +
+      '<p class="page-sub">Every exam has its own folder with numbered tests. All tests are free and unlocked — no subscription.</p>' +
+      '<div class="folder-grid">' + D.EXAMS.map(function (ex) {
+        return '<a class="folder-card" href="#/folder/' + ex.id + '">' + emblemHtml(ex, 64) +
+          '<span class="folder-name">' + esc(ex.name) + '</span>' +
+          '<span class="badge badge-blue">' + esc(ex.short) + '</span>' +
+          '<span class="folder-meta">' + ex.testCount + ' tests · ' + ex.durationMin + ' min · ' + ex.requiredWpmEn + ' WPM</span>' +
+          '<span class="badge badge-green lock-free">FREE</span></a>';
+      }).join('') + '</div></section>';
+  });
+
+  route('folder', function (examId) {
+    var exam = D.getExam(examId);
+    if (!exam) { location.hash = '#/folders'; return; }
+    var lang = exam.languages.indexOf('hi') >= 0 && exam.languages.length === 1 ? 'hi' : 'en';
+    var r = rulesFor(exam, lang);
+    var rows = '';
+    for (var i = 1; i <= exam.testCount; i++) {
+      rows += '<div class="test-row"><span class="test-num">TEST-' + i + '</span>' +
+        '<span class="muted small">' + exam.durationMin + ' min · ' + r.requiredWpm + ' WPM</span><span class="spacer"></span>' +
+        '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
+        '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a></div>';
+    }
+    app.innerHTML = '<section class="page"><div class="row">' + emblemHtml(exam, 72) +
+      '<div><h1 class="page-title">' + esc(exam.name) + '</h1><p class="page-sub">' + esc(exam.tagline || '') + '</p></div></div>' +
+      rulesPanel(exam, lang) +
+      '<div class="row row-wrap"><button class="btn btn-primary" id="printAllBtn">🖨️ Print / Download All ' + exam.testCount + ' Tests (PDF)</button>' +
+      '<span class="muted small">Print all passages at once for page-to-screen practice.</span></div>' +
+      '<h2 class="section-title">Tests for ' + esc(exam.name) + '</h2><div class="test-list">' + rows + '</div></section>';
+    $all('[data-pdf]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = +b.getAttribute('data-pdf');
+        downloadPassagePdf(exam.name + ' TEST-' + n, 'Nova Typing · ' + exam.durationMin + ' minutes · Required ' + r.requiredWpm + ' WPM', D.passageFor(exam.id, n), examPdfMeta(exam, n, lang));
+      });
+    });
+    $('#printAllBtn').addEventListener('click', function () {
+      toast('Preparing PDF of all tests…');
+      setTimeout(function () {
+        var items = [];
+        for (var i = 1; i <= exam.testCount; i++) {
+          var meta = examPdfMeta(exam, i, lang);
+          meta.body = D.passageFor(exam.id, i);
+          items.push(meta);
+        }
+        if (Pdf.hasDevanagari(items[0].body)) { toast('Hindi folder: print one test at a time for correct font.'); return; }
+        var pages = bundlePages(
+          (exam.id === 'bsf-hcm' ? 'BSF & All Forces HCM' : exam.short) + ' ' +
+            (lang === 'hi' ? 'Hindi' : 'English') + ' Typing Test',
+          'PDF Bundle Series - ' + pdfDate(), lang === 'hi' ? 'Hindi' : 'English', items);
+        Pdf.download(exam.name.replace(/\s+/g, '-') + '-All-Tests.pdf', pages);
+        toast('All tests PDF downloaded.');
+      }, 50);
+    });
+  });
+
+  function rulesPanel(exam, lang) {
+    var r = rulesFor(exam, lang);
+    function row(k, v, locked) {
+      return '<div class="rule-row"><span>' + esc(k) + '</span><strong>' + esc(v) + (locked ? ' <span class="rule-locked" title="Locked by exam pattern">🔒</span>' : '') + '</strong></div>';
+    }
+    return '<div class="card card-pad rules-panel"><h3 class="section-title">📋 Exam Rules</h3>' +
+      row('Duration', exam.durationMin + ' minutes') +
+      row('Required speed', r.requiredWpm + ' WPM (' + (lang === 'hi' ? 'Hindi' : 'English') + ')') +
+      row('Minimum keystrokes', S.keysFor(r.requiredWpm, exam.durationMin).toLocaleString('en-IN') + ' keys (' + S.kdphFor(r.requiredWpm).toLocaleString('en-IN') + ' KDPH)') +
+      row('Formula', '5 key depressions = 1 word') +
+      row('Free mistakes', r.freeErrorPct + '% · then −' + r.penaltyPerExcess + ' words per excess mistake') +
+      row('Cascading (strict)', r.cascading ? 'ON' : 'OFF', true) +
+      row('Backspace', r.backspace === 'off' ? 'OFF' : r.backspace === 'current' ? 'Current word only' : 'ON', true) +
+      '</div>';
+  }
+
+  /* ================= DAILY ================= */
+  route('daily', function (dateStr) {
+    var today = Store.todayStr();
+    var date = dateStr || today;
+    var data = D.dailyPassages(date);
+    var downloaded = Store.LS.get('downloaded', {});
+    function levelBlock(level, list) {
+      return '<h3 class="section-title">' + level.charAt(0).toUpperCase() + level.slice(1) + '</h3><div class="test-list">' +
+        list.map(function (p, idx) {
+          var key = date + '_' + level + '_' + idx;
+          return '<div class="test-row"><span class="test-num">' + esc(p.title) + '</span>' +
+            '<span class="muted small">' + p.words + ' words' + (downloaded[key] ? ' · ✓ downloaded' : '') + '</span><span class="spacer"></span>' +
+            '<button class="btn btn-sm btn-ghost" data-dl="' + level + ':' + idx + '">PDF</button>' +
+            '<button class="btn btn-sm btn-primary" data-start="' + level + ':' + idx + '">Start</button></div>';
+        }).join('') + '</div>' +
+        '<button class="btn btn-ghost" data-dlall="' + level + '">Download All 4 ' + level + ' in One PDF</button>';
+    }
+    app.innerHTML = '<section class="page"><h1 class="page-title">🗓️ Daily Passages</h1>' +
+      '<p class="page-sub">Choose a date first — today\'s passages are same for every student. Then pick Easy, Medium or Hard.</p>' +
+      '<div class="card card-pad"><div class="row row-wrap">' +
+      '<button class="chip' + (date === today ? ' active' : '') + '" id="dToday">Today</button>' +
+      '<button class="chip" id="dYest">Yesterday</button>' +
+      '<input type="date" class="input" id="dPick" value="' + date + '" max="' + today + '">' +
+      '<label class="label">Exam rules <select class="select" id="dExam">' +
+      D.EXAMS.filter(function (e) { return e.languages.indexOf('en') >= 0; }).map(function (e) {
+        return '<option value="' + e.id + '"' + (e.id === 'bsf-hcm' ? ' selected' : '') + '>' + esc(e.name) + '</option>';
+      }).join('') + '</select></label></div></div>' +
+      levelBlock('easy', data.easy) + levelBlock('medium', data.medium) + levelBlock('hard', data.hard) +
+      '<h2 class="section-title">📰 Daily News — ' + date + ' (BSF HCM Typing Matter)</h2><div class="test-list">' +
+      D.dailyNews(date).map(function (n, i) {
+        return '<div class="test-row"><span class="test-num">' + esc(n.title) + '</span><span class="spacer"></span>' +
+          '<button class="btn btn-sm btn-ghost" data-news-pdf="' + i + '">PDF</button>' +
+          '<button class="btn btn-sm btn-primary" data-news-start="' + i + '">Start</button></div>';
+      }).join('') + '</div></section>';
+
+    function goDate(d) { location.hash = '#/daily/' + d; }
+    $('#dToday').addEventListener('click', function () { goDate(today); });
+    $('#dYest').addEventListener('click', function () { var y = new Date(); y.setDate(y.getDate() - 1); goDate(Store.todayStr(y)); });
+    $('#dPick').addEventListener('change', function (e) { if (e.target.value) goDate(e.target.value); });
+    function passageOf(spec) { var p = spec.split(':'); return data[p[0]][+p[1]]; }
+    $all('[data-dl]').forEach(function (b) { b.addEventListener('click', function () {
+      var spec = b.getAttribute('data-dl').split(':');
+      var p = passageOf(b.getAttribute('data-dl'));
+      downloadPassagePdf('Daily Passage ' + date + ' ' + p.title, 'Nova Typing · ' + date, p.text, {
+        passageId: +spec[1] + 1, title: p.title + ' - ' + pdfDate(date),
+        date: pdfDate(date), examLabel: 'Daily Passage',
+        difficulty: spec[0].charAt(0).toUpperCase() + spec[0].slice(1)
+      });
+      downloaded[date + '_' + b.getAttribute('data-dl').replace(':', '_')] = 1; Store.LS.set('downloaded', downloaded);
+    }); });
+    $all('[data-dlall]').forEach(function (b) { b.addEventListener('click', function () {
+      var level = b.getAttribute('data-dlall');
+      var diff = level.charAt(0).toUpperCase() + level.slice(1);
+      Pdf.download('Daily-' + date + '-' + level + '.pdf', bundlePages(
+        'Daily ' + diff + ' English Typing Test',
+        'PDF Bundle Series - ' + pdfDate(date), 'English',
+        data[level].map(function (p, idx) {
+          return { kind: 'passage', passageId: idx + 1, title: p.title + ' - ' + pdfDate(date),
+            body: p.text, date: pdfDate(date), examLabel: 'Daily Passage', difficulty: diff };
+        })));
+      toast('Downloaded all 4 ' + level + ' passages.');
+    }); });
+    $all('[data-start]').forEach(function (b) { b.addEventListener('click', function () {
+      var p = passageOf(b.getAttribute('data-start'));
+      var exam = D.getExam($('#dExam').value);
+      setupTest({ title: 'Daily ' + p.title + ' (' + date + ')', exam: exam, text: p.text, lang: 'en', coachStep: 2 });
+    }); });
+    $all('[data-news-pdf]').forEach(function (b) { b.addEventListener('click', function () {
+      var ni = +b.getAttribute('data-news-pdf');
+      var n = D.dailyNews(date)[ni];
+      downloadPassagePdf(n.title, 'Nova Typing Daily News', n.body, {
+        passageId: ni + 1, title: n.title + ' - ' + pdfDate(date),
+        date: pdfDate(date), examLabel: 'Daily News', difficulty: 'Medium'
+      });
+    }); });
+    $all('[data-news-start]').forEach(function (b) { b.addEventListener('click', function () {
+      var n = D.dailyNews(date)[+b.getAttribute('data-news-start')];
+      setupTest({ title: n.title, exam: D.getExam('bsf-hcm'), text: n.body, lang: 'en', coachStep: 2 });
+    }); });
+  });
+
+  /* ================= TYPING ENGINE ================= */
+  route('test', function (examId, testNo) {
+    var exam = D.getExam(examId);
+    if (!exam) { location.hash = '#/folders'; return; }
+    var lang = exam.languages.length === 1 ? exam.languages[0] : 'en';
+    setupTest({
+      title: exam.name + ' — TEST-' + testNo, exam: exam,
+      text: D.passageFor(exam.id, +testNo), lang: lang, coachStep: 2,
+      restart: function () { setupTest(this); }
+    });
+  });
+
+  function setupTest(cfg) {
+    clearTimers();
+    backBtn.classList.remove('hidden');
+    var exam = cfg.exam, lang = cfg.lang || 'en';
+    var r = Object.assign(rulesFor(exam, lang), cfg.rules || {});
+    var mode = Store.LS.get('typingMode', 'screen');
+    app.innerHTML = '<section class="page"><h1 class="page-title">' + esc(cfg.title) + '</h1>' +
+      rulesPanel(exam, lang) +
+      '<div class="card card-pad"><h3 class="section-title">Typing Mode</h3>' +
+      '<div class="row row-wrap">' +
+      '<button class="chip' + (mode === 'screen' ? ' active' : '') + '" id="modeScreen">🖥️ Screen-to-Screen</button>' +
+      '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
+      '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
+      '<div class="row row-wrap">' +
+      '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
+      '<button class="btn btn-ghost" id="setupPrint">🖨️ Print Passage</button>' +
+      '<span class="spacer"></span>' +
+      '<button class="btn btn-primary" id="setupStart">▶️ Start Test (' + r.durationMin + ' min)</button></div>' +
+      '<p class="kbd-hint">Timer starts on your first keystroke. ' + (r.backspace === 'off' ? 'Backspace is OFF in this exam pattern.' : r.backspace === 'current' ? 'Backspace works in current word only.' : '') + '</p>' +
+      '</div></section>';
+    function setMode(m) { mode = m; Store.LS.set('typingMode', m); setupTest(cfg); }
+    $('#modeScreen').addEventListener('click', function () { setMode('screen'); });
+    $('#modePage').addEventListener('click', function () { setMode('page'); });
+    var testNoMatch = /TEST-(\d+)/.exec(cfg.title || '');
+    var setupMeta = examPdfMeta(exam, testNoMatch ? +testNoMatch[1] : 1, lang);
+    if (!testNoMatch) setupMeta.title = cfg.title;
+    $('#setupPdf').addEventListener('click', function () { downloadPassagePdf(cfg.title, 'Nova Typing · Required ' + r.requiredWpm + ' WPM', cfg.text, setupMeta); });
+    $('#setupPrint').addEventListener('click', function () { printPassage(cfg.title, cfg.text, setupMeta); });
+    $('#setupStart').addEventListener('click', function () { runTest(cfg, r, mode); });
+    window.scrollTo(0, 0);
+  }
+
+  function runTest(cfg, r, mode, opts) {
+    opts = opts || {};
+    clearTimers();
+    backBtn.classList.remove('hidden');
+    var expected = cfg.text.trim().split(/\s+/);
+    var totalSec = Math.round(r.durationMin * 60);
+    var startAt = null, finished = false, backspaceCount = 0, lastAnalyze = 0;
+
+    app.innerHTML = '<section class="page typing-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1>' +
+      '<div class="stats-bar">' +
+      liveStat('time', 'Time', fmtTime(totalSec)) + liveStat('gross', 'Gross WPM', '0') +
+      liveStat('net', 'Net WPM', '0') + liveStat('acc', 'Accuracy', '100%') +
+      liveStat('kdph', 'KDPH', '0') + liveStat('words', 'Words', '0') +
+      '</div>' +
+      (mode === 'page'
+        ? '<div class="passage-box page-mode" id="passageBox"><p class="center muted">📄 Page-to-Screen mode — passage is on your printed page.<br>Type below; your typed text stays visible.</p></div>' +
+          '<div class="typed-box" id="typedBox"><span class="muted">Start typing…</span></div>'
+        : '<div class="passage-box" id="passageBox" title="Click here and start typing">' +
+          expected.map(function (w, i) { return '<span class="word' + (i === 0 ? ' current' : '') + '" data-i="' + i + '">' + esc(w) + '</span>'; }).join(' ') +
+          '</div>') +
+      '<textarea class="typing-input" id="typingInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
+      '<div class="row row-wrap"><span class="kbd-hint">Click the passage and type. ' + (r.backspace === 'off' ? 'Backspace OFF 🔒' : '') + (r.cascading ? ' · Cascading strict ON 🔒' : '') + '</span>' +
+      '<span class="spacer"></span>' +
+      '<button class="btn btn-ghost" id="restartBtn">↺ Restart</button>' +
+      '<button class="btn btn-primary" id="submitBtn">Submit Test</button></div></section>';
+
+    var input = $('#typingInput'), box = $('#passageBox');
+    var wordEls = $all('.word', box);
+    function focusInput() { input.focus({ preventScroll: true }); }
+    box.addEventListener('click', focusInput);
+    document.addEventListener('keydown', focusOnce);
+    function focusOnce() { if (document.body.contains(input)) focusInput(); }
+    focusInput();
+
+    input.addEventListener('paste', function (e) { e.preventDefault(); toast('Paste is not allowed in a typing test.'); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Backspace') {
+        backspaceCount++;
+        if (r.backspace === 'off') { e.preventDefault(); return; }
+        if (r.backspace === 'current' && (input.value.endsWith(' ') || input.value === '')) { e.preventDefault(); return; }
+      }
+      if (e.key && e.key.length === 1) keyClick();
+    });
+
+    function elapsedMin() { return startAt ? (Date.now() - startAt) / 60000 : 0; }
+    function render() {
+      var typed = input.value;
+      var typedWords = typed.length ? typed.split(' ') : [''];
+      var current = typed.endsWith(' ') ? typedWords.length - 1 : typedWords.length - 1;
+      if (mode === 'screen') {
+        wordEls.forEach(function (el, i) {
+          el.classList.remove('current', 'correct', 'wrong');
+          if (i < current) el.classList.add(typedWords[i] === expected[i] ? 'correct' : 'wrong');
+          else if (i === current) el.classList.add('current');
+        });
+        var cur = wordEls[Math.min(current, wordEls.length - 1)];
+        if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+      } else {
+        var tb = $('#typedBox');
+        tb.textContent = typed || 'Start typing…';
+        tb.scrollTop = tb.scrollHeight;
+      }
+      var mins = Math.max(elapsedMin(), 1 / 600);
+      var gross = (typed.length / 5) / mins;
+      setStat('gross', startAt ? gross.toFixed(1) : '0');
+      setStat('kdph', startAt ? Math.round(typed.length * 60 / mins).toLocaleString('en-IN') : '0');
+      setStat('words', typed.trim() ? typed.trim().split(/\s+/).length : 0);
+      if (startAt && Date.now() - lastAnalyze > 1000) {
+        lastAnalyze = Date.now();
+        var a = S.analyze(cfg.text, typed, { cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm, freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess });
+        setStat('net', a.netWpm.toFixed(1));
+        setStat('acc', a.accuracy.toFixed(1) + '%');
+      }
+    }
+    function setStat(k, v) { var el = $('[data-stat="' + k + '"] .v'); if (el) el.textContent = v; }
+    function liveStat(k, label, v) {
+      return '<div class="stat-live" data-stat="' + k + '"><span class="v">' + v + '</span><span class="k">' + label + '</span></div>';
+    }
+
+    input.addEventListener('input', function () {
+      if (!startAt && input.value.length) startAt = Date.now();
+      render();
+    });
+
+    every(250, function () {
+      if (finished || !startAt) return;
+      var remain = totalSec - (Date.now() - startAt) / 1000;
+      setStat('time', fmtTime(remain));
+      var tEl = $('[data-stat="time"]');
+      if (tEl) tEl.classList.toggle('timer-warn', remain <= 30);
+      if (remain <= 0) finish(true);
+    });
+
+    $('#restartBtn').addEventListener('click', function () {
+      document.removeEventListener('keydown', focusOnce);
+      runTest(cfg, r, mode, opts);
+    });
+    $('#submitBtn').addEventListener('click', function () {
+      if (!input.value.trim()) { toast('Type something first, then submit.'); return; }
+      finish(false);
+    });
+
+    function finish(timeUp) {
+      if (finished) return; finished = true;
+      document.removeEventListener('keydown', focusOnce);
+      clearTimers();
+      var mins = timeUp ? r.durationMin : Math.max(elapsedMin(), 1 / 60);
+      var result = S.analyze(cfg.text, input.value, {
+        cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm,
+        freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess, backspaceCount: backspaceCount
+      });
+      var attempt = {
+        id: Store.uid(), userId: user().id, at: Date.now(),
+        examId: cfg.exam.id, testLabel: cfg.title, durationMin: +mins.toFixed(2),
+        netWpm: result.netWpm, grossWpm: result.grossWpm, accuracy: result.accuracy,
+        kdph: result.kdph, qualified: result.qualified, weightedPoints: result.weightedPoints
+      };
+      lastResult = { result: result, cfg: cfg, rules: r, attempt: attempt, typed: input.value, timeTakenSec: Math.round(mins * 60) };
+      if (!opts.noSave) Store.saveAttempt(attempt);
+      if (cfg.coachStep) markCoach(cfg.coachStep);
+      lastTestConfig = cfg;
+      if (opts.onDone) opts.onDone(lastResult);
+      else renderResult(lastResult);
+    }
+    render();
+  }
+
+  /* ================= DETAILED RESULT (RWA-style) ================= */
+  function tokClass(cat) {
+    return { correct: 'tok-correct', incorrect: 'tok-incorrect', extra: 'tok-extra', missing: 'tok-missing',
+      punctuation: 'tok-punct', capitalization: 'tok-punct', singularPlural: 'tok-punct',
+      spacing: 'tok-punct', wordOrder: 'tok-punct', indentation: 'tok-punct' }[cat] || '';
+  }
+  function renderResult(data) {
+    clearTimers();
+    backBtn.classList.remove('hidden');
+    var res = data.result, cfg = data.cfg, r = data.rules;
+    var pct = res.requiredUnits ? Math.min(100, Math.round(res.completedUnits / res.requiredUnits * 100)) : 100;
+    var resultId = 'NV-' + data.attempt.id.slice(-6).toUpperCase();
+    function info(k, v) { return '<div class="info-item"><span class="info-k">' + esc(k) + '</span><span class="info-v">' + esc(v) + '</span></div>'; }
+    function compareHtml(tokens, isOriginal) {
+      return tokens.map(function (t) {
+        var cls = t.unattempted ? 'tok-unattempted' : tokClass(t.category);
+        var tip = t.category + (t.points ? ' · ' + t.points + ' mistake point' + (t.points > 1 ? 's' : '') : '') +
+          (t.expected && !isOriginal ? ' · Expected: ' + t.expected : '');
+        return '<span class="' + cls + '" title="' + esc(tip) + '">' + esc(t.text) + '</span>';
+      }).join(' ');
+    }
+    var sc = res.scoreCalc || {};
+    app.innerHTML = '<section class="page">' +
+      '<div class="result-banner ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
+      '<span class="badge ' + (res.qualified ? 'badge-green' : 'badge-red') + '">' + (res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED') + '</span>' +
+      '<h1 class="page-title">Test Results</h1><p class="page-sub">' + esc(cfg.title) + '</p>' +
+      '<p><strong>Passage progress:</strong> ' + res.completedUnits + ' of ' + res.requiredUnits + ' required word units (' + pct + '%)</p>' +
+      '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
+
+      '<div class="card card-pad"><h3 class="section-title">Test Information</h3><div class="info-grid">' +
+      info('Exam Title', cfg.exam.name) + info('Passage Title', cfg.title) +
+      info('Test Date', new Date(data.attempt.at).toLocaleDateString('en-IN')) + info('Result ID', resultId) +
+      info('Time Duration', r.durationMin + ' minutes') + info('Time Taken', fmtTime(data.timeTakenSec)) +
+      '</div></div>' +
+
+      '<div class="card card-pad"><h3 class="section-title">Keystroke Analysis</h3><div class="info-grid">' +
+      info('Total Keystrokes Given', res.totalKeystrokesGiven) + info('Keystrokes Typed', res.keystrokesTyped) +
+      info('Words Typed', res.wordsTyped) + info('Correct Words', res.correctWords) +
+      info('Full Mistakes', res.fullMistakes) + info('Half Mistakes', res.halfMistakes) +
+      info('Allowed Mistake Points', res.allowedPoints) + info('Admissible Mistakes', Math.max(0, res.allowedPoints - res.weightedPoints)) +
+      info('Wrong Words', res.wrongWords) + info('Backspace Count', res.backspaceCount || 0) +
+      info('KDPH', Math.round(res.kdph).toLocaleString('en-IN')) + info('Unattempted Words', res.unattemptedWords || 0) +
+      '</div></div>' +
+
+      '<div class="card card-pad"><h3 class="section-title">Speed &amp; Status</h3><div class="info-grid">' +
+      info('Gross Speed', Math.round(res.grossWpm) + ' WPM') + info('Net Speed', res.netWpm.toFixed(2) + ' WPM') +
+      info('Required Speed', r.requiredWpm + ' WPM') + info('Accuracy', res.accuracy.toFixed(2) + '%') +
+      info('Status', res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') +
+      '</div></div>' +
+
+      '<div class="card card-pad"><h3 class="section-title">Detailed Comparison</h3>' +
+      '<div class="legend">' +
+      '<span class="legend-item"><span class="swatch tok-correct"></span>Correct</span>' +
+      '<span class="legend-item"><span class="swatch tok-incorrect"></span>Incorrect</span>' +
+      '<span class="legend-item"><span class="swatch tok-extra"></span>Extra</span>' +
+      '<span class="legend-item"><span class="swatch tok-missing"></span>Missing</span>' +
+      '<span class="legend-item"><span class="swatch tok-punct"></span>Half mistake (punctuation / capital)</span></div>' +
+      '<h4>Original Passage</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.originalTokens, true) + '</p></div>' +
+      '<h4>Your Typed Text</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.typedTokens, false) + '</p></div></div>' +
+
+      '<div class="card card-pad"><h3 class="section-title">Mistake Summary</h3>' +
+      '<p class="muted small">See where you made mistakes and how they affected your score. Mistakes within the free allowance did not reduce your score.</p>' +
+      '<div class="table-wrap"><table class="data-table"><thead><tr><th>Mistake type</th><th>Occurrences</th><th>Penalized</th><th>Not penalized</th><th>Mistake points</th></tr></thead><tbody>' +
+      res.mistakeSummary.map(function (m) {
+        return '<tr><td>' + esc(m.label) + '</td><td>' + m.occurrences + '</td><td>' + m.penalized + '</td><td>' + m.notPenalized + '</td><td>' + m.points + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p><strong>Total mistake points: ' + res.weightedPoints + ' · Allowed mistakes: ' + res.allowedPoints + ' · Mistakes beyond allowance: ' + res.excessPoints + '</strong></p></div>' +
+
+      '<div class="card card-pad"><h3 class="section-title">Score Calculation</h3><div class="score-list info-grid">' +
+      Object.keys(sc).map(function (k) {
+        var label = k.replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); });
+        return info(label, sc[k]);
+      }).join('') + '</div>' +
+      '<p class="muted small">Net speed uses deduction for mistakes beyond the free allowance (−' + r.penaltyPerExcess + ' words per excess mistake). Accuracy uses all weighted mistake points: Error rate = weighted mistake points ÷ denominator × 100; Accuracy = 100 − error rate.</p></div>' +
+
+      (res.punctuationDetail && res.punctuationDetail.length ?
+        '<div class="card card-pad"><h3 class="section-title">Punctuation Detail</h3><div class="table-wrap"><table class="data-table">' +
+        '<thead><tr><th>Mark</th><th>Missing</th><th>Added</th><th>Position / order mismatch</th></tr></thead><tbody>' +
+        res.punctuationDetail.map(function (p) {
+          return '<tr><td>' + esc(p.label || p.mark) + '</td><td>' + p.missing + '</td><td>' + p.added + '</td><td>' + p.mismatch + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>' : '') +
+
+      '<div class="row row-wrap center">' +
+      '<button class="btn btn-primary" id="againBtn">↺ Take Test Again</button>' +
+      '<a class="btn btn-ghost" href="#/folders">Back to Practice</a>' +
+      '<a class="btn btn-ghost" href="#/analytics">View Analytics</a>' +
+      '<button class="btn btn-ghost" id="rankBtn">🏆 Check My Rank</button>' +
+      '<button class="btn btn-ghost" id="resultPdfBtn">⬇️ Result PDF</button>' +
+      '<button class="btn btn-ghost" id="shareBtn">📤 Share Result</button>' +
+      '</div><p class="center muted" id="rankOut"></p></section>';
+
+    $('#againBtn').addEventListener('click', function () { setupTest(cfg); });
+    $('#rankBtn').addEventListener('click', function () {
+      var mine = Store.myAttempts().slice().sort(function (a, b) { return b.netWpm - a.netWpm; });
+      var rank = mine.findIndex(function (a) { return a.id === data.attempt.id; }) + 1;
+      var top = mine.length ? Math.max(1, Math.round(rank / mine.length * 100)) : 100;
+      $('#rankOut').textContent = 'Your rank among your ' + mine.length + ' tests: #' + rank + ' · Top ' + top + '% · Net ' + res.netWpm.toFixed(2) + ' WPM';
+    });
+    $('#resultPdfBtn').addEventListener('click', function () {
+      var lines = [
+        'Status: ' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED'),
+        'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + r.requiredWpm + ' WPM',
+        'Accuracy: ' + res.accuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph),
+        'Words Typed: ' + res.wordsTyped + '   Correct: ' + res.correctWords + '   Wrong: ' + res.wrongWords,
+        'Full Mistakes: ' + res.fullMistakes + '   Half Mistakes: ' + res.halfMistakes + '   Total Points: ' + res.weightedPoints,
+        'Allowed: ' + res.allowedPoints + '   Beyond Allowance: ' + res.excessPoints,
+        '', 'Mistake Summary:'
+      ].concat(res.mistakeSummary.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
+        .concat(['', 'Original Passage:', cfg.text, '', 'Your Typed Text:', data.typed]);
+      Pdf.download('Nova-Typing-Result-' + resultId + '.pdf',
+        [{ kind: 'detail', title: 'Typing Test Result - ' + cfg.title,
+           subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId +
+             ' | ' + new Date(data.attempt.at).toLocaleDateString('en-IN'),
+           body: lines.join('\n') }]);
+      toast('Result PDF downloaded.');
+    });
+    $('#shareBtn').addEventListener('click', function () {
+      var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Accuracy ' + res.accuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
+      if (navigator.share) navigator.share({ title: 'Nova Typing Result', text: text }).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Result copied — share it anywhere.'); });
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /* ================= LOGIN FIRST / PROFILE ================= */
+  route('login', function () { renderAuth(); });
+  route('forgot-password', function () { renderForgot(); });
+  route('reset-password', function () { renderResetPassword(); });
+  route('profile', function () { renderProfile(user()); });
+
+  function authHero(sub) {
+    return '<div class="auth-hero card">' +
+      '<div class="auth-logo" aria-hidden="true">⌨️</div>' +
+      '<p class="auth-greeting">Good Morning! 👋</p>' +
+      '<h1 class="auth-title">Nova <span class="grad">Typing</span></h1>' +
+      '<p class="auth-tagline">Type Faster. Qualify Sooner.</p>' +
+      '<p class="auth-sub">' + sub + '</p></div>';
+  }
+  function authNoticeHtml() {
+    var msg = null;
+    try { msg = sessionStorage.getItem('nova_auth_notice'); sessionStorage.removeItem('nova_auth_notice'); } catch (e) {}
+    return msg ? '<p class="auth-success" role="status">✅ ' + esc(msg) + '</p>' : '';
+  }
+  function goLoginWithNotice(msg) {
+    try { sessionStorage.setItem('nova_auth_notice', msg); } catch (e) {}
+    if (location.hash === '#/login') navigate(); else location.hash = '#/login';
+  }
+  /* Recovery code is shown exactly once (local mode). Student saves it;
+     only its hash is stored. */
+  function renderRecoveryCode(code, nextHash, title) {
+    app.innerHTML = '<section class="page auth-page">' +
+      authHero('Save your recovery code. If you ever forget your password, this code lets you set a new one.') +
+      '<div class="card card-pad auth-card center"><h2 class="section-title">🔑 ' + esc(title || 'Your Recovery Code') + '</h2>' +
+      '<p class="muted">Write it down or take a screenshot and keep it safe. It is shown only once, ' +
+      'and anyone with this code can reset your password, so do not share it.</p>' +
+      '<p class="recovery-code" id="recoveryCodeText">' + esc(code) + '</p>' +
+      '<div class="row row-wrap center"><button class="btn btn-ghost" id="copyCodeBtn" type="button">📋 Copy Code</button>' +
+      '<button class="btn btn-primary" id="codeSavedBtn" type="button">I Saved It — Continue</button></div>' +
+      '<p class="auth-dev">Developer: <strong>' + esc(CFG.developer || 'MrHCM (DAWAR MASOOD)') + '</strong></p>' +
+      '</div></section>';
+    $('#copyCodeBtn').addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { toast('Recovery code copied.'); });
+      else toast('Please write the code down carefully.');
+    });
+    $('#codeSavedBtn').addEventListener('click', function () {
+      var dest = nextHash || '#/home';
+      if (location.hash === dest) navigate(); else location.hash = dest;
+    });
+  }
+
+  function renderAuth() {
+    var hasAccounts = Store.hasLocalAccounts();
+    app.innerHTML = '<section class="page auth-page">' +
+      '<div class="auth-hero card">' +
+      '<div class="auth-logo" aria-hidden="true">⌨️</div>' +
+      '<p class="auth-greeting">Good Morning! 👋</p>' +
+      '<h1 class="auth-title">Nova <span class="grad">Typing</span></h1>' +
+      '<p class="auth-tagline">Type Faster. Qualify Sooner.</p>' +
+      '<p class="auth-sub">Login to open all features. Your account keeps your profile, streak, ' +
+      'results and detailed mistake analysis safe — this is the full professional tool, not a demo.</p>' +
+      '<div class="auth-trust">' +
+      '<span class="trust-pill">🆓 Free forever</span>' +
+      '<span class="trust-pill">🎯 100% accurate scoring</span>' +
+      '<span class="trust-pill">📏 Exact BSF / CRPF rules</span>' +
+      '<span class="trust-pill">📊 Detailed result</span>' +
+      '<span class="trust-pill">📁 Exam folders + Daily passages</span>' +
+      '<span class="trust-pill">🏁 Live Room</span>' +
+      '</div></div>' +
+      '<div class="card card-pad auth-card">' + authNoticeHtml() + '<div class="tabs">' +
+      '<button class="tab" id="tabLogin" type="button">Login</button>' +
+      '<button class="tab" id="tabSignup" type="button">Create Free Account</button></div>' +
+      '<form id="authForm">' +
+      '<div class="field hidden" id="nameField"><label class="label" for="authName">Full name</label>' +
+      '<input class="input" id="authName" autocomplete="name" placeholder="Your name"></div>' +
+      '<div class="field"><label class="label" for="authEmail">Email</label>' +
+      '<input class="input" id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>' +
+      '<div class="field"><label class="label" for="authPass">Password</label>' +
+      '<input class="input" id="authPass" type="password" autocomplete="current-password" required placeholder="Password">' +
+      '<p class="muted small hidden" id="passHint">At least 8 characters, with a letter and a number.</p>' +
+      '<p class="auth-forgot-row" id="forgotRow"><a class="auth-link" href="#/forgot-password">Forgot password?</a></p></div>' +
+      '<button class="btn btn-primary btn-block" type="submit" id="authSubmit">Login</button></form>' +
+      '<p class="muted small center">No subscription. No locked tests. Every feature is free after login.</p>' +
+      '<p class="muted small center">' + (Store.supabaseConfigured()
+        ? 'Accounts are stored securely in the cloud — log in from any phone or computer.'
+        : 'Your account is saved safely on this device. Cloud login activates when the developer connects Supabase.') + '</p>' +
+      '<p class="auth-dev">Developer: <strong>' + esc(CFG.developer || 'MrHCM (DAWAR MASOOD)') + '</strong></p>' +
+      '</div></section>';
+    var mode = hasAccounts ? 'login' : 'signup';
+    function setMode(m) {
+      mode = m;
+      $('#tabLogin').classList.toggle('active', m === 'login');
+      $('#tabSignup').classList.toggle('active', m === 'signup');
+      $('#nameField').classList.toggle('hidden', m === 'login');
+      $('#forgotRow').classList.toggle('hidden', m !== 'login');
+      $('#passHint').classList.toggle('hidden', m === 'login');
+      $('#authSubmit').textContent = m === 'login' ? 'Login & Open Nova Typing' : 'Create Free Account & Start';
+      $('#authPass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
+    }
+    setMode(mode);
+    $('#tabLogin').addEventListener('click', function () { setMode('login'); });
+    $('#tabSignup').addEventListener('click', function () { setMode('signup'); });
+    $('#authForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = $('#authEmail').value, pass = $('#authPass').value, name = $('#authName').value.trim();
+      var btn = $('#authSubmit'); btn.disabled = true;
+      var p = mode === 'signup'
+        ? (name ? Store.signUp(name, email, pass) : Promise.reject(new Error('Please enter your name.')))
+        : Store.signIn(email, pass);
+      p.then(function (usr) {
+        var pending = null;
+        try { pending = sessionStorage.getItem('nova_pending_route'); sessionStorage.removeItem('nova_pending_route'); } catch (err) {}
+        var dest = '#/' + (pending && pending !== 'login' ? pending : 'home');
+        if (usr.recoveryCode) { // local signup: show the one-time code first
+          toast('Account created. Save your recovery code.');
+          renderRecoveryCode(usr.recoveryCode, dest);
+          return;
+        }
+        toast('Welcome, ' + usr.name + '! All features are open.');
+        location.hash = dest;
+        if (location.hash === '#/login') navigate();
+      }).catch(function (err) {
+        btn.disabled = false;
+        toast(err.message || 'Something went wrong.');
+      });
+    });
+  }
+
+  /* Forgot password: cloud mode sends a reset link to the registered
+     email; local mode (Supabase not connected yet) clearly offers the
+     one-time recovery code instead — no fake "email sent" claim. */
+  function renderForgot() {
+    var cloud = Store.supabaseConfigured();
+    app.innerHTML = '<section class="page auth-page">' +
+      authHero(cloud
+        ? 'Forgot your password? Enter your registered email and we will send you a link to set a new password.'
+        : 'Forgot your password? Set a new password with the recovery code you saved when you created your account.') +
+      '<div class="card card-pad auth-card"><h2 class="section-title">🔑 Forgot Password</h2>' +
+      (cloud
+        ? '<form id="forgotForm"><div class="field"><label class="label" for="forgotEmail">Registered email</label>' +
+          '<input class="input" id="forgotEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>' +
+          '<button class="btn btn-primary btn-block" type="submit" id="forgotSubmit">Send Password Reset Link</button></form>'
+        : '<p class="auth-note">📧 Email reset will activate when cloud login (Supabase) is connected by the developer. ' +
+          'Until then, accounts on this device reset with their recovery code.</p>' +
+          '<form id="forgotForm"><div class="field"><label class="label" for="forgotEmail">Registered email</label>' +
+          '<input class="input" id="forgotEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>' +
+          '<div class="field"><label class="label" for="forgotCode">Recovery code</label>' +
+          '<input class="input" id="forgotCode" autocomplete="one-time-code" required placeholder="XXXX-XXXX-XXXX"></div>' +
+          '<div class="field"><label class="label" for="forgotNewPass">New password</label>' +
+          '<input class="input" id="forgotNewPass" type="password" autocomplete="new-password" required placeholder="New password">' +
+          '<p class="muted small">At least 8 characters, with a letter and a number.</p></div>' +
+          '<div class="field"><label class="label" for="forgotConfirm">Confirm new password</label>' +
+          '<input class="input" id="forgotConfirm" type="password" autocomplete="new-password" required placeholder="Confirm new password"></div>' +
+          '<button class="btn btn-primary btn-block" type="submit" id="forgotSubmit">Set New Password</button></form>' +
+          '<p class="muted small center">Lost your recovery code too? If you are still logged in on this device, ' +
+          'open your Profile to create a new code. Otherwise create a new free account.</p>') +
+      '<p class="center"><a class="auth-link" href="#/login">← Back to Login</a></p>' +
+      '<p class="auth-dev">Developer: <strong>' + esc(CFG.developer || 'MrHCM (DAWAR MASOOD)') + '</strong></p>' +
+      '</div></section>';
+    $('#forgotForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = $('#forgotEmail').value;
+      var btn = $('#forgotSubmit'); btn.disabled = true;
+      if (cloud) {
+        Store.requestPasswordReset(email).then(function () {
+          app.innerHTML = '<section class="page auth-page">' +
+            authHero('Check your email to set a new password.') +
+            '<div class="card card-pad auth-card center"><div style="font-size:52px">📧</div>' +
+            '<h2 class="section-title">Reset Link Sent</h2>' +
+            '<p class="muted">If an account exists for that email, a password reset link has been sent. ' +
+            'Open the email, tap the link, and set your new password. Please also check Spam/Promotions. ' +
+            'The link expires after some time — if it stops working, request a new one.</p>' +
+            '<a class="btn btn-primary btn-block" href="#/login">Back to Login</a>' +
+            '<p class="auth-dev">Developer: <strong>' + esc(CFG.developer || 'MrHCM (DAWAR MASOOD)') + '</strong></p>' +
+            '</div></section>';
+        }).catch(function () { btn.disabled = false; toast('Something went wrong. Please try again.'); });
+        return;
+      }
+      var code = $('#forgotCode').value, pass = $('#forgotNewPass').value, confirm = $('#forgotConfirm').value;
+      if (pass !== confirm) { btn.disabled = false; toast('New passwords do not match.'); return; }
+      Store.resetPasswordWithRecoveryCode(email, code, pass).then(function (r) {
+        toast('Password changed. Save your new recovery code.');
+        renderRecoveryCode(r.recoveryCode, '#/login', 'Your New Recovery Code');
+        try { sessionStorage.setItem('nova_auth_notice', 'Password changed successfully. Log in with your new password.'); } catch (err) {}
+      }).catch(function (err) {
+        btn.disabled = false;
+        toast(err.message || 'Something went wrong.');
+      });
+    });
+  }
+
+  /* Landing screen from the email reset link. */
+  function renderResetPassword() {
+    var ready = Store.hasRecoverySession();
+    app.innerHTML = '<section class="page auth-page">' +
+      authHero(ready ? 'Set a new password for your Nova Typing account.' : 'This password reset link is invalid or expired.') +
+      '<div class="card card-pad auth-card"><h2 class="section-title">🔑 Set New Password</h2>' +
+      (ready
+        ? '<form id="resetForm"><div class="field"><label class="label" for="resetNewPass">New password</label>' +
+          '<input class="input" id="resetNewPass" type="password" autocomplete="new-password" required placeholder="New password">' +
+          '<p class="muted small">At least 8 characters, with a letter and a number.</p></div>' +
+          '<div class="field"><label class="label" for="resetConfirm">Confirm new password</label>' +
+          '<input class="input" id="resetConfirm" type="password" autocomplete="new-password" required placeholder="Confirm new password"></div>' +
+          '<button class="btn btn-primary btn-block" type="submit" id="resetSubmit">Set New Password</button></form>'
+        : '<p class="muted">Please request a fresh reset link from the Forgot Password page. ' +
+          'Reset links work only once and expire after some time.</p>' +
+          '<a class="btn btn-primary btn-block" href="#/forgot-password">Request New Reset Link</a>') +
+      '<p class="center"><a class="auth-link" href="#/login">← Back to Login</a></p>' +
+      '<p class="auth-dev">Developer: <strong>' + esc(CFG.developer || 'MrHCM (DAWAR MASOOD)') + '</strong></p>' +
+      '</div></section>';
+    var form = $('#resetForm');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pass = $('#resetNewPass').value, confirm = $('#resetConfirm').value;
+      if (pass !== confirm) { toast('New passwords do not match.'); return; }
+      var btn = $('#resetSubmit'); btn.disabled = true;
+      Store.updatePasswordFromRecovery(pass).then(function () {
+        goLoginWithNotice('Password changed successfully. Log in with your new password.');
+      }).catch(function (err) {
+        btn.disabled = false;
+        toast(err.message || 'Something went wrong.');
+      });
+    });
+  }
+
+  function badgesFor(mine) {
+    var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
+    var streak = Store.streak().count;
+    var defs = [
+      ['🌱 First Test', mine.length >= 1], ['🔥 3-Day Streak', streak >= 3], ['🔥 7-Day Streak', streak >= 7],
+      ['⚡ 35 WPM Club', best >= 35], ['🚀 45 WPM Club', best >= 45], ['👑 55 WPM Club', best >= 55],
+      ['🎯 10 Tests', mine.length >= 10], ['🏆 50 Tests', mine.length >= 50],
+      ['✅ Qualified Once', mine.some(function (a) { return a.qualified; })]
+    ];
+    return defs.map(function (b) {
+      return '<span class="badge ' + (b[1] ? 'badge-green' : 'badge-blue') + '" style="opacity:' + (b[1] ? 1 : 0.45) + '">' + b[0] + '</span>';
+    }).join(' ');
+  }
+  function graphSvg(values, label) {
+    if (!values.length) return '<p class="muted">No tests yet — your speed graph will appear here.</p>';
+    var w = 640, h = 180, pad = 30;
+    var max = Math.max.apply(null, values.concat([40])) * 1.15;
+    var pts = values.map(function (v, i) {
+      var x = pad + (values.length === 1 ? (w - 2 * pad) / 2 : i * (w - 2 * pad) / (values.length - 1));
+      var y = h - pad - (v / max) * (h - 2 * pad);
+      return [x, y, v];
+    });
+    var line = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    return '<div class="graph-wrap"><svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img" aria-label="' + esc(label) + '">' +
+      '<polyline points="' + line + '" fill="none" stroke="#a855f7" stroke-width="3" stroke-linejoin="round"/>' +
+      pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#ec4899"><title>' + p[2] + ' WPM</title></circle>'; }).join('') +
+      '<text x="' + pad + '" y="16" fill="currentColor" font-size="12">' + esc(label) + ' (max ' + Math.round(max) + ')</text></svg></div>';
+  }
+  function renderProfile(u) {
+    var mine = Store.myAttempts();
+    var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
+    var avgAcc = mine.length ? mine.reduce(function (s, a) { return s + a.accuracy; }, 0) / mine.length : 0;
+    app.innerHTML = '<section class="page"><div class="card card-pad center">' +
+      (u.avatar ? '<img class="avatar" style="width:84px;height:84px" src="' + esc(u.avatar) + '" alt="">'
+        : '<span class="avatar" style="width:84px;height:84px;font-size:36px">' + esc(u.name.charAt(0).toUpperCase()) + '</span>') +
+      '<h1 class="page-title">' + esc(u.name) + '</h1><p class="page-sub">' + esc(u.email) + '</p>' +
+      '<div class="row row-wrap center"><span class="streak-pill">🔥 ' + Store.streak().count + '-day streak</span>' +
+      '<span class="badge badge-blue">' + mine.length + ' tests</span>' +
+      '<span class="badge badge-green">Best ' + best.toFixed(1) + ' WPM</span>' +
+      '<span class="badge badge-amber">Avg accuracy ' + avgAcc.toFixed(1) + '%</span></div>' +
+      '<p>' + badgesFor(mine) + '</p>' +
+      '<div class="row row-wrap center"><label class="btn btn-ghost">📷 Change Photo<input type="file" id="avatarInput" accept="image/*" class="hidden"></label>' +
+      '<button class="btn btn-ghost" id="editNameBtn">✏️ Edit Name</button>' +
+      (Store.supabaseConfigured() ? '' : '<button class="btn btn-ghost" id="recoveryCodeBtn">🔑 ' + (Store.hasRecoveryCode() ? 'New Recovery Code' : 'Create Recovery Code') + '</button>') +
+      '<a class="btn btn-primary" href="#/analytics">📊 My Results</a>' +
+      '<button class="btn btn-danger" id="logoutBtn">Logout</button></div></div>' +
+      '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
+      graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') + '</div></section>';
+    $('#logoutBtn').addEventListener('click', function () {
+      Store.logout().then(function () { toast('Logged out. See you soon!'); location.hash = '#/login'; });
+    });
+    var rcBtn = $('#recoveryCodeBtn');
+    if (rcBtn) rcBtn.addEventListener('click', function () {
+      if (!confirm('Create a new recovery code? Your old code will stop working.')) return;
+      Store.regenerateRecoveryCode().then(function (r) {
+        renderRecoveryCode(r.recoveryCode, '#/profile');
+      }).catch(function (err) { toast(err.message || 'Something went wrong.'); });
+    });
+    $('#editNameBtn').addEventListener('click', function () {
+      var name = prompt('Your name', u.name);
+      if (name && name.trim()) Store.updateProfile({ name: name.trim() }).then(function () { navigate(); });
+    });
+    $('#avatarInput').addEventListener('change', function (e) {
+      var file = e.target.files[0]; if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var c = document.createElement('canvas'); c.width = c.height = 160;
+          var ctx = c.getContext('2d');
+          var s = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 160, 160);
+          Store.updateProfile({ avatar: c.toDataURL('image/jpeg', 0.8) }).then(function () { navigate(); toast('Profile photo updated.'); });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* ================= ANALYTICS / HISTORY ================= */
+  route('analytics', function () {
+    markCoach(3);
+    var mine = Store.myAttempts().slice().reverse();
+    var last20 = Store.myAttempts().slice(-20);
+    var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
+    var avgNet = mine.length ? mine.reduce(function (s, a) { return s + a.netWpm; }, 0) / mine.length : 0;
+    var avgAcc = mine.length ? mine.reduce(function (s, a) { return s + a.accuracy; }, 0) / mine.length : 0;
+    var weekAgo = Date.now() - 7 * 864e5;
+    var thisWeek = mine.filter(function (a) { return a.at > weekAgo; }).length;
+    var byExam = {};
+    mine.forEach(function (a) { (byExam[a.examId] = byExam[a.examId] || []).push(a.netWpm); });
+    app.innerHTML = '<section class="page"><h1 class="page-title">📊 My Results &amp; Analytics</h1>' +
+      '<div class="stat-grid">' + statCard('Total Tests', mine.length) + statCard('Avg Net Speed', avgNet.toFixed(1) + ' WPM') +
+      statCard('Best Net Speed', best.toFixed(1) + ' WPM') + statCard('Avg Accuracy', avgAcc.toFixed(1) + '%') +
+      statCard('Tests This Week', thisWeek) + statCard('Current Streak', Store.streak().count + ' days') + '</div>' +
+      '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
+      graphSvg(last20.map(function (a) { return a.netWpm; }), 'Net WPM') + '</div>' +
+      '<div class="card card-pad"><h3 class="section-title">Performance by Exam</h3>' +
+      (Object.keys(byExam).length ? Object.keys(byExam).map(function (id) {
+        var arr = byExam[id], avg = arr.reduce(function (s, v) { return s + v; }, 0) / arr.length;
+        var ex = D.getExam(id);
+        return '<div class="rule-row"><span>' + esc(ex ? ex.name : id) + ' (' + arr.length + ' tests)</span><strong>' + avg.toFixed(1) + ' WPM avg</strong></div>' +
+          '<div class="progress-track"><div class="progress-fill" style="width:' + Math.min(100, avg / 60 * 100) + '%"></div></div>';
+      }).join('') : '<p class="muted">No tests yet.</p>') + '</div>' +
+      '<h2 class="section-title">Recent Tests</h2>' +
+      (mine.length ? '<div class="test-list">' + mine.slice(0, 30).map(function (a) {
+        return '<div class="test-row"><div><strong>' + esc(a.testLabel) + '</strong><div class="muted small">' +
+          new Date(a.at).toLocaleString('en-IN') + '</div></div><span class="spacer"></span>' +
+          '<span class="badge ' + (a.qualified ? 'badge-green' : 'badge-red') + '">' + (a.qualified ? 'Qualified' : 'Not Qualified') + '</span>' +
+          '<span class="muted small">Net ' + a.netWpm.toFixed(1) + ' · Gross ' + Math.round(a.grossWpm) + ' · Acc ' + a.accuracy.toFixed(1) + '% · Mistakes ' + a.weightedPoints + '</span></div>';
+      }).join('') + '</div>' : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
+      '</section>';
+  });
+
+  /* ================= LIVE ROOM ================= */
+  route('live', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
+      '<p class="page-sub">Create a room, share the code with friends, and race together. ' +
+      (Store.supabaseConfigured() ? 'Live rooms run in real time.' : 'Demo mode on this device — real multi-device rooms activate when the developer connects Supabase.') + '</p>' +
+      '<div class="card card-pad"><h3 class="section-title">Create Room</h3>' +
+      '<div class="field"><label class="label">Your name</label><input class="input" id="roomName" value="' + esc(userName()) + '"></div>' +
+      '<div class="field"><label class="label">Exam pattern</label><select class="select" id="roomExam">' +
+      D.EXAMS.filter(function (e) { return e.languages.indexOf('en') >= 0; }).map(function (e) {
+        return '<option value="' + e.id + '">' + esc(e.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label class="label">Duration</label><select class="select" id="roomDur">' +
+      '<option value="1">1 minute</option><option value="2" selected>2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>' +
+      '<div class="field"><label class="label">Your own passage (optional — leave empty for auto passage)</label>' +
+      '<textarea class="textarea" id="roomPassage" rows="3" placeholder="Paste typing matter for room mates…"></textarea></div>' +
+      '<button class="btn btn-primary btn-block" id="createRoomBtn">Create Room</button></div>' +
+      '<div class="card card-pad"><h3 class="section-title">Join Room</h3>' +
+      '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-1234" style="text-transform:uppercase"></div>' +
+      '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button></div></section>';
+
+    $('#createRoomBtn').addEventListener('click', function () {
+      var exam = D.getExam($('#roomExam').value);
+      var code = 'NOVA-' + Math.floor(1000 + Math.random() * 9000);
+      var passage = $('#roomPassage').value.trim() || D.passageBySeed(code, exam.id === 'extra-tough' ? 'extraTough' : 'medium', 380);
+      var room = { code: code, host: $('#roomName').value.trim() || userName(), examId: exam.id,
+        durationMin: +$('#roomDur').value, passage: passage, createdAt: Date.now() };
+      Store.createRoom({ code: code, host_name: room.host, exam_id: exam.id, duration_min: room.durationMin, passage: passage })
+        .catch(function () { return null; })
+        .then(function () { waitingRoom(room, true); });
+    });
+    $('#joinRoomBtn').addEventListener('click', function () {
+      var code = $('#joinCode').value.trim().toUpperCase().replace(/\s+/g, '');
+      if (!code) { toast('Enter a room code.'); return; }
+      Store.joinRoom(code).then(function (row) {
+        if (row) {
+          waitingRoom({ code: row.code, host: row.host_name, examId: row.exam_id, durationMin: row.duration_min, passage: row.passage }, false);
+        } else {
+          // demo mode: deterministic passage from code so friends on same device flow works
+          waitingRoom({ code: code, host: 'Host', examId: 'bsf-hcm', durationMin: 2, passage: D.passageBySeed(code, 'medium', 380) }, false);
+        }
+      }).catch(function (e) { toast(e.message); });
+    });
+  });
+
+  function waitingRoom(room, isHost) {
+    clearTimers();
+    var exam = D.getExam(room.examId) || D.getExam('bsf-hcm');
+    var me = userName();
+    var participants = [{ name: room.host, host: true }];
+    if (!isHost) participants.push({ name: me, host: false });
+    var bots = Store.supabaseConfigured() ? [] : ['Aamir', 'Priya', 'Rahul', 'Sana'].slice(0, 2 + Math.floor(Math.random() * 3));
+    bots.forEach(function (b) { participants.push({ name: b, bot: true }); });
+    var channel = null;
+    app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
+      '<div class="card card-pad center"><p class="muted">Share this code with your friends</p>' +
+      '<div class="room-code">' + esc(room.code) + '</div>' +
+      '<div class="row row-wrap center"><button class="btn btn-ghost" id="copyCode">📋 Copy Invite</button>' +
+      '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+      encodeURIComponent('Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + location.origin + location.pathname + '#/live') + '">💬 WhatsApp Invite</a></div>' +
+      '<p class="muted small">' + esc(exam.name) + ' · ' + room.durationMin + ' minutes · Required ' + exam.requiredWpmEn + ' WPM</p></div>' +
+      '<div class="card card-pad"><h3 class="section-title">Participants (<span id="pCount">' + participants.length + '</span>)</h3><div id="pList"></div></div>' +
+      '<div class="card card-pad"><h3 class="section-title">💬 Waiting Room Chat</h3><div class="chat-box" id="chatBox"></div>' +
+      '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div></div>' +
+      '<div class="card card-pad"><h3 class="section-title">Instructions</h3><p class="muted" id="instrText">Wait for instructions from the host. Rules: ' +
+      exam.name + ' pattern, backspace ' + exam.backspace + ', cascading ' + (exam.cascading ? 'ON' : 'OFF') + ', 5% mistakes free.</p>' +
+      (isHost ? '<div class="row"><input class="input" id="instrInput" placeholder="Write instructions for room mates…"><button class="btn btn-ghost" id="instrSend">Send Instructions</button></div>' : '') +
+      '<div class="countdown-big center" id="countdown"></div>' +
+      '<button class="btn btn-primary btn-block" id="startRaceBtn">' + (isHost ? '▶️ Start Race (1-minute countdown)' : '▶️ Ready — Start My Race') + '</button>' +
+      '<button class="btn btn-ghost btn-block" id="downloadRoomPdf">⬇️ Download Passage PDF (print before race)</button></div></section>';
+
+    function renderParticipants() {
+      $('#pCount').textContent = participants.length;
+      $('#pList').innerHTML = participants.map(function (p) {
+        return '<div class="participant-row"><span class="avatar">' + esc(p.name.charAt(0).toUpperCase()) + '</span> ' + esc(p.name) +
+          (p.host ? ' <span class="badge badge-amber">HOST</span>' : '') + (p.bot ? ' <span class="badge badge-blue">demo</span>' : '') + '</div>';
+      }).join('');
+    }
+    renderParticipants();
+    function addChat(name, text, mine) {
+      var box = $('#chatBox'); if (!box) return;
+      var div = document.createElement('div');
+      div.className = 'chat-msg' + (mine ? ' me' : '');
+      div.innerHTML = '<strong>' + esc(name) + ':</strong> ' + esc(text);
+      box.appendChild(div); box.scrollTop = box.scrollHeight;
+    }
+    addChat('Nova', 'Welcome to room ' + room.code + '! Race starts when the host begins the countdown.', false);
+    bots.forEach(function (b, i) { after(1200 + i * 1600, function () { addChat(b, ['Assalamu alaikum, ready!', 'Best of luck everyone!', 'Let us race!'][i % 3], false); }); });
+
+    if (Store.supabaseConfigured()) {
+      Store.loadSupabase().then(function () {
+        channel = Store.roomChannel(room.code, function (msg) {
+          if (msg.type === 'chat' && msg.from !== me) addChat(msg.from, msg.text, false);
+          if (msg.type === 'join' && !participants.some(function (p) { return p.name === msg.from; })) {
+            participants.push({ name: msg.from }); renderParticipants();
+          }
+          if (msg.type === 'instructions') $('#instrText').textContent = msg.text;
+          if (msg.type === 'start' && !isHost) beginCountdown(msg.at);
+          if (msg.type === 'result') collectResult(msg);
+        });
+        if (channel) channel.send({ type: 'join', from: me });
+      });
+    }
+    $('#copyCode').addEventListener('click', function () {
+      var text = 'Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + location.origin + location.pathname + '#/live';
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Invite copied.'); });
+    });
+    function sendChat() {
+      var v = $('#chatInput').value.trim(); if (!v) return;
+      $('#chatInput').value = '';
+      addChat(me, v, true);
+      if (channel) channel.send({ type: 'chat', from: me, text: v });
+    }
+    $('#chatSend').addEventListener('click', sendChat);
+    $('#chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
+    var instrSend = $('#instrSend');
+    if (instrSend) instrSend.addEventListener('click', function () {
+      var v = $('#instrInput').value.trim(); if (!v) return;
+      $('#instrText').textContent = v;
+      addChat(room.host, 'Instructions: ' + v, true);
+      if (channel) channel.send({ type: 'instructions', text: v });
+    });
+    $('#downloadRoomPdf').addEventListener('click', function () {
+      downloadPassagePdf('Live Room ' + room.code + ' Passage', exam.name + ' · ' + room.durationMin + ' minutes', room.passage, {
+        passageId: 1, title: 'Live Room ' + room.code + ' Passage',
+        date: pdfDate(), examLabel: exam.short, difficulty: 'Live Room'
+      });
+    });
+
+    var results = [];
+    function collectResult(msg) {
+      if (!results.some(function (x) { return x.name === msg.name; })) results.push(msg);
+    }
+    function beginCountdown(startAt) {
+      var btn = $('#startRaceBtn'); btn.disabled = true; btn.textContent = 'Race starting…';
+      every(250, function () {
+        var remain = Math.ceil((startAt - Date.now()) / 1000);
+        var cd = $('#countdown');
+        if (cd) cd.textContent = remain > 0 ? '⏱️ Starting in ' + fmtTime(remain) : '🏁 GO!';
+        if (remain <= 0) { clearTimers(); startRace(); }
+      });
+    }
+    $('#startRaceBtn').addEventListener('click', function () {
+      var at = Date.now() + 60000;
+      if (channel) channel.send({ type: 'start', at: at });
+      beginCountdown(at);
+      var cd = $('#countdown');
+      var skip = document.createElement('button');
+      skip.className = 'btn btn-ghost'; skip.textContent = 'Start now (skip countdown)';
+      skip.addEventListener('click', function () { clearTimers(); startRace(); });
+      cd.after(skip);
+    });
+    function startRace() {
+      var r = rulesFor(exam, 'en'); r.durationMin = room.durationMin;
+      runTest({ title: 'Live Room ' + room.code + ' — ' + exam.name, exam: exam, text: room.passage, lang: 'en' }, r, 'screen', {
+        onDone: function (data) {
+          var mine = { name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy, qualified: data.result.qualified };
+          collectResult(mine);
+          if (channel) channel.send(Object.assign({ type: 'result' }, mine));
+          bots.forEach(function (b) {
+            var bw = 28 + Math.random() * 26;
+            collectResult({ name: b, netWpm: +bw.toFixed(2), grossWpm: +(bw + 2 + Math.random() * 3).toFixed(2), accuracy: +(88 + Math.random() * 11).toFixed(2), qualified: bw >= exam.requiredWpmEn });
+          });
+          renderLeaderboard(room, exam, results, data);
+        }
+      });
+    }
+  }
+  function renderLeaderboard(room, exam, results, myData) {
+    clearTimers();
+    var sorted = results.slice().sort(function (a, b) { return b.netWpm - a.netWpm || b.accuracy - a.accuracy; });
+    var medals = ['🥇', '🥈', '🥉'];
+    app.innerHTML = '<section class="page"><h1 class="page-title center">🏆 Live Room Results</h1>' +
+      '<p class="page-sub center">' + esc(room.code) + ' · ' + esc(exam.name) + ' · Final rank by Net WPM and accuracy</p>' +
+      '<div class="podium">' + sorted.slice(0, 3).map(function (p, i) {
+        return '<div class="podium-place p' + (i + 1) + '"><div style="font-size:34px">' + medals[i] + '</div>' +
+          '<strong>' + esc(p.name) + '</strong><div>' + p.netWpm.toFixed(2) + ' WPM</div><div class="muted small">' + p.accuracy.toFixed(1) + '% accuracy</div></div>';
+      }).join('') + '</div>' +
+      '<div class="card card-pad">' + sorted.map(function (p, i) {
+        return '<div class="leader-row"><span>#' + (i + 1) + '</span><strong>' + esc(p.name) + '</strong><span class="spacer"></span>' +
+          '<span>Net ' + p.netWpm.toFixed(2) + ' WPM · ' + p.accuracy.toFixed(1) + '%</span>' +
+          '<span class="badge ' + (p.qualified ? 'badge-green' : 'badge-red') + '">' + (p.qualified ? 'Qualified' : 'Not Qualified') + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="row row-wrap center"><button class="btn btn-primary" id="myDetailBtn">My Detailed Result</button>' +
+      '<button class="btn btn-ghost" id="roomPdfBtn">⬇️ Full Result PDF</button>' +
+      '<a class="btn btn-ghost" href="#/live">Back to Live Room</a><a class="btn btn-ghost" href="#/home">Home</a></div></section>';
+    $('#myDetailBtn').addEventListener('click', function () { renderResult(myData); });
+    $('#roomPdfBtn').addEventListener('click', function () {
+      Pdf.download('Live-Room-' + room.code + '-Results.pdf', [{
+        kind: 'detail', title: 'Live Room Full Results - ' + exam.name,
+        subtitle: room.code + ' | ' + new Date().toLocaleDateString('en-IN'),
+        body: sorted.map(function (p, i) {
+          return (i + 1) + '. ' + p.name + ' — Net ' + p.netWpm.toFixed(2) + ' WPM, Gross ' + p.grossWpm.toFixed(2) + ' WPM, Accuracy ' + p.accuracy.toFixed(2) + '%, ' + (p.qualified ? 'Qualified' : 'Not Qualified');
+        }).join('\n')
+      }]);
+    });
+  }
+
+  /* ================= STENO STUDIO ================= */
+  route('steno', function () {
+    var voices = [];
+    function loadVoices() {
+      voices = (window.speechSynthesis ? speechSynthesis.getVoices() : []).slice().sort(function (a, b) {
+        return voiceScore(b) - voiceScore(a);
+      });
+      var sel = $('#voiceSel');
+      if (sel) sel.innerHTML = voices.map(function (v, i) {
+        return '<option value="' + i + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>';
+      }).join('') || '<option>No voice found on this device</option>';
+    }
+    function voiceScore(v) {
+      var n = (v.name + ' ' + v.lang).toLowerCase(), s = 0;
+      if (/natural|neural|premium|enhanced|wavenet/.test(n)) s += 50;
+      if (/en-in|hi-in/.test(n)) s += 30;
+      if (/india|indian/.test(n)) s += 25;
+      if (/google/.test(n)) s += 15;
+      if (/microsoft/.test(n)) s += 10;
+      if (v.default) s += 5;
+      return s;
+    }
+    app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio</h1>' +
+      '<p class="page-sub">Listen to the dictation in a natural human voice, write shorthand, then type your transcription and check with Match Code.</p>' +
+      '<div class="card card-pad"><div class="field"><label class="label">Dictation</label><select class="select" id="dictSel">' +
+      D.STENO_DICTATIONS.map(function (d, i) { return '<option value="' + i + '">' + esc(d.title) + ' · ' + d.speedWpm + ' WPM · ' + (d.lang === 'hi' ? 'Hindi' : 'English') + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><label class="label">Speed</label><div class="row row-wrap" id="speedChips">' +
+      [80, 100, 120].map(function (s) { return '<button class="chip' + (s === 100 ? ' active' : '') + '" data-speed="' + s + '">' + s + ' WPM</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><label class="label">Voice (most natural first)</label><div class="row"><select class="select" id="voiceSel"></select>' +
+      '<button class="btn btn-ghost" id="voicePreview">▶️ Preview</button></div>' +
+      '<p class="muted small">Voice quality depends on your phone/PC voices. Natural/Neural voices sound most human.</p></div>' +
+      '<div class="row row-wrap"><button class="btn btn-primary" id="playBtn">▶️ Play Dictation</button>' +
+      '<button class="btn btn-ghost" id="pauseBtn">⏸️ Pause</button><button class="btn btn-ghost" id="stopBtn">⏹️ Stop</button>' +
+      '<span class="muted" id="dictStatus"></span></div></div>' +
+      '<div class="card card-pad"><h3 class="section-title">✍️ Your Transcription</h3>' +
+      '<textarea class="textarea" id="transcript" rows="8" placeholder="Type the full transcription here with proper formatting, paragraphs and punctuation…"></textarea>' +
+      '<div class="row row-wrap"><button class="btn btn-primary" id="checkTranscript">✅ Check with Match Code</button>' +
+      '<button class="btn btn-ghost" id="showOriginal">Show Original</button></div>' +
+      '<div id="originalBox" class="compare-panel hidden"><p class="compare-text"></p></div></div></section>';
+
+    loadVoices();
+    if (window.speechSynthesis) speechSynthesis.onvoiceschanged = loadVoices;
+    var speed = 100;
+    $all('#speedChips .chip').forEach(function (c) {
+      c.addEventListener('click', function () {
+        $all('#speedChips .chip').forEach(function (x) { x.classList.remove('active'); });
+        c.classList.add('active'); speed = +c.getAttribute('data-speed');
+      });
+    });
+    function dictation() { return D.STENO_DICTATIONS[+$('#dictSel').value]; }
+    function speak(text, lang) {
+      if (!window.speechSynthesis) { toast('Speech is not supported on this device.'); return; }
+      speechSynthesis.cancel();
+      // sentence-by-sentence with natural pauses at punctuation
+      var sentences = text.match(/[^.!?।]+[.!?।]*/g) || [text];
+      sentences.forEach(function (sentence) {
+        var u = new SpeechSynthesisUtterance(sentence.trim());
+        var v = voices[+($('#voiceSel').value || 0)];
+        if (v) u.voice = v;
+        u.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+        u.rate = Math.max(0.5, Math.min(2, speed / 150));
+        u.pitch = 1;
+        speechSynthesis.speak(u);
+      });
+      $('#dictStatus').textContent = 'Playing at ' + speed + ' WPM…';
+    }
+    $('#voicePreview').addEventListener('click', function () { speak('Good morning. This is Nova Typing steno dictation. Please write carefully.', 'en'); });
+    $('#playBtn').addEventListener('click', function () { var d = dictation(); speak(d.text, d.lang); });
+    $('#pauseBtn').addEventListener('click', function () {
+      if (!window.speechSynthesis) return;
+      if (speechSynthesis.paused) { speechSynthesis.resume(); $('#dictStatus').textContent = 'Resumed.'; }
+      else { speechSynthesis.pause(); $('#dictStatus').textContent = 'Paused.'; }
+    });
+    $('#stopBtn').addEventListener('click', function () {
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      $('#dictStatus').textContent = 'Stopped.';
+    });
+    $('#showOriginal').addEventListener('click', function () {
+      var box = $('#originalBox');
+      box.classList.toggle('hidden');
+      box.querySelector('p').textContent = dictation().text;
+    });
+    $('#checkTranscript').addEventListener('click', function () {
+      var typed = $('#transcript').value.trim();
+      if (!typed) { toast('Type your transcription first.'); return; }
+      var d = dictation();
+      var words = d.text.trim().split(/\s+/).length;
+      var result = S.analyze(d.text, typed, { durationMin: words / speed, requiredWpm: speed, freeErrorPct: 5, penaltyPerExcess: 10 });
+      renderResult({
+        result: result,
+        cfg: { title: 'Steno Transcription — ' + d.title, exam: { id: 'steno', name: 'Steno Studio' }, text: d.text },
+        rules: { durationMin: +(words / speed).toFixed(1), requiredWpm: speed, penaltyPerExcess: 10 },
+        attempt: { id: Store.uid(), at: Date.now() }, typed: typed, timeTakenSec: Math.round(words / speed * 60)
+      });
+    });
+  });
+
+  /* ================= MATCH CODE / SPEED LAB / LESSONS / GAMES / HINDI / SELF TEST ================= */
+  route('match', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">✅ Match Code Checker</h1>' +
+      '<p class="page-sub">Paste the original passage and your typed text. Get word-by-word checking with full/half mistakes.</p>' +
+      '<div class="card card-pad"><div class="field"><label class="label">Original passage</label>' +
+      '<textarea class="textarea" id="mcOriginal" rows="6" placeholder="Paste original passage…"></textarea></div>' +
+      '<div class="field"><label class="label">Your typed text</label>' +
+      '<textarea class="textarea" id="mcTyped" rows="6" placeholder="Paste your typed text…"></textarea></div>' +
+      '<div class="row row-wrap"><label class="toggle"><input type="checkbox" id="mcCascading"> CRPF cascading (strict)</label>' +
+      '<label class="label">Minutes taken <input class="input" id="mcMins" type="number" value="10" min="1" style="width:90px"></label>' +
+      '<button class="btn btn-primary" id="mcCheck">Check Now</button></div></div></section>';
+    $('#mcCheck').addEventListener('click', function () {
+      var orig = $('#mcOriginal').value.trim(), typed = $('#mcTyped').value.trim();
+      if (!orig || !typed) { toast('Paste both original and typed text.'); return; }
+      var mins = Math.max(1, +$('#mcMins').value || 10);
+      var result = S.analyze(orig, typed, { cascading: $('#mcCascading').checked, durationMin: mins, requiredWpm: 35 });
+      renderResult({
+        result: result, cfg: { title: 'Match Code Check', exam: { id: 'match', name: 'Match Code' }, text: orig },
+        rules: { durationMin: mins, requiredWpm: 35, penaltyPerExcess: 10 },
+        attempt: { id: Store.uid(), at: Date.now() }, typed: typed, timeTakenSec: mins * 60
+      });
+    });
+  });
+
+  route('speed', function () {
+    var weak = Store.LS.get('weakKeys', {});
+    var keys = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    var maxWeak = Math.max(1, Math.max.apply(null, keys.map(function (k) { return weak[k] || 0; })));
+    app.innerHTML = '<section class="page"><h1 class="page-title">⚡ Speed Lab</h1>' +
+      '<p class="page-sub">Quick tests to wake up your fingers and push your speed.</p>' +
+      '<div class="card card-pad"><h3 class="section-title">Quick Test</h3><div class="row row-wrap">' +
+      [15, 30, 60, 120].map(function (s) { return '<button class="btn btn-primary" data-quick="' + s + '">' + s + ' seconds</button>'; }).join('') +
+      '</div></div>' +
+      '<div class="card card-pad"><h3 class="section-title">🔥 Weak-Key Heatmap</h3>' +
+      '<p class="muted small">Darker keys = more mistakes in your tests. Practise these keys in Lessons.</p>' +
+      '<div class="heatmap">' + keys.map(function (k) {
+        var intensity = Math.round((weak[k] || 0) / maxWeak * 100);
+        return '<span class="heat-key" style="background:rgba(236,72,153,' + (0.08 + intensity / 130) + ')" title="' + k + ': ' + (weak[k] || 0) + ' mistakes">' + k + '</span>';
+      }).join('') + '</div></div></section>';
+    $all('[data-quick]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var sec = +b.getAttribute('data-quick');
+        var text = D.SPEED_TEXTS[Math.floor(Math.random() * D.SPEED_TEXTS.length)].text;
+        while (text.split(/\s+/).length < sec * 2) text += ' ' + D.SPEED_TEXTS[Math.floor(Math.random() * D.SPEED_TEXTS.length)].text;
+        markCoach(1);
+        runTest({ title: 'Speed Lab — ' + sec + 's', exam: { id: 'speed-lab', name: 'Speed Lab' }, text: text, lang: 'en' },
+          { durationMin: sec / 60, requiredWpm: 35, cascading: false, backspace: 'on', freeErrorPct: 5, penaltyPerExcess: 10 }, 'screen');
+      });
+    });
+  });
+
+  route('lessons', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">🎓 Typing Lessons</h1>' +
+      '<p class="page-sub">Beginner lessons and drills. Accuracy first, speed will follow.</p>' +
+      D.LESSONS.map(function (lesson, li) {
+        return '<div class="card card-pad"><h3 class="section-title">' + esc(lesson.title) + '</h3><p class="muted">' + esc(lesson.description) + '</p>' +
+          '<div class="row row-wrap">' + lesson.drills.map(function (drill, di) {
+            return '<button class="btn btn-ghost" data-drill="' + li + ':' + di + '">' + esc(drill.title) + '</button>';
+          }).join('') + '</div></div>';
+      }).join('') +
+      '<div class="card card-pad"><h3 class="section-title">❌ My Error Words</h3><p class="muted">Words you typed wrong in recent tests — practise them here.</p>' +
+      '<button class="btn btn-primary" id="errorWordsBtn">Practise My Error Words</button></div></section>';
+    $all('[data-drill]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = b.getAttribute('data-drill').split(':');
+        var drill = D.LESSONS[+p[0]].drills[+p[1]];
+        runTest({ title: 'Lesson — ' + drill.title, exam: { id: 'lessons', name: 'Lessons' }, text: drill.text, lang: 'en' },
+          { durationMin: 2, requiredWpm: 20, cascading: false, backspace: 'on', freeErrorPct: 100, penaltyPerExcess: 0 }, 'screen');
+      });
+    });
+    $('#errorWordsBtn').addEventListener('click', function () {
+      var words = Store.LS.get('errorWords', []);
+      if (!words.length) { toast('No error words yet — give a test first.'); return; }
+      var text = words.concat(words).join(' ');
+      runTest({ title: 'My Error Words Practice', exam: { id: 'lessons', name: 'Lessons' }, text: text, lang: 'en' },
+        { durationMin: 2, requiredWpm: 25, cascading: false, backspace: 'on', freeErrorPct: 100, penaltyPerExcess: 0 }, 'screen');
+    });
+  });
+
+  route('games', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">🎮 Typing Games</h1>' +
+      '<div class="card card-pad center exam-white"><h3 class="section-title">🌧️ Word Rain</h3>' +
+      '<p class="muted">Type each word correctly before time runs out. 60 seconds, how many can you catch?</p>' +
+      '<div class="timer-big" id="gameWord">Ready?</div>' +
+      '<p class="muted">Score: <strong id="gameScore">0</strong> · Time: <strong id="gameTime">60</strong>s</p>' +
+      '<input class="input center" id="gameInput" placeholder="Type the word and press Enter" autocomplete="off">' +
+      '<div class="row center"><button class="btn btn-primary" id="gameStart">Start Game</button></div></div></section>';
+    var score = 0, remain = 60, current = '', playing = false;
+    var words = (D.GAMES && D.GAMES.wordRainWords) || ['typing', 'speed', 'accuracy'];
+    function nextWord() {
+      current = words[Math.floor(Math.random() * words.length)];
+      $('#gameWord').textContent = current;
+      $('#gameInput').value = '';
+    }
+    $('#gameStart').addEventListener('click', function () {
+      score = 0; remain = 60; playing = true;
+      $('#gameScore').textContent = '0'; $('#gameTime').textContent = '60';
+      nextWord(); $('#gameInput').focus();
+      clearTimers();
+      every(1000, function () {
+        remain--; $('#gameTime').textContent = remain;
+        if (remain <= 0) { clearTimers(); playing = false; $('#gameWord').textContent = '🏁 Score: ' + score; toast('Game over! Score ' + score); }
+      });
+    });
+    $('#gameInput').addEventListener('keydown', function (e) {
+      if (!playing) return;
+      keyClick();
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if ($('#gameInput').value.trim() === current) { score++; $('#gameScore').textContent = score; }
+        nextWord();
+      }
+    });
+  });
+
+  route('hindi', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">अ Hindi Typing</h1>' +
+      '<p class="page-sub">Hindi typing practice (Mangal / Inscript layout on your keyboard). Required speed 30 WPM = 9,000 KDPH.</p>' +
+      '<div class="test-list">' + D.HINDI_PASSAGES.map(function (p, i) {
+        return '<div class="test-row"><span class="test-num">' + esc(p.title) + '</span><span class="spacer"></span>' +
+          '<button class="btn btn-sm btn-ghost" data-hi-print="' + i + '">Print</button>' +
+          '<button class="btn btn-sm btn-primary" data-hi-start="' + i + '">Start</button></div>';
+      }).join('') + '</div>' +
+      '<div class="card card-pad"><h3 class="section-title">Keyboard Help</h3><p class="muted">Use Hindi (Mangal) Inscript keyboard layout on Windows, or Hindi keyboard on Android. ' +
+      'Kruti Dev / Remington GAIL practice: type in your layout and check with Match Code.</p></div></section>';
+    $all('[data-hi-start]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = D.HINDI_PASSAGES[+b.getAttribute('data-hi-start')];
+        var exam = D.getExam('bsf-hcm-hindi') || D.getExam('bsf-hcm');
+        setupTest({ title: 'Hindi — ' + p.title, exam: exam, text: p.text, lang: 'hi', coachStep: 2 });
+      });
+    });
+    $all('[data-hi-print]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = D.HINDI_PASSAGES[+b.getAttribute('data-hi-print')];
+        printPassage('Hindi — ' + p.title, p.text, {
+          passageId: +b.getAttribute('data-hi-print') + 1, title: p.title,
+          language: 'hi', date: pdfDate(), examLabel: 'BSF & All', difficulty: 'Medium'
+        });
+      });
+    });
+  });
+
+  route('selftest', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">✍️ Self Test</h1>' +
+      '<p class="page-sub">Paste your own typing matter and choose the rules.</p>' +
+      '<div class="card card-pad">' +
+      '<div class="field"><label class="label">Rule template</label><select class="select" id="stTemplate">' +
+      '<option value="custom">Custom rules</option>' +
+      D.EXAMS.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + ' rules</option>'; }).join('') + '</select></div>' +
+      '<div class="row row-wrap">' +
+      '<label class="label">Duration (min) <input class="input" id="stDur" type="number" value="10" min="1" style="width:90px"></label>' +
+      '<label class="label">Required WPM <input class="input" id="stWpm" type="number" value="35" min="1" style="width:90px"></label>' +
+      '<label class="label">Free errors % <input class="input" id="stFree" type="number" value="5" min="0" style="width:90px"></label>' +
+      '<label class="label">Penalty / excess <input class="input" id="stPenalty" type="number" value="10" min="0" style="width:90px"></label></div>' +
+      '<div class="row row-wrap"><label class="toggle"><input type="checkbox" id="stCascading"> Cascading (CRPF strict)</label>' +
+      '<label class="label">Backspace <select class="select" id="stBackspace"><option value="off">OFF</option><option value="current">Current word</option><option value="on">ON</option></select></label></div>' +
+      '<div class="field"><label class="label">Your passage</label><textarea class="textarea" id="stText" rows="8" placeholder="Paste typing matter here…"></textarea></div>' +
+      '<button class="btn btn-primary btn-block" id="stStart">Start Self Typing Test</button></div></section>';
+    $('#stTemplate').addEventListener('change', function (e) {
+      var exam = D.getExam(e.target.value);
+      if (!exam) return;
+      $('#stDur').value = exam.durationMin; $('#stWpm').value = exam.requiredWpmEn;
+      $('#stFree').value = exam.freeErrorPct; $('#stPenalty').value = exam.penaltyPerExcess;
+      $('#stCascading').checked = !!exam.cascading; $('#stBackspace').value = exam.backspace;
+    });
+    $('#stStart').addEventListener('click', function () {
+      var text = $('#stText').value.trim();
+      if (text.split(/\s+/).length < 10) { toast('Paste a passage of at least 10 words.'); return; }
+      var exam = D.getExam($('#stTemplate').value) || { id: 'self-test', name: 'Self Test' };
+      setupTest({
+        title: 'Self Test — ' + exam.name, exam: exam, text: text, lang: 'en',
+        rules: { durationMin: +$('#stDur').value || 10, requiredWpm: +$('#stWpm').value || 35,
+          freeErrorPct: +$('#stFree').value, penaltyPerExcess: +$('#stPenalty').value,
+          cascading: $('#stCascading').checked, backspace: $('#stBackspace').value }
+      });
+    });
+  });
+
+  /* ================= NOTICE / DEVELOPER / ABOUT ================= */
+  route('notice', function () {
+    var n = Store.notice() || D.NOTICE_DEFAULT;
+    app.innerHTML = '<section class="page"><h1 class="page-title">📢 Notice Board</h1>' +
+      '<div class="card card-pad"><h3 class="section-title">' + esc(n.title) + '</h3>' +
+      '<p>' + esc(n.body) + '</p><p class="muted small">' + esc(n.date || '') + '</p></div>' +
+      '<div class="card card-pad"><h3 class="section-title">📰 Daily News Matter</h3>' +
+      D.dailyNews(Store.todayStr()).map(function (item) { return '<div class="rule-row"><span>' + esc(item.title) + '</span><a href="#/daily">Practise →</a></div>'; }).join('') +
+      '</div></section>';
+  });
+
+  route('developer', function () {
+    if (!devUnlocked) {
+      var pinSet = Store.devPinSet();
+      app.innerHTML = '<section class="page"><h1 class="page-title">🔐 Developer Area</h1>' +
+        '<div class="card card-pad"><p class="muted">' + (pinSet ? 'Enter your developer PIN.' : 'First time: create your developer PIN. Only you should know it.') + '</p>' +
+        '<div class="field"><label class="label">PIN</label><input class="input" id="devPin" type="password" inputmode="numeric" placeholder="••••"></div>' +
+        '<button class="btn btn-primary btn-block" id="devUnlock">' + (pinSet ? 'Unlock' : 'Create PIN & Unlock') + '</button></div></section>';
+      $('#devUnlock').addEventListener('click', function () {
+        var pin = $('#devPin').value.trim();
+        if (pin.length < 4) { toast('PIN must be at least 4 digits.'); return; }
+        if (!pinSet) Store.setDevPin(pin);
+        else if (!Store.checkDevPin(pin)) { toast('Wrong PIN.'); return; }
+        devUnlocked = true; sessionStorage.setItem('nova_dev', '1');
+        navigate();
+      });
+      return;
+    }
+    var maint = Store.maintenance();
+    app.innerHTML = '<section class="page"><h1 class="page-title">🔐 Developer Area</h1>' +
+      '<p class="page-sub">Developer: ' + esc(CFG.developer) + ' · Version ' + esc(CFG.version) + ' · ' +
+      (Store.supabaseConfigured() ? 'Supabase connected (cloud login/rooms).' : 'Local mode — add Supabase keys in js/config.js for cloud login, notices for all users, and real live rooms.') + '</p>' +
+      '<div class="stat-grid" id="devStats"><div class="stat-card"><div class="stat-label">Loading…</div></div></div>' +
+      '<div class="card card-pad"><h3 class="section-title">📢 Post Notice (visible to all students)</h3>' +
+      '<div class="field"><label class="label">Title</label><input class="input" id="noticeTitle" placeholder="Notice title"></div>' +
+      '<div class="field"><label class="label">Message</label><textarea class="textarea" id="noticeBody" rows="3" placeholder="Notice message…"></textarea></div>' +
+      '<button class="btn btn-primary" id="postNotice">Post Notice</button></div>' +
+      '<div class="card card-pad"><h3 class="section-title">🛠️ Maintenance Mode</h3>' +
+      '<label class="toggle"><input type="checkbox" id="maintOn" ' + (maint.on ? 'checked' : '') + '> Maintenance ON (students see maintenance page)</label>' +
+      '<div class="field"><label class="label">Message for students</label><input class="input" id="maintMsg" value="' + esc(maint.message || '') + '" placeholder="Under maintenance, back in 1 hour…"></div>' +
+      '<button class="btn btn-primary" id="saveMaint">Save Maintenance Setting</button></div>' +
+      '<button class="btn btn-ghost" id="devLock">🔒 Lock Developer Area</button></section>';
+    Store.analytics().then(function (a) {
+      $('#devStats').innerHTML = statCard('Registered Users', a.registeredUsers) + statCard('Total Attempts', a.totalAttempts) +
+        statCard('Attempts Today', a.attemptsToday) + statCard('Active Today', a.activeToday);
+    });
+    $('#postNotice').addEventListener('click', function () {
+      var title = $('#noticeTitle').value.trim(), body = $('#noticeBody').value.trim();
+      if (!title) { toast('Write a notice title.'); return; }
+      Store.setNotice({ title: title, body: body, date: new Date().toLocaleDateString('en-IN') });
+      toast('Notice posted.');
+    });
+    $('#saveMaint').addEventListener('click', function () {
+      Store.setMaintenance({ on: $('#maintOn').checked, message: $('#maintMsg').value.trim() });
+      toast('Maintenance setting saved.');
+    });
+    $('#devLock').addEventListener('click', function () {
+      devUnlocked = false; sessionStorage.removeItem('nova_dev'); navigate();
+    });
+  });
+
+  route('about', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">About Nova Typing</h1>' +
+      '<div class="card card-pad"><p><strong>Nova Typing — Type Faster. Qualify Sooner.</strong></p>' +
+      '<p>Nova Typing is a free typing practice website for aspirants of BSF HCM, CRPF HCM, CISF, ITBP, SSB, Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams. ' +
+      'Many students cannot pay for premium typing websites, so Nova Typing is free for everyone — no subscription, no locked tests.</p>' +
+      '<p><strong>Features:</strong> exam-wise folders with numbered tests, daily passages (Easy/Medium/Hard), page-to-screen print PDFs, live typing rooms, ' +
+      'steno dictation with natural voice, Match Code detailed result with 9 mistake types, Speed Lab, lessons, Hindi typing and self test.</p>' +
+      '<p><strong>BSF HCM formula:</strong> 1 word = 5 key depressions including spaces. English 35 WPM = 10,500 KDPH (1,750 keys in 10 minutes). ' +
+      'Hindi 30 WPM = 9,000 KDPH (1,500 keys). Mistakes up to 5% are free; each excess mistake deducts 10 words.</p>' +
+      '<p><strong>Install:</strong> open this website in Chrome and tap “Add to Home screen” / “Install app”.</p>' +
+      '<p>Developer: <strong>' + esc(CFG.developer) + '</strong></p>' +
+      '<div class="row row-wrap"><a class="btn btn-primary" href="' + esc(CFG.youtube) + '" target="_blank" rel="noopener">▶️ YouTube</a>' +
+      '<a class="btn btn-ghost" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">✈️ Telegram Channel</a>' +
+      '<button class="btn btn-ghost" id="shareSite">📤 Share Nova Typing</button></div></div></section>';
+    $('#shareSite').addEventListener('click', function () {
+      var text = 'Nova Typing — free typing tests for BSF HCM, CRPF HCM, SSC. Practice here: ' + location.origin + location.pathname;
+      if (navigator.share) navigator.share({ title: 'Nova Typing', text: text }).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Link copied — share it with friends.'); });
+    });
+  });
+
+  /* record error words + weak keys after each saved attempt */
+  var origSave = Store.saveAttempt;
+  Store.saveAttempt = function (attempt) {
+    try {
+      if (lastResult && lastResult.result) {
+        var res = lastResult.result;
+        var errWords = Store.LS.get('errorWords', []);
+        res.tokens.forEach(function (t) {
+          if (t.expected && t.category !== 'correct' && !t.unattempted) errWords.push(t.expected.replace(/[^\w'-]/g, ''));
+        });
+        Store.LS.set('errorWords', Array.from(new Set(errWords.filter(Boolean))).slice(-60));
+        var weak = Store.LS.get('weakKeys', {});
+        res.tokens.forEach(function (t) {
+          if (t.expected && t.typed && t.category === 'incorrect') {
+            t.expected.toLowerCase().split('').forEach(function (ch, i) {
+              if (t.typed.toLowerCase()[i] !== ch && /[a-z]/.test(ch)) weak[ch] = (weak[ch] || 0) + 1;
+            });
+          }
+        });
+        Store.LS.set('weakKeys', weak);
+      }
+    } catch (e) {}
+    return origSave(attempt);
+  };
+
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+  /* If the student arrived from an email password-reset link, establish
+     the recovery session first, then route (to #/reset-password). */
+  Store.handleRecoveryRedirect().then(function () {
+    navigate();
+    if (window.hideNovaSplash) window.hideNovaSplash();
+  }).catch(function () {
+    navigate();
+    if (window.hideNovaSplash) window.hideNovaSplash();
+  });
+})();

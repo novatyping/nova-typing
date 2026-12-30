@@ -550,14 +550,37 @@ html[data-theme="light"] .modal{background:#fff}
   position:relative;z-index:1;margin-top:10px;padding:30px 18px calc(96px + env(safe-area-inset-bottom));
   text-align:center;color:var(--muted);border-top:1px solid var(--border);font-size:.92rem;line-height:1.7;
 }
-.social-row{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+/* Social links (v1.8.3): three separate brand buttons, never mixed —
+   YouTube red, Telegram blue, WhatsApp green, each with its label. */
+.social-row{display:flex;justify-content:center;align-items:stretch;gap:12px;flex-wrap:wrap;margin:14px 0}
+.social-row-left{justify-content:flex-start}
 .social-btn{
-  width:48px;height:48px;border-radius:15px;display:inline-grid;place-items:center;font-size:21px;line-height:1;
-  color:#fff;background:var(--grad-vp);border:1px solid rgba(255,255,255,.25);text-decoration:none;
+  min-height:56px;padding:9px 16px 9px 11px;border-radius:16px;display:inline-flex;align-items:center;gap:10px;
+  color:#fff;border:1px solid rgba(255,255,255,.28);text-decoration:none;text-align:left;line-height:1.15;
   box-shadow:0 12px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.32);
   transition:transform .2s ease,filter .2s ease;
 }
-.social-btn:hover{transform:translateY(-4px) rotate(-3deg) scale(1.05);filter:brightness(1.09);text-decoration:none}
+.social-youtube{background:linear-gradient(135deg,#ff2b2b,#d90000)}
+.social-telegram{background:linear-gradient(135deg,#37b6f2,#1b8ac2)}
+.social-whatsapp{background:linear-gradient(135deg,#2ee06f,#1da851)}
+.social-btn:hover{transform:translateY(-3px) scale(1.03);filter:brightness(1.08);text-decoration:none;color:#fff}
+.social-btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.social-icon{flex:0 0 auto;width:34px;height:34px;display:inline-grid;place-items:center;background:rgba(255,255,255,.16);border-radius:11px}
+.social-icon svg{width:26px;height:26px;display:block}
+.social-text{display:flex;flex-direction:column;gap:1px}
+.social-text strong{font-size:1rem;font-weight:900;letter-spacing:.01em}
+.social-text small{font-size:.76rem;font-weight:750;opacity:.92}
+.social-soon{filter:saturate(.35);opacity:.72;cursor:default;border-style:dashed}
+.social-soon:hover{transform:none;filter:saturate(.35)}
+.social-card .section-title{margin-top:0}
+.social-card .social-row{margin-bottom:2px}
+@media (max-width:560px){
+  .social-row{gap:9px}
+  .social-btn{flex:1 1 30%;min-width:96px;padding:8px 9px;gap:7px;justify-content:center;text-align:center}
+  .social-icon{width:30px;height:30px}
+  .social-text strong{font-size:.92rem}
+  .social-text small{font-size:.68rem}
+}
 .spinner{
   width:44px;height:44px;margin:22px auto;border-radius:50%;
   border:4px solid var(--border);border-top-color:var(--pink);border-right-color:var(--cyan);
@@ -730,6 +753,8 @@ body.auth-locked .notice-bar{display:none!important}
 .home-notice{margin:0 0 8px;border-color:rgba(245,158,11,.5)}
 .home-notice .section-title{margin-top:0}
 .owner-notice{border-color:rgba(245,158,11,.55)}
+.owner-social{border-color:rgba(34,158,217,.55);margin-top:22px}
+.owner-social .section-title:first-child{margin-top:0}
 .folder-section{margin-top:22px}
 .folder-section .section-title:first-child{margin-top:0}
 #folderDailyList{margin-top:14px}

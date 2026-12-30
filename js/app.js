@@ -26,6 +26,53 @@
   function user() { return Store.currentUser(); }
   function userName() { var u = user(); return u ? u.name : 'Aspirant'; }
   function isLoggedIn() { return !!user(); }
+  function isOwner() { return !!(Store.isOwner && Store.isOwner(user())); }
+
+  /* Landscape Full Screen for mobile typing: fullscreen + orientation
+     lock where the browser allows it, wide layout + rotate hint as the
+     fallback everywhere else. The same button exits. */
+  function landscapeBtnHtml() {
+    return '<button type="button" class="btn btn-ghost btn-sm landscape-btn" data-landscape>📱 Landscape Full Screen</button>' +
+      '<span class="rotate-hint" data-rotate-hint>↻ Rotate your phone sideways for the full wide screen.</span>';
+  }
+  function exitLandscape() {
+    document.body.classList.remove('nova-landscape');
+    $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Full Screen'; });
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+  }
+  function bindLandscape() {
+    $all('[data-landscape]').forEach(function (btn) {
+      if (btn._landscapeBound) return; btn._landscapeBound = true;
+      btn.addEventListener('click', function () {
+        if (document.body.classList.contains('nova-landscape')) { exitLandscape(); return; }
+        document.body.classList.add('nova-landscape');
+        btn.textContent = '✕ Exit Landscape';
+        var target = btn.closest('[data-landscape-target]') || btn.closest('section') || document.documentElement;
+        var lock = function () {
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              var pr = screen.orientation.lock('landscape');
+              if (pr && pr.catch) pr.catch(function () { toast('Rotate your phone sideways for landscape.'); });
+            }
+          } catch (e) { toast('Rotate your phone sideways for landscape.'); }
+        };
+        try {
+          var fs = target.requestFullscreen ? target.requestFullscreen() : null;
+          if (fs && fs.then) fs.then(lock).catch(lock); else lock();
+        } catch (e) { lock(); }
+        var input = $('.typing-input, .game-input, #gameInput');
+        if (input) setTimeout(function () { input.focus({ preventScroll: true }); }, 350);
+      });
+    });
+  }
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && document.body.classList.contains('nova-landscape')) {
+      document.body.classList.remove('nova-landscape');
+      $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Full Screen'; });
+      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    }
+  });
   function emblemHtml(exam, size) {
     var e = exam.emblem || {};
     return '<span class="emblem" style="--c1:' + esc(e.color1 || '#7c3aed') + ';--c2:' + esc(e.color2 || '#ec4899') + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' +
@@ -146,6 +193,7 @@
   function route(name, fn) { routes[name] = fn; }
   function navigate() {
     clearTimers();
+    document.body.classList.remove('nova-landscape');
     var hash = location.hash.replace(/^#\/?/, '') || 'home';
     var parts = hash.split('/').map(decodeURIComponent);
     var name = parts[0] || 'home';
@@ -234,62 +282,60 @@
     }
   }).catch(function () {});
 
-  /* ================= HOME ================= */
+  /* ================= HOME (separate from Profile) =================
+     Home top shows only the student name + Profile entry. Progress,
+     coach, streak, results and owner Notice Control live in Profile. */
   route('home', function () {
     var u = user();
-    var streak = Store.streak();
-    var target = Store.chasingTarget();
-    var today = Store.todayStr();
-    var mine = Store.myAttempts();
-    var todayAttempts = mine.filter(function (a) { return Store.todayStr(new Date(a.at)) === today; });
-    var practiceMin = Math.round(todayAttempts.reduce(function (s, a) { return s + (a.durationMin || 0); }, 0));
-    var bestToday = todayAttempts.length ? Math.max.apply(null, todayAttempts.map(function (a) { return a.netWpm; })) : null;
-    var coach = Store.coachDone();
     var tiles = [
       ['folders', '📁', 'Exam Folders', 'BSF · CRPF · SSC · Extra Tough'],
       ['daily', '🗓️', 'Daily Passages', 'Easy · Medium · Hard'],
-      ['live', '🏁', 'Live Room', 'Race with friends'],
+      ['live', '🏁', 'Live Room', 'Join or create a race'],
       ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
       ['match', '✅', 'Match Code', 'Check your typing'],
       ['speed', '⚡', 'Speed Lab', '15s – 120s tests'],
       ['lessons', '🎓', 'Lessons', 'Beginner to pro'],
-      ['games', '🎮', 'Typing Games', 'Fun practice'],
+      ['games', '💥', 'Nova Word Blaster', 'Falling-word typing game'],
       ['hindi', 'अ', 'Hindi Typing', 'Mangal · 30 WPM'],
       ['selftest', '✍️', 'Self Test', 'Paste your matter'],
-      ['analytics', '📊', 'My Results', 'History & graph'],
-      ['notice', '📢', 'Notice Board', 'Updates'],
+      ['notice', '📢', 'Notice Board', 'Current notice'],
+      ['profile', '👤', 'My Profile', 'Progress · results · streak'],
       ['about', 'ℹ️', 'About Nova', 'Features & developer'],
       ['more', '🧰', 'More Tools', 'All features grouped']
     ];
     app.innerHTML =
       '<section class="page">' +
-      '<div class="hero"><h1 class="hero-title">Good Morning, ' + esc(userName().toUpperCase()) + '! 👋</h1>' +
+      '<div class="hero home-hero"><h1 class="hero-title">Good Morning, ' + esc(userName().toUpperCase()) + '! 👋</h1>' +
       '<p class="hero-sub">Tap an icon — its page will open. Free for every aspirant.</p>' +
       '<div class="row row-wrap center">' +
-      '<span class="streak-pill">🔥 ' + streak.count + '-day streak</span>' +
       '<a class="profile-pill" href="#/profile">' + (u && u.avatar ? '<img class="avatar" src="' + esc(u.avatar) + '" alt="">' : '<span class="avatar">' + esc(userName().charAt(0).toUpperCase()) + '</span>') +
-      esc(u ? u.name : 'Login / Profile') + '</a></div></div>' +
-
-      '<div class="coach-card card card-pad"><div class="row"><div><h2 class="section-title">📅 My Daily Practice Coach</h2>' +
+      esc(u ? u.name : 'Login / Profile') + ' · My Profile →</a></div></div>' +
+      '<div id="homeNotice"></div>' +
+      '<h2 class="section-title">All Features — everything is here, nothing removed ✅</h2><div class="grid-tiles">' +
+      tiles.map(function (t) {
+        return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
+      }).join('') + '</div></section>';
+    Store.fetchNotice().then(function (n) {
+      var el = $('#homeNotice');
+      if (el && n && n.title) {
+        el.innerHTML = '<div class="card card-pad home-notice"><h3 class="section-title">📢 Notice Board</h3>' +
+          '<strong>' + esc(n.title) + '</strong><p>' + esc(n.body || '') + '</p>' +
+          '<a href="#/notice">Read notice →</a></div>';
+      }
+    }).catch(function () {});
+  });
+  function coachHtml() {
+    var coach = Store.coachDone();
+    var target = Store.chasingTarget();
+    return '<div class="coach-card card card-pad"><div class="row"><div><h2 class="section-title">📅 My Daily Practice Coach</h2>' +
       '<p class="muted">' + new Date().toDateString() + ' · ' + coach.length + '/3 steps done today · 🎯 chasing ' + target.wpm + ' WPM · ' + target.accuracy + '%</p></div>' +
       '<span class="spacer"></span><a class="btn btn-primary" href="#/daily">Practice today</a></div>' +
       '<div class="progress-track"><div class="progress-fill" style="width:' + (coach.length / 3 * 100) + '%"></div></div>' +
       coachStep(1, coach, 'Warm-up — Speed Lab or a short drill', '1–3 minutes to wake up the fingers before the main set', '#/speed', 'Start Warm-up') +
       coachStep(2, coach, 'Main exam set — one full 10-minute test', 'BSF HCM pattern, Page-to-Screen, backspace OFF — like the real exam', '#/folder/bsf-hcm', 'Start Main Test') +
       coachStep(3, coach, 'Review — read your detailed result', 'See mistake types and fix your weakest words', '#/analytics', 'Review Result') +
-      '</div>' +
-
-      '<div class="stat-grid">' +
-      statCard('Tests today', todayAttempts.length) +
-      statCard('Practice time', practiceMin + ' min') +
-      statCard('Best net today', bestToday != null ? bestToday + ' WPM' : '—') +
-      '</div>' +
-
-      '<h2 class="section-title">All Features — everything is here, nothing removed ✅</h2><div class="grid-tiles">' +
-      tiles.map(function (t) {
-        return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
-      }).join('') + '</div></section>';
-  });
+      '</div>';
+  }
   function coachStep(n, done, title, sub, href, btn) {
     var isDone = done.indexOf(n) >= 0;
     return '<div class="coach-step' + (isDone ? ' done' : '') + '"><span class="badge ' + (isDone ? 'badge-green' : 'badge-blue') + '">' + (isDone ? '✓' : n) + '</span>' +
@@ -311,10 +357,10 @@
       ['match', '✅', 'Match Code', 'Check your typing'],
       ['speed', '⚡', 'Speed Lab', '15s – 120s tests'],
       ['lessons', '🎓', 'Lessons', 'Beginner to pro'],
-      ['games', '🎮', 'Typing Games', 'Fun practice'],
+      ['games', '💥', 'Nova Word Blaster', 'Falling-word typing game'],
       ['hindi', 'अ', 'Hindi Typing', 'Mangal · 30 WPM'],
       ['selftest', '✍️', 'Self Test', 'Paste your matter'],
-      ['analytics', '📊', 'My Results', 'History & graph'],
+      ['profile', '👤', 'My Profile', 'Progress · results · streak'],
       ['notice', '📢', 'Notice Board', 'Updates'],
       ['about', 'ℹ️', 'About Nova', 'Features & developer']
     ];
@@ -345,24 +391,94 @@
     if (!exam) { location.hash = '#/folders'; return; }
     var lang = exam.languages.indexOf('hi') >= 0 && exam.languages.length === 1 ? 'hi' : 'en';
     var r = rulesFor(exam, lang);
-    var rows = '';
-    for (var i = 1; i <= exam.testCount; i++) {
-      rows += '<div class="test-row"><span class="test-num">TEST-' + i + '</span>' +
-        '<span class="muted small">' + exam.durationMin + ' min · ' + r.requiredWpm + ' WPM</span><span class="spacer"></span>' +
-        '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
-        '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a></div>';
-    }
+    var shownTests = exam.testCount; // TEST-1..50 (Extra Tough 1..30), then Load More unlimited
+    var dailyDate = Store.todayStr();
+    var dailyLevel = 'medium';
+
     app.innerHTML = '<section class="page"><div class="row">' + emblemHtml(exam, 72) +
       '<div><h1 class="page-title">' + esc(exam.name) + '</h1><p class="page-sub">' + esc(exam.tagline || '') + '</p></div></div>' +
       rulesPanel(exam, lang) +
+
+      /* Section 1: Daily Passages for THIS exam — choose any date + level.
+         Matter differs per exam and per date (exam-seeded + signature). */
+      '<div class="card card-pad folder-section"><h2 class="section-title">🗓️ Daily Passages — ' + esc(exam.short) + '</h2>' +
+      '<p class="muted small">Choose any date and level. This exam\'s daily matter is different from every other exam, and changes every date.</p>' +
+      '<div class="row row-wrap"><label class="label">Date <input type="date" class="input" id="folderDailyDate" value="' + dailyDate + '" max="' + Store.todayStr() + '"></label>' +
+      '<div class="row row-wrap" id="folderDailyLevels">' +
+      ['easy', 'medium', 'hard'].map(function (lv) {
+        return '<button type="button" class="chip' + (lv === dailyLevel ? ' active' : '') + '" data-flevel="' + lv + '">' +
+          lv.charAt(0).toUpperCase() + lv.slice(1) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="test-list" id="folderDailyList"></div></div>' +
+
+      /* Section 2: Pre-existing numbered tests, unlimited with Load More. */
+      '<div class="folder-section"><h2 class="section-title">📚 Pre-existing Tests — ' + esc(exam.name) + '</h2>' +
       '<div class="row row-wrap"><button class="btn btn-primary" id="printAllBtn">🖨️ Print / Download All ' + exam.testCount + ' Tests (PDF)</button>' +
-      '<span class="muted small">Print all passages at once for page-to-screen practice.</span></div>' +
-      '<h2 class="section-title">Tests for ' + esc(exam.name) + '</h2><div class="test-list">' + rows + '</div></section>';
-    $all('[data-pdf]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var n = +b.getAttribute('data-pdf');
-        downloadPassagePdf(exam.name + ' TEST-' + n, 'Nova Typing · ' + exam.durationMin + ' minutes · Required ' + r.requiredWpm + ' WPM', D.passageFor(exam.id, n), examPdfMeta(exam, n, lang));
+      '<span class="muted small">Every exam\'s passages are its own — PDFs of different exams never match.</span></div>' +
+      '<div class="test-list" id="folderTestList"></div>' +
+      '<div class="row center" style="margin-top:14px"><button class="btn btn-ghost" id="loadMoreTests">⬇️ Load More Tests (unlimited, free)</button></div></div>' +
+      '</section>';
+
+    function dailyList() { return D.dailyPassages(dailyDate, exam.id)[dailyLevel]; }
+    function renderDaily() {
+      var list = dailyList();
+      $('#folderDailyList').innerHTML = list.map(function (p, idx) {
+        return '<div class="test-row"><span class="test-num">' + esc(p.title) + '</span>' +
+          '<span class="muted small">' + dailyDate + ' · ' + dailyLevel + ' · ' + p.words + ' words</span><span class="spacer"></span>' +
+          '<button class="btn btn-sm btn-ghost" data-fdaily-pdf="' + idx + '">PDF</button>' +
+          '<button class="btn btn-sm btn-primary" data-fdaily-start="' + idx + '">Start</button></div>';
+      }).join('');
+      $all('[data-fdaily-pdf]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var idx = +b.getAttribute('data-fdaily-pdf'), p = list[idx];
+          downloadPassagePdf(exam.name + ' Daily ' + dailyDate + ' ' + p.title, 'Nova Typing · ' + dailyDate, p.text, {
+            passageId: idx + 1, title: p.title + ' - ' + pdfDate(dailyDate),
+            date: pdfDate(dailyDate), examLabel: exam.short,
+            difficulty: dailyLevel.charAt(0).toUpperCase() + dailyLevel.slice(1)
+          });
+        });
       });
+      $all('[data-fdaily-start]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var p = list[+b.getAttribute('data-fdaily-start')];
+          setupTest({ title: exam.short + ' Daily ' + p.title + ' (' + dailyDate + ')', exam: exam, text: p.text, lang: lang, coachStep: 2 });
+        });
+      });
+    }
+    renderDaily();
+    $('#folderDailyDate').addEventListener('change', function (e) {
+      if (e.target.value) { dailyDate = e.target.value; renderDaily(); }
+    });
+    $all('[data-flevel]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        dailyLevel = b.getAttribute('data-flevel');
+        $all('[data-flevel]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderDaily();
+      });
+    });
+
+    function testRow(i) {
+      return '<div class="test-row"><span class="test-num">TEST-' + i + '</span>' +
+        '<span class="muted small">' + exam.durationMin + ' min · ' + r.requiredWpm + ' WPM · ' + examDifficulty(exam, i) + '</span><span class="spacer"></span>' +
+        '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
+        '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a></div>';
+    }
+    function renderTests() {
+      var rows = '';
+      for (var i = 1; i <= shownTests; i++) rows += testRow(i);
+      $('#folderTestList').innerHTML = rows;
+      $all('[data-pdf]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var n = +b.getAttribute('data-pdf');
+          downloadPassagePdf(exam.name + ' TEST-' + n, 'Nova Typing · ' + exam.durationMin + ' minutes · Required ' + r.requiredWpm + ' WPM', D.passageFor(exam.id, n), examPdfMeta(exam, n, lang));
+        });
+      });
+    }
+    renderTests();
+    $('#loadMoreTests').addEventListener('click', function () {
+      shownTests += 50;
+      renderTests();
+      toast('TEST-1 to TEST-' + shownTests + ' shown — all free and unlocked.');
     });
     $('#printAllBtn').addEventListener('click', function () {
       toast('Preparing PDF of all tests…');
@@ -401,10 +517,11 @@
   }
 
   /* ================= DAILY ================= */
-  route('daily', function (dateStr) {
+  route('daily', function (dateStr, examId) {
     var today = Store.todayStr();
     var date = dateStr || today;
-    var data = D.dailyPassages(date);
+    var dailyExam = D.getExam(examId) || D.getExam('bsf-hcm');
+    var data = D.dailyPassages(date, dailyExam.id);
     var downloaded = Store.LS.get('downloaded', {});
     function levelBlock(level, list) {
       return '<h3 class="section-title">' + level.charAt(0).toUpperCase() + level.slice(1) + '</h3><div class="test-list">' +
@@ -418,14 +535,14 @@
         '<button class="btn btn-ghost" data-dlall="' + level + '">Download All 4 ' + level + ' in One PDF</button>';
     }
     app.innerHTML = '<section class="page"><h1 class="page-title">🗓️ Daily Passages</h1>' +
-      '<p class="page-sub">Choose a date first — today\'s passages are same for every student. Then pick Easy, Medium or Hard.</p>' +
+      '<p class="page-sub">Choose a date and exam first — daily matter is different for every exam and every date. Then pick Easy, Medium or Hard.</p>' +
       '<div class="card card-pad"><div class="row row-wrap">' +
       '<button class="chip' + (date === today ? ' active' : '') + '" id="dToday">Today</button>' +
       '<button class="chip" id="dYest">Yesterday</button>' +
       '<input type="date" class="input" id="dPick" value="' + date + '" max="' + today + '">' +
       '<label class="label">Exam rules <select class="select" id="dExam">' +
       D.EXAMS.filter(function (e) { return e.languages.indexOf('en') >= 0; }).map(function (e) {
-        return '<option value="' + e.id + '"' + (e.id === 'bsf-hcm' ? ' selected' : '') + '>' + esc(e.name) + '</option>';
+        return '<option value="' + e.id + '"' + (e.id === dailyExam.id ? ' selected' : '') + '>' + esc(e.name) + '</option>';
       }).join('') + '</select></label></div></div>' +
       levelBlock('easy', data.easy) + levelBlock('medium', data.medium) + levelBlock('hard', data.hard) +
       '<h2 class="section-title">📰 Daily News — ' + date + ' (BSF HCM Typing Matter)</h2><div class="test-list">' +
@@ -435,7 +552,8 @@
           '<button class="btn btn-sm btn-primary" data-news-start="' + i + '">Start</button></div>';
       }).join('') + '</div></section>';
 
-    function goDate(d) { location.hash = '#/daily/' + d; }
+    function goDate(d) { location.hash = '#/daily/' + d + '/' + dailyExam.id; }
+    $('#dExam').addEventListener('change', function (e) { location.hash = '#/daily/' + date + '/' + e.target.value; });
     $('#dToday').addEventListener('click', function () { goDate(today); });
     $('#dYest').addEventListener('click', function () { var y = new Date(); y.setDate(y.getDate() - 1); goDate(Store.todayStr(y)); });
     $('#dPick').addEventListener('change', function (e) { if (e.target.value) goDate(e.target.value); });
@@ -445,7 +563,7 @@
       var p = passageOf(b.getAttribute('data-dl'));
       downloadPassagePdf('Daily Passage ' + date + ' ' + p.title, 'Nova Typing · ' + date, p.text, {
         passageId: +spec[1] + 1, title: p.title + ' - ' + pdfDate(date),
-        date: pdfDate(date), examLabel: 'Daily Passage',
+        date: pdfDate(date), examLabel: dailyExam.short,
         difficulty: spec[0].charAt(0).toUpperCase() + spec[0].slice(1)
       });
       downloaded[date + '_' + b.getAttribute('data-dl').replace(':', '_')] = 1; Store.LS.set('downloaded', downloaded);
@@ -454,11 +572,11 @@
       var level = b.getAttribute('data-dlall');
       var diff = level.charAt(0).toUpperCase() + level.slice(1);
       Pdf.download('Daily-' + date + '-' + level + '.pdf', bundlePages(
-        'Daily ' + diff + ' English Typing Test',
+        dailyExam.short + ' Daily ' + diff + ' English Typing Test',
         'PDF Bundle Series - ' + pdfDate(date), 'English',
         data[level].map(function (p, idx) {
           return { kind: 'passage', passageId: idx + 1, title: p.title + ' - ' + pdfDate(date),
-            body: p.text, date: pdfDate(date), examLabel: 'Daily Passage', difficulty: diff };
+            body: p.text, date: pdfDate(date), examLabel: dailyExam.short, difficulty: diff };
         })));
       toast('Downloaded all 4 ' + level + ' passages.');
     }); });
@@ -506,6 +624,7 @@
       '<button class="chip' + (mode === 'screen' ? ' active' : '') + '" id="modeScreen">🖥️ Screen-to-Screen</button>' +
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
+      '<div class="row row-wrap">' + landscapeBtnHtml() + '</div>' +
       '<div class="row row-wrap">' +
       '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
       '<button class="btn btn-ghost" id="setupPrint">🖨️ Print Passage</button>' +
@@ -522,6 +641,7 @@
     $('#setupPdf').addEventListener('click', function () { downloadPassagePdf(cfg.title, 'Nova Typing · Required ' + r.requiredWpm + ' WPM', cfg.text, setupMeta); });
     $('#setupPrint').addEventListener('click', function () { printPassage(cfg.title, cfg.text, setupMeta); });
     $('#setupStart').addEventListener('click', function () { runTest(cfg, r, mode); });
+    bindLandscape();
     window.scrollTo(0, 0);
   }
 
@@ -533,7 +653,7 @@
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = null, finished = false, backspaceCount = 0, lastAnalyze = 0;
 
-    app.innerHTML = '<section class="page typing-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1>' +
+    app.innerHTML = '<section class="page typing-wrap" data-landscape-target><div class="row row-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1><span class="spacer"></span>' + landscapeBtnHtml() + '</div>' +
       '<div class="stats-bar">' +
       liveStat('time', 'Time', fmtTime(totalSec)) + liveStat('gross', 'Gross WPM', '0') +
       liveStat('net', 'Net WPM', '0') + liveStat('acc', 'Accuracy', '100%') +
@@ -551,6 +671,7 @@
       '<button class="btn btn-ghost" id="restartBtn">↺ Restart</button>' +
       '<button class="btn btn-primary" id="submitBtn">Submit Test</button></div></section>';
 
+    bindLandscape();
     var input = $('#typingInput'), box = $('#passageBox');
     var wordEls = $all('.word', box);
     function focusInput() { input.focus({ preventScroll: true }); }
@@ -1029,10 +1150,14 @@
     var mine = Store.myAttempts();
     var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
     var avgAcc = mine.length ? mine.reduce(function (s, a) { return s + a.accuracy; }, 0) / mine.length : 0;
+    var today = Store.todayStr();
+    var todayAttempts = mine.filter(function (a) { return Store.todayStr(new Date(a.at)) === today; });
+    var practiceMin = Math.round(todayAttempts.reduce(function (s, a) { return s + (a.durationMin || 0); }, 0));
+    var bestToday = todayAttempts.length ? Math.max.apply(null, todayAttempts.map(function (a) { return a.netWpm; })) : null;
     app.innerHTML = '<section class="page"><div class="card card-pad center">' +
       (u.avatar ? '<img class="avatar" style="width:84px;height:84px" src="' + esc(u.avatar) + '" alt="">'
         : '<span class="avatar" style="width:84px;height:84px;font-size:36px">' + esc(u.name.charAt(0).toUpperCase()) + '</span>') +
-      '<h1 class="page-title">' + esc(u.name) + '</h1><p class="page-sub">' + esc(u.email) + '</p>' +
+      '<h1 class="page-title">' + esc(u.name) + '</h1><p class="page-sub">' + esc(u.email) + (isOwner() ? ' <span class="badge badge-amber">👑 Owner</span>' : '') + '</p>' +
       '<div class="row row-wrap center"><span class="streak-pill">🔥 ' + Store.streak().count + '-day streak</span>' +
       '<span class="badge badge-blue">' + mine.length + ' tests</span>' +
       '<span class="badge badge-green">Best ' + best.toFixed(1) + ' WPM</span>' +
@@ -1041,10 +1166,34 @@
       '<div class="row row-wrap center"><label class="btn btn-ghost">📷 Change Photo<input type="file" id="avatarInput" accept="image/*" class="hidden"></label>' +
       '<button class="btn btn-ghost" id="editNameBtn">✏️ Edit Name</button>' +
       (Store.supabaseConfigured() ? '' : '<button class="btn btn-ghost" id="recoveryCodeBtn">🔑 ' + (Store.hasRecoveryCode() ? 'New Recovery Code' : 'Create Recovery Code') + '</button>') +
-      '<a class="btn btn-primary" href="#/analytics">📊 My Results</a>' +
       '<button class="btn btn-danger" id="logoutBtn">Logout</button></div></div>' +
+
+      /* My Typing Progress — everything profile-related lives here,
+         separate from Home (which shows only name + Profile entry). */
+      '<h2 class="section-title">📈 My Typing Progress</h2>' +
+      '<div class="stat-grid">' +
+      statCard('Tests today', todayAttempts.length) +
+      statCard('Practice time', practiceMin + ' min') +
+      statCard('Best net today', bestToday != null ? bestToday + ' WPM' : '—') +
+      statCard('Current streak', Store.streak().count + ' days') +
+      '</div>' +
+      coachHtml() +
       '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
-      graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') + '</div></section>';
+      graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
+      '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
+
+      /* Owner Notice Control: only the owner account sees this. */
+      (isOwner()
+        ? '<div class="card card-pad owner-notice"><h2 class="section-title">📢 Notice Control (Owner Only)</h2>' +
+          '<p class="muted small">Only your account (' + esc(u.email) + ') can post, edit or delete the notice. Every student sees only the current notice on Home and the Notice Board.</p>' +
+          '<div id="ownerCurrentNotice" class="muted small">Loading current notice…</div>' +
+          '<div class="field"><label class="label">Notice title</label><input class="input" id="ownerNoticeTitle" placeholder="Notice title"></div>' +
+          '<div class="field"><label class="label">Notice message</label><textarea class="textarea" id="ownerNoticeBody" rows="3" placeholder="Notice message for all students…"></textarea></div>' +
+          '<div class="row row-wrap"><button class="btn btn-primary" id="ownerPostNotice">📢 Post New Notice</button>' +
+          '<button class="btn btn-ghost" id="ownerEditNotice">✏️ Save Edit (current)</button>' +
+          '<button class="btn btn-danger" id="ownerDeleteNotice">🗑️ Delete Current Notice</button></div></div>'
+        : '') +
+      '</section>';
     $('#logoutBtn').addEventListener('click', function () {
       Store.logout().then(function () { toast('Logged out. See you soon!'); location.hash = '#/login'; });
     });
@@ -1075,6 +1224,41 @@
       };
       reader.readAsDataURL(file);
     });
+
+    if (isOwner()) {
+      var currentNotice = null;
+      function showCurrent(n) {
+        currentNotice = n;
+        var el = $('#ownerCurrentNotice'); if (!el) return;
+        if (n && n.title) {
+          el.innerHTML = '<strong>Current notice:</strong> ' + esc(n.title) + ' — ' + esc(n.body || '');
+          $('#ownerNoticeTitle').value = n.title;
+          $('#ownerNoticeBody').value = n.body || '';
+        } else {
+          el.textContent = 'No current notice. Post a new notice below.';
+        }
+      }
+      Store.fetchNotice().then(showCurrent).catch(function () { showCurrent(Store.notice()); });
+      function saveNotice(withId) {
+        var title = $('#ownerNoticeTitle').value.trim(), body = $('#ownerNoticeBody').value.trim();
+        if (!title) { toast('Write a notice title.'); return; }
+        if (withId && !(currentNotice && currentNotice.id)) { toast('No current notice to edit — post a new notice first.'); return; }
+        Store.saveNotice({ id: withId ? currentNotice.id : null, title: title, body: body }).then(function (n) {
+          showCurrent(n);
+          toast(withId ? 'Notice updated — all students will see it.' : 'Notice posted — all students will see it.');
+        }).catch(function (err) { toast(err.message || 'Notice could not be saved.'); });
+      }
+      $('#ownerPostNotice').addEventListener('click', function () { saveNotice(false); });
+      $('#ownerEditNotice').addEventListener('click', function () { saveNotice(true); });
+      $('#ownerDeleteNotice').addEventListener('click', function () {
+        if (!confirm('Delete the current notice for all students?')) return;
+        Store.deleteNotice().then(function () {
+          showCurrent(null);
+          $('#ownerNoticeTitle').value = ''; $('#ownerNoticeBody').value = '';
+          toast('Current notice deleted.');
+        }).catch(function (err) { toast(err.message || 'Notice could not be deleted.'); });
+      });
+    }
   }
 
   /* ================= ANALYTICS / HISTORY ================= */
@@ -1114,10 +1298,23 @@
 
   /* ================= LIVE ROOM ================= */
   route('live', function () {
+    /* Compact Live Room: only two options — Join Room / Create Room.
+       One form at a time, no long page. All create options live inside
+       the Create form only. */
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
-      '<p class="page-sub">Create a room, share the code with friends, and race together. ' +
+      '<p class="page-sub">Race with friends. Choose one option below. ' +
       (Store.supabaseConfigured() ? 'Live rooms run in real time.' : 'Demo mode on this device — real multi-device rooms activate when the developer connects Supabase.') + '</p>' +
-      '<div class="card card-pad"><h3 class="section-title">Create Room</h3>' +
+      '<div class="live-choice">' +
+      '<button type="button" class="live-choice-btn active" id="liveJoinTab"><span class="tile-icon">🚪</span><strong>Join Room</strong><span class="muted small">Enter a room code</span></button>' +
+      '<button type="button" class="live-choice-btn" id="liveCreateTab"><span class="tile-icon">🏁</span><strong>Create Room</strong><span class="muted small">Set matter &amp; rules</span></button>' +
+      '</div>' +
+
+      '<div class="card card-pad" id="joinRoomPanel"><h3 class="section-title">🚪 Join Room</h3>' +
+      '<div class="field"><label class="label">Your name</label><input class="input" id="joinName" value="' + esc(userName()) + '"></div>' +
+      '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-1234" style="text-transform:uppercase"></div>' +
+      '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button></div>' +
+
+      '<div class="card card-pad hidden" id="createRoomPanel"><h3 class="section-title">🏁 Create Room</h3>' +
       '<div class="field"><label class="label">Your name</label><input class="input" id="roomName" value="' + esc(userName()) + '"></div>' +
       '<div class="field"><label class="label">Exam pattern</label><select class="select" id="roomExam">' +
       D.EXAMS.filter(function (e) { return e.languages.indexOf('en') >= 0; }).map(function (e) {
@@ -1128,8 +1325,8 @@
       '<option value="daily-medium" selected>🗓️ Today\'s Daily Passage — Medium</option>' +
       '<option value="daily-hard">🗓️ Today\'s Daily Passage — Hard</option>' +
       '<option value="library">📚 Passage Library (auto matter)</option></select></div>' +
-      '<div class="field"><label class="label">Matter title</label><input class="input" id="roomTitle" value="Room Competition Matter"></div>' +
-      '<div class="field"><label class="label">Your own passage (for My Own Matter)</label>' +
+      '<div class="field hidden" id="roomOwnMatter"><label class="label">Matter title</label><input class="input" id="roomTitle" value="Room Competition Matter">' +
+      '<label class="label" style="margin-top:12px">Your own passage</label>' +
       '<textarea class="textarea" id="roomPassage" rows="5" placeholder="Paste typing matter for room mates…"></textarea></div>' +
       '<h3 class="section-title">⚙️ Competition Rules — set by the creator</h3>' +
       '<div class="row row-wrap" id="roomPresets">' +
@@ -1149,10 +1346,21 @@
       '<option value="page" selected>📄 Page-to-Screen (print matter, type from page)</option><option value="screen">🖥️ Screen-to-Screen (passage on screen)</option></select></div>' +
       '<div class="field"><label class="label">Qualifying target (net WPM)</label><input class="input" id="roomTargetWpm" type="number" min="5" max="120" value="35"></div>' +
       '<div class="field"><label class="label">Qualifying accuracy % (0 = speed only)</label><input class="input" id="roomTargetAcc" type="number" min="0" max="100" value="0"></div>' +
-      '<button class="btn btn-primary btn-block" id="createRoomBtn">Create Room</button></div>' +
-      '<div class="card card-pad"><h3 class="section-title">Join Room</h3>' +
-      '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-1234" style="text-transform:uppercase"></div>' +
-      '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button></div></section>';
+      '<button class="btn btn-primary btn-block" id="createRoomBtn">Create Room</button></div></section>';
+
+    function showLivePanel(create) {
+      $('#joinRoomPanel').classList.toggle('hidden', create);
+      $('#createRoomPanel').classList.toggle('hidden', !create);
+      $('#liveJoinTab').classList.toggle('active', !create);
+      $('#liveCreateTab').classList.toggle('active', create);
+    }
+    $('#liveJoinTab').addEventListener('click', function () { showLivePanel(false); });
+    $('#liveCreateTab').addEventListener('click', function () { showLivePanel(true); });
+    function syncOwnMatter() {
+      $('#roomOwnMatter').classList.toggle('hidden', $('#roomMatterSrc').value !== 'custom');
+    }
+    $('#roomMatterSrc').addEventListener('change', syncOwnMatter);
+    syncOwnMatter();
 
     var PRESETS = {
       bsf: { dur: '10', rebate: '5', cascading: 'off', backspace: 'off', page: 'page', wpm: 35, acc: 0 },
@@ -1180,10 +1388,11 @@
       }
       if (src.indexOf('daily-') === 0) {
         var lvl = src.slice(6);
-        var daily = D.dailyPassages(Store.todayStr())[lvl][0];
-        passage = daily.text; title = 'Daily ' + lvl + ' — ' + daily.title;
+        var daily = D.dailyPassages(Store.todayStr(), exam.id)[lvl][0];
+        passage = daily.text; title = exam.short + ' Daily ' + lvl + ' — ' + daily.title;
       } else if (src === 'library' || !passage) {
-        passage = D.passageBySeed(code, exam.id === 'extra-tough' ? 'extraTough' : 'medium', 380);
+        passage = D.passageBySeed(code + ':' + exam.id, exam.id === 'extra-tough' ? 'extraTough' : 'medium', 380);
+        title = exam.short + ' Library Matter';
       }
       var room = { code: code, host: $('#roomName').value.trim() || userName(), examId: exam.id,
         durationMin: +$('#roomDur').value, passage: passage, title: title,
@@ -1202,7 +1411,6 @@
         if (row) {
           waitingRoom({ code: row.code, host: row.host_name, examId: row.exam_id, durationMin: row.duration_min, passage: row.passage }, false);
         } else {
-          // demo mode: deterministic passage from code so friends on same device flow works
           waitingRoom({ code: code, host: 'Host', examId: 'bsf-hcm', durationMin: 2, passage: D.passageBySeed(code, 'medium', 380) }, false);
         }
       }).catch(function (e) { toast(e.message); });
@@ -1559,40 +1767,251 @@
     });
   });
 
+  /* ================= NOVA WORD BLASTER =================
+     Falling words: type a word correctly to blast it before it lands.
+     Easy/Normal/Hard, levels, BOSS words (2 hits), gold/life/freeze
+     power words, combo multiplier, particles and WebAudio sound. */
   route('games', function () {
-    app.innerHTML = '<section class="page"><h1 class="page-title">🎮 Typing Games</h1>' +
-      '<div class="card card-pad center exam-white"><h3 class="section-title">🌧️ Word Rain</h3>' +
-      '<p class="muted">Type each word correctly before time runs out. 60 seconds, how many can you catch?</p>' +
-      '<div class="timer-big" id="gameWord">Ready?</div>' +
-      '<p class="muted">Score: <strong id="gameScore">0</strong> · Time: <strong id="gameTime">60</strong>s</p>' +
-      '<input class="input center" id="gameInput" placeholder="Type the word and press Enter" autocomplete="off">' +
-      '<div class="row center"><button class="btn btn-primary" id="gameStart">Start Game</button></div></div></section>';
-    var score = 0, remain = 60, current = '', playing = false;
-    var words = (D.GAMES && D.GAMES.wordRainWords) || ['typing', 'speed', 'accuracy'];
-    function nextWord() {
-      current = words[Math.floor(Math.random() * words.length)];
-      $('#gameWord').textContent = current;
-      $('#gameInput').value = '';
+    var DIFFS = {
+      easy:   { label: 'Easy',   spawnMs: 2100, speed: 34, lives: 5, maxLen: 6,  minLen: 3 },
+      normal: { label: 'Normal', spawnMs: 1600, speed: 48, lives: 4, maxLen: 8,  minLen: 4 },
+      hard:   { label: 'Hard',   spawnMs: 1200, speed: 66, lives: 3, maxLen: 11, minLen: 5 }
+    };
+    var LONG_WORDS = ['extraordinary', 'discipline', 'championship', 'determination', 'headquarters',
+      'constitution', 'administration', 'qualification', 'responsibility', 'congratulations',
+      'headconstable', 'ministerial', 'perseverance', 'unforgettable', 'thunderstorm'];
+    var pool = ((D.GAMES && D.GAMES.wordRainWords) || []).concat(LONG_WORDS);
+    var diffKey = Store.LS.get('blasterDiff', 'normal');
+    if (!DIFFS[diffKey]) diffKey = 'normal';
+
+    app.innerHTML = '<section class="page" data-landscape-target><div class="row row-wrap">' +
+      '<h1 class="page-title">💥 Nova Word Blaster</h1><span class="spacer"></span>' + landscapeBtnHtml() + '</div>' +
+      '<p class="page-sub">Words are falling! Type a word correctly to blast it before it lands. ' +
+      '⭐ <strong>gold</strong> = bonus points · ❤️ <strong>life</strong> = extra life · ❄️ <strong>freeze</strong> = freeze time · 👑 <strong>BOSS</strong> words need 2 hits.</p>' +
+      '<div class="row row-wrap" id="blasterDiffs">' +
+      Object.keys(DIFFS).map(function (k) {
+        return '<button type="button" class="chip' + (k === diffKey ? ' active' : '') + '" data-diff="' + k + '">' + DIFFS[k].label + '</button>';
+      }).join('') +
+      '<span class="spacer"></span><span class="badge badge-blue">Best: <span id="blasterBest">' + (Store.LS.get('blasterBest', 0)) + '</span></span></div>' +
+      '<div class="game-hud">' +
+      '<span>🏆 Score <strong id="gScore">0</strong></span>' +
+      '<span>❤️ Lives <strong id="gLives">-</strong></span>' +
+      '<span>🎚️ Level <strong id="gLevel">1</strong></span>' +
+      '<span>🔥 Combo <strong id="gCombo">x1</strong></span>' +
+      '<span>💥 Blasted <strong id="gBlasted">0</strong></span></div>' +
+      '<div class="game-arena" id="gameArena">' +
+      '<div class="game-overlay" id="gameOverlay"><div class="game-overlay-title">💥 Nova Word Blaster</div>' +
+      '<p>Type falling words to blast them. Do not let them land!</p>' +
+      '<button class="btn btn-primary" id="gameStart">▶️ Start Game</button></div></div>' +
+      '<input class="input center game-input" id="gameInput" placeholder="Type the falling word…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the falling word">' +
+      '<div class="row center"><button class="btn btn-ghost hidden" id="gameRestart">↺ Restart</button></div></section>';
+    bindLandscape();
+
+    var arena = $('#gameArena'), input = $('#gameInput'), overlay = $('#gameOverlay');
+    var words = []; // {text, el, x, y, speed, kind, hp}
+    var playing = false, score = 0, lives = 0, level = 1, combo = 0, blasted = 0;
+    var freezeUntil = 0, lastFrame = 0, spawnTimer = null, rafId = null, sinceBoss = 0;
+
+    function tone(freq, dur, type, vol) {
+      if (!soundOn) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || 'sine'; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol || 0.05, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.12));
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + (dur || 0.12) + 0.02);
+      } catch (e) {}
     }
-    $('#gameStart').addEventListener('click', function () {
-      score = 0; remain = 60; playing = true;
-      $('#gameScore').textContent = '0'; $('#gameTime').textContent = '60';
-      nextWord(); $('#gameInput').focus();
+    function hud() {
+      $('#gScore').textContent = score;
+      $('#gLives').textContent = Math.max(0, lives);
+      $('#gLevel').textContent = level;
+      $('#gCombo').textContent = 'x' + (1 + Math.floor(combo / 5));
+      $('#gBlasted').textContent = blasted;
+    }
+    function pickWord() {
+      var d = DIFFS[diffKey];
+      var cands = pool.filter(function (w) { return w.length >= d.minLen && w.length <= d.maxLen + Math.min(3, level - 1); });
+      if (!cands.length) cands = pool;
+      return cands[Math.floor(Math.random() * cands.length)];
+    }
+    function spawn() {
+      if (!playing) return;
+      sinceBoss++;
+      var kind = 'normal', text = pickWord(), hp = 1;
+      var roll = Math.random();
+      if (sinceBoss >= 12) { kind = 'boss'; text = LONG_WORDS[Math.floor(Math.random() * LONG_WORDS.length)]; hp = 2; sinceBoss = 0; }
+      else if (roll < 0.05) { kind = 'gold'; text = 'gold'; }
+      else if (roll < 0.09) { kind = 'life'; text = 'life'; }
+      else if (roll < 0.13) { kind = 'freeze'; text = 'freeze'; }
+      if (words.some(function (w) { return w.text === text; })) return;
+      var el = document.createElement('div');
+      el.className = 'falling-word kind-' + kind;
+      el.innerHTML = (kind === 'boss' ? '👑 ' : kind === 'gold' ? '⭐ ' : kind === 'life' ? '❤️ ' : kind === 'freeze' ? '❄️ ' : '') +
+        '<span class="fw-text">' + esc(text) + '</span>' + (kind === 'boss' ? ' <span class="fw-hp">🛡️🛡️</span>' : '');
+      arena.appendChild(el);
+      var maxX = Math.max(0, arena.clientWidth - el.offsetWidth - 8);
+      var w = {
+        text: text, el: el, kind: kind, hp: hp,
+        x: 4 + Math.random() * maxX, y: -44,
+        speed: DIFFS[diffKey].speed * (0.85 + Math.random() * 0.4) * (1 + (level - 1) * 0.12) * (kind === 'boss' ? 0.55 : 1)
+      };
+      el.style.left = w.x + 'px'; el.style.top = w.y + 'px';
+      words.push(w);
+    }
+    function particles(w) {
+      var cx = w.x + w.el.offsetWidth / 2, cy = w.y + w.el.offsetHeight / 2;
+      var colors = w.kind === 'gold' ? ['#fbbf24', '#f59e0b', '#fff7ed']
+        : w.kind === 'freeze' ? ['#22d3ee', '#a5f3fc', '#ffffff']
+        : w.kind === 'life' ? ['#f87171', '#fda4af', '#ffffff']
+        : ['#a855f7', '#ec4899', '#22d3ee', '#ffffff'];
+      for (var i = 0; i < 16; i++) {
+        var p = document.createElement('span');
+        p.className = 'game-particle';
+        p.style.left = cx + 'px'; p.style.top = cy + 'px';
+        p.style.background = colors[i % colors.length];
+        arena.appendChild(p);
+        var ang = Math.random() * Math.PI * 2, dist = 34 + Math.random() * 66;
+        if (p.animate) {
+          p.animate([
+            { transform: 'translate(0,0) scale(1)', opacity: 1 },
+            { transform: 'translate(' + Math.cos(ang) * dist + 'px,' + Math.sin(ang) * dist + 'px) scale(0.2)', opacity: 0 }
+          ], { duration: 520 + Math.random() * 260, easing: 'cubic-bezier(.17,.84,.44,1)' })
+            .onfinish = (function (el) { return function () { el.remove(); }; })(p);
+        } else { setTimeout((function (el) { return function () { el.remove(); }; })(p), 600); }
+      }
+    }
+    function removeWord(w) {
+      w.el.remove();
+      words = words.filter(function (x) { return x !== w; });
+    }
+    function blast(w) {
+      particles(w);
+      if (w.kind === 'boss' && w.hp > 1) {
+        w.hp--; w.el.classList.add('boss-cracked');
+        var hpEl = w.el.querySelector('.fw-hp'); if (hpEl) hpEl.textContent = '🛡️';
+        tone(220, 0.16, 'sawtooth', 0.06);
+        toast('👑 Boss shield cracked — type it once more!');
+        return;
+      }
+      var mult = 1 + Math.floor(combo / 5);
+      var pts = w.kind === 'boss' ? 100 : w.kind === 'gold' ? 50 : w.text.length * 10;
+      score += pts * mult;
+      combo++; blasted++;
+      if (w.kind === 'life') { lives = Math.min(9, lives + 1); toast('❤️ Extra life!'); tone(880, 0.18, 'sine', 0.06); }
+      else if (w.kind === 'freeze') { freezeUntil = Date.now() + 4000; arena.classList.add('frozen'); toast('❄️ Frozen for 4 seconds!'); tone(1320, 0.22, 'sine', 0.05); }
+      else if (w.kind === 'gold') { toast('⭐ Gold! +' + (pts * mult) + ' points'); tone(1046, 0.16, 'triangle', 0.07); }
+      else if (w.kind === 'boss') { toast('👑 BOSS BLASTED! +' + (pts * mult) + ' points'); tone(523, 0.3, 'triangle', 0.08); }
+      else tone(660 + Math.min(440, combo * 22), 0.1, 'triangle', 0.05);
+      removeWord(w);
+      var newLevel = 1 + Math.floor(blasted / 10);
+      if (newLevel > level) {
+        level = newLevel;
+        toast('🎚️ Level ' + level + ' — faster now!');
+        tone(784, 0.2, 'triangle', 0.07);
+        restartSpawner();
+      }
+      hud();
+    }
+    function land(w) {
+      removeWord(w);
+      lives -= (w.kind === 'boss' ? 2 : 1);
+      combo = 0;
+      arena.classList.remove('arena-hit'); void arena.offsetWidth; arena.classList.add('arena-hit');
+      tone(160, 0.25, 'sawtooth', 0.06);
+      hud();
+      if (lives <= 0) gameOver();
+    }
+    function frame(ts) {
+      if (!playing || !arena.isConnected) { playing = false; return; }
+      var dt = Math.min(0.05, lastFrame ? (ts - lastFrame) / 1000 : 0.016);
+      lastFrame = ts;
+      var frozen = Date.now() < freezeUntil;
+      if (!frozen) arena.classList.remove('frozen');
+      var floor = arena.clientHeight - 46;
+      words.slice().forEach(function (w) {
+        if (!frozen) w.y += w.speed * dt;
+        w.el.style.top = w.y + 'px';
+        if (w.y >= floor) land(w);
+      });
+      if (playing) rafId = requestAnimationFrame(frame);
+    }
+    function restartSpawner() {
+      if (spawnTimer) clearInterval(spawnTimer);
+      var ms = Math.max(650, DIFFS[diffKey].spawnMs - (level - 1) * 130);
+      spawnTimer = every(ms, spawn);
+    }
+    function startGame() {
       clearTimers();
-      every(1000, function () {
-        remain--; $('#gameTime').textContent = remain;
-        if (remain <= 0) { clearTimers(); playing = false; $('#gameWord').textContent = '🏁 Score: ' + score; toast('Game over! Score ' + score); }
+      words.slice().forEach(removeWord);
+      score = 0; combo = 0; blasted = 0; level = 1; sinceBoss = 0;
+      lives = DIFFS[diffKey].lives; freezeUntil = 0; playing = true; lastFrame = 0;
+      overlay.classList.add('hidden');
+      $('#gameRestart').classList.remove('hidden');
+      input.value = ''; hud();
+      spawn(); spawn();
+      restartSpawner();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(frame);
+      input.focus({ preventScroll: true });
+    }
+    function gameOver() {
+      playing = false;
+      clearTimers();
+      if (rafId) cancelAnimationFrame(rafId);
+      var best = Store.LS.get('blasterBest', 0);
+      if (score > best) { best = score; Store.LS.set('blasterBest', best); }
+      $('#blasterBest').textContent = best;
+      overlay.innerHTML = '<div class="game-overlay-title">🏁 Game Over!</div>' +
+        '<p>Score <strong>' + score + '</strong> · Level ' + level + ' · Blasted ' + blasted + ' words · Best ' + best + '</p>' +
+        '<button class="btn btn-primary" id="gameAgain">▶️ Play Again</button>';
+      overlay.classList.remove('hidden');
+      $('#gameAgain').addEventListener('click', startGame);
+      tone(392, 0.35, 'triangle', 0.07);
+    }
+    $all('[data-diff]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        diffKey = b.getAttribute('data-diff');
+        Store.LS.set('blasterDiff', diffKey);
+        $all('[data-diff]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        if (playing) startGame();
       });
     });
-    $('#gameInput').addEventListener('keydown', function (e) {
+    $('#gameStart').addEventListener('click', startGame);
+    $('#gameRestart').addEventListener('click', startGame);
+    arena.addEventListener('click', function () { input.focus({ preventScroll: true }); });
+    input.addEventListener('input', function () {
       if (!playing) return;
+      var v = input.value.trim().toLowerCase();
       keyClick();
+      words.forEach(function (w) {
+        var match = v && w.text.indexOf(v) === 0;
+        w.el.classList.toggle('targeted', !!match);
+        var t = w.el.querySelector('.fw-text');
+        if (t) t.innerHTML = match
+          ? '<span class="fw-done">' + esc(w.text.slice(0, v.length)) + '</span>' + esc(w.text.slice(v.length))
+          : esc(w.text);
+      });
+      if (!v) return;
+      var hits = words.filter(function (w) { return w.text === v; })
+        .sort(function (a, b) { return b.y - a.y; });
+      if (hits.length) { input.value = ''; blast(hits[0]); }
+    });
+    input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        if ($('#gameInput').value.trim() === current) { score++; $('#gameScore').textContent = score; }
-        nextWord();
+        if (!playing) { startGame(); return; }
+        var v = input.value.trim().toLowerCase();
+        if (!v) return;
+        var hits = words.filter(function (w) { return w.text === v; });
+        if (hits.length) blast(hits[0]);
+        else { combo = 0; hud(); tone(196, 0.14, 'square', 0.04); }
+        input.value = '';
       }
     });
+    hud();
   });
 
   route('hindi', function () {
@@ -1661,13 +2080,19 @@
 
   /* ================= NOTICE / DEVELOPER / ABOUT ================= */
   route('notice', function () {
-    var n = Store.notice() || D.NOTICE_DEFAULT;
-    app.innerHTML = '<section class="page"><h1 class="page-title">📢 Notice Board</h1>' +
-      '<div class="card card-pad"><h3 class="section-title">' + esc(n.title) + '</h3>' +
-      '<p>' + esc(n.body) + '</p><p class="muted small">' + esc(n.date || '') + '</p></div>' +
-      '<div class="card card-pad"><h3 class="section-title">📰 Daily News Matter</h3>' +
-      D.dailyNews(Store.todayStr()).map(function (item) { return '<div class="rule-row"><span>' + esc(item.title) + '</span><a href="#/daily">Practise →</a></div>'; }).join('') +
-      '</div></section>';
+    function render(n) {
+      app.innerHTML = '<section class="page"><h1 class="page-title">📢 Notice Board</h1>' +
+        '<div class="card card-pad">' + (n && n.title
+          ? '<h3 class="section-title">' + esc(n.title) + '</h3><p>' + esc(n.body || '') + '</p><p class="muted small">' + esc(n.date || '') + '</p>'
+          : '<p class="muted">No current notice.</p>') +
+        (isOwner() ? '<p><a class="btn btn-primary" href="#/profile">📢 Open Notice Control (Owner)</a></p>' : '') +
+        '</div>' +
+        '<div class="card card-pad"><h3 class="section-title">📰 Daily News Matter</h3>' +
+        D.dailyNews(Store.todayStr()).map(function (item) { return '<div class="rule-row"><span>' + esc(item.title) + '</span><a href="#/daily">Practise →</a></div>'; }).join('') +
+        '</div></section>';
+    }
+    render(Store.notice() || D.NOTICE_DEFAULT);
+    Store.fetchNotice().then(function (n) { if (location.hash.indexOf('notice') >= 0) render(n || D.NOTICE_DEFAULT); }).catch(function () {});
   });
 
   route('developer', function () {
@@ -1692,10 +2117,9 @@
       '<p class="page-sub">Developer: ' + esc(CFG.developer) + ' · Version ' + esc(CFG.version) + ' · ' +
       (Store.supabaseConfigured() ? 'Supabase connected (cloud login/rooms).' : 'Local mode — add Supabase keys in js/config.js for cloud login, notices for all users, and real live rooms.') + '</p>' +
       '<div class="stat-grid" id="devStats"><div class="stat-card"><div class="stat-label">Loading…</div></div></div>' +
-      '<div class="card card-pad"><h3 class="section-title">📢 Post Notice (visible to all students)</h3>' +
-      '<div class="field"><label class="label">Title</label><input class="input" id="noticeTitle" placeholder="Notice title"></div>' +
-      '<div class="field"><label class="label">Message</label><textarea class="textarea" id="noticeBody" rows="3" placeholder="Notice message…"></textarea></div>' +
-      '<button class="btn btn-primary" id="postNotice">Post Notice</button></div>' +
+      '<div class="card card-pad"><h3 class="section-title">📢 Notice Board</h3>' +
+      '<p class="muted">Notice sirf owner account se control hota hai — apni Profile mein <strong>Notice Control</strong> se post / edit / delete karein. Students ko sirf current notice dikhta hai.</p>' +
+      '<a class="btn btn-primary" href="#/profile">Open My Profile</a></div>' +
       '<div class="card card-pad"><h3 class="section-title">🛠️ Maintenance Mode</h3>' +
       '<label class="toggle"><input type="checkbox" id="maintOn" ' + (maint.on ? 'checked' : '') + '> Maintenance ON (students see maintenance page)</label>' +
       '<div class="field"><label class="label">Message for students</label><input class="input" id="maintMsg" value="' + esc(maint.message || '') + '" placeholder="Under maintenance, back in 1 hour…"></div>' +
@@ -1704,12 +2128,6 @@
     Store.analytics().then(function (a) {
       $('#devStats').innerHTML = statCard('Registered Users', a.registeredUsers) + statCard('Total Attempts', a.totalAttempts) +
         statCard('Attempts Today', a.attemptsToday) + statCard('Active Today', a.activeToday);
-    });
-    $('#postNotice').addEventListener('click', function () {
-      var title = $('#noticeTitle').value.trim(), body = $('#noticeBody').value.trim();
-      if (!title) { toast('Write a notice title.'); return; }
-      Store.setNotice({ title: title, body: body, date: new Date().toLocaleDateString('en-IN') });
-      toast('Notice posted.');
     });
     $('#saveMaint').addEventListener('click', function () {
       Store.setMaintenance({ on: $('#maintOn').checked, message: $('#maintMsg').value.trim() });

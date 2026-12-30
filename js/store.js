@@ -80,8 +80,16 @@
   function localUsers() { return LS.get('users', {}); }
   function saveLocalUsers(u) { LS.set('users', u); }
 
+  function ownerEmail() { return String(CFG.ownerEmail || '').trim().toLowerCase(); }
+  function isOwner(u) {
+    u = u || currentUser();
+    return !!(u && ownerEmail() && String(u.email || '').trim().toLowerCase() === ownerEmail());
+  }
+
   var Store = {
     LS: LS, hash: hash, uid: uid, todayStr: todayStr,
+    ownerEmail: ownerEmail,
+    isOwner: isOwner,
     supabaseConfigured: supabaseConfigured,
     loadSupabase: loadSupabase,
     supa: function () { return supa; },
@@ -323,21 +331,59 @@
       return { wpm: Math.round(avgW + 2), accuracy: Math.min(99, Math.round(avgA + 1)) };
     },
 
-    /* ---------- notices / maintenance / developer ---------- */
+    /* ---------- notices: owner-only control, students read current ----------
+       Owner = CFG.ownerEmail (dawershah229@gmail.com). The website only shows
+       Notice Control in that account's Profile, and Supabase RLS
+       (supabase/schema.sql) independently allows insert/update/delete only
+       for that email, so no other student can change the notice. */
     notice: function () { return LS.get('notice', null); },
-    setNotice: function (n) {
-      LS.set('notice', n);
-      loadSupabase().then(function (sb) { if (sb) sb.from('notices').insert({ title: n.title, body: n.body }).then(function () {}); });
-    },
     fetchNotice: function () {
       return loadSupabase().then(function (sb) {
         if (!sb) return Store.notice();
         return sb.from('notices').select('*').order('created_at', { ascending: false }).limit(1).then(function (r) {
-          if (r.data && r.data[0]) { var n = { title: r.data[0].title, body: r.data[0].body, date: r.data[0].created_at }; LS.set('notice', n); return n; }
-          return Store.notice();
+          if (r.error) return Store.notice();
+          if (r.data && r.data[0]) {
+            var n = { id: r.data[0].id, title: r.data[0].title, body: r.data[0].body, date: r.data[0].created_at };
+            LS.set('notice', n); return n;
+          }
+          LS.del('notice'); // owner deleted it: do not resurrect a stale local copy
+          return null;
         }).catch(function () { return Store.notice(); });
       });
     },
+    /* Post a new current notice (no id) or edit the current one (with id). */
+    saveNotice: function (n) {
+      if (!isOwner()) return Promise.reject(new Error('Only the owner account can control the Notice Board.'));
+      var title = String((n && n.title) || '').trim(), body = String((n && n.body) || '').trim();
+      if (!title) return Promise.reject(new Error('Write a notice title.'));
+      return loadSupabase().then(function (sb) {
+        if (!sb) {
+          var local = { id: (n && n.id) || null, title: title, body: body, date: new Date().toISOString() };
+          LS.set('notice', local); return local;
+        }
+        var q = (n && n.id)
+          ? sb.from('notices').update({ title: title, body: body }).eq('id', n.id).select().single()
+          : sb.from('notices').insert({ title: title, body: body }).select().single();
+        return q.then(function (r) {
+          if (r.error) throw new Error(r.error.message || 'Notice could not be saved.');
+          var saved = { id: r.data.id, title: r.data.title, body: r.data.body, date: r.data.created_at };
+          LS.set('notice', saved); return saved;
+        });
+      });
+    },
+    /* Delete the current notice. All notice rows are cleared so an older
+       notice does not resurface as "current" after deletion. */
+    deleteNotice: function () {
+      if (!isOwner()) return Promise.reject(new Error('Only the owner account can control the Notice Board.'));
+      return loadSupabase().then(function (sb) {
+        if (!sb) { LS.del('notice'); return true; }
+        return sb.from('notices').delete().gte('id', 0).then(function (r) {
+          if (r.error) throw new Error(r.error.message || 'Notice could not be deleted.');
+          LS.del('notice'); return true;
+        });
+      });
+    },
+    setNotice: function (n) { return Store.saveNotice(n); },
     maintenance: function () { return LS.get('maintenance', { on: false, message: '' }); },
     setMaintenance: function (m) { LS.set('maintenance', m); },
     devPinSet: function () { return !!LS.get('devpin', null); },

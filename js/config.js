@@ -5,7 +5,8 @@
    Service-role key kabhi yahan mat daalein. */
 window.NOVA_CONFIG = {
   siteName: 'Nova Typing',
-  version: '1.7.0',
+  version: '1.8.0',
+  ownerEmail: 'dawershah229@gmail.com', // sirf ye account Notice Board control karega (Profile se)
   developer: 'MrHCM (DAWAR MASOOD)',
   siteUrl: 'https://nova-typing.vercel.app', // live website URL (PDF footer link bhi yahi se aata hai); apna domain lagne par yahan badlein
   youtube: 'https://youtube.com/@upcominghcm',

@@ -755,6 +755,89 @@
     date: '2026-12-30'
   };
 
+
+  /* ------------------------------------------------------------------ */
+  /* Exam signature matter (v1.8.0)                                      */
+  /* Every exam folder carries its own signature sentences, woven into   */
+  /* every pre-existing test and every daily passage of that exam, so    */
+  /* the matter (and therefore the PDF) of one exam can never match      */
+  /* another exam's, even when the shared sentence bank overlaps.        */
+  /* ------------------------------------------------------------------ */
+
+  var EXAM_SIGNATURES = {
+    'bsf-hcm': [
+      'The Border Security Force guards the international border in snow, desert, river and forest, and its ministerial staff keep every record ready for the nation.',
+      'A BSF Head Constable Ministerial must type border reports, duty rosters and leave applications with complete accuracy and without delay.'
+    ],
+    'crpf-hcm': [
+      'The Central Reserve Police Force is deployed across the country for internal security, elections and disaster relief whenever the nation calls.',
+      'A CRPF Head Constable Ministerial prepares deployment orders, movement details and company records where one missing word can change the whole meaning.'
+    ],
+    'cisf-hcm': [
+      'The Central Industrial Security Force protects airports, metro stations, power plants and other vital installations of the country.',
+      'A CISF Head Constable Ministerial maintains duty charts, gate passes and security registers for thousands of personnel every single day.'
+    ],
+    'itbp-hcm': [
+      'The Indo Tibetan Border Police guards the high Himalayan frontier where soldiers serve in extreme cold, thin air and difficult mountain terrain.',
+      'An ITBP Head Constable Ministerial types high altitude post reports, ration indents and medical evacuation records with steady and careful hands.'
+    ],
+    'ssb-hcm': [
+      'The Sashastra Seema Bal guards the open borders with Nepal and Bhutan and works closely with the people living in border villages.',
+      'An SSB Head Constable Ministerial prepares border village surveys, civic action reports and battalion correspondence in neat and correct language.'
+    ],
+    'delhi-police-hcm': [
+      'Delhi Police serves the national capital, handling law and order, traffic, women safety and the daily problems of millions of citizens.',
+      'A Delhi Police Head Constable Ministerial types daily diary entries, court files and district orders where speed and accuracy both matter equally.'
+    ],
+    'ssc-cgl': [
+      'The Staff Selection Commission conducts the Combined Graduate Level examination for posts in ministries, departments and offices across India.',
+      'An SSC CGL candidate appearing for the data entry speed test must copy official matter exactly as printed, letter by letter and number by number.'
+    ],
+    'ssc-chsl': [
+      'The SSC Combined Higher Secondary Level examination recruits lower division clerks, data entry operators and postal assistants for government offices.',
+      'An SSC CHSL typing candidate should practise formal letters, notices and office paragraphs until the fingers move without looking at the keyboard.'
+    ],
+    'dsssb': [
+      'The Delhi Subordinate Services Selection Board recruits staff for the Government of Delhi, its schools, hospitals and municipal bodies.',
+      'A DSSSB typing candidate prepares for office work in the capital, where files move quickly and every noting must be clear and correct.'
+    ],
+    'upsssc-junior-assistant': [
+      'The Uttar Pradesh Subordinate Services Selection Commission recruits junior assistants for departments and offices across the largest state of India.',
+      'A UPSSSC Junior Assistant types government orders, beneficiary lists and district reports for crores of citizens in a fair and transparent manner.'
+    ],
+    'kvs-nvs': [
+      'Kendriya Vidyalayas and Navodaya Vidyalayas provide quality school education to children of transferable employees and talented rural students.',
+      'A KVS and NVS office assistant prepares admission lists, examination schedules and service records for teachers and students throughout the academic year.'
+    ],
+    'haryana-high-court': [
+      'The Punjab and Haryana High Court at Chandigarh hears cases from two states and the union territory, upholding justice for every citizen.',
+      'A Haryana High Court clerk types case files, cause lists and court orders where a single wrong name or date can create serious confusion.'
+    ],
+    'bsf-hcm-hindi': [
+      'सीमा सुरक्षा बल देश की अंतरराष्ट्रीय सीमा की रक्षा बर्फ, रेगिस्तान, नदी और जंगल हर क्षेत्र में पूरी निष्ठा से करता है।',
+      'बीएसएफ मुख्य आरक्षी लिपिक को सीमा रिपोर्ट, ड्यूटी सूची और छुट्टी के आवेदन पूरी शुद्धता के साथ समय पर तैयार करने होते हैं।'
+    ],
+    'extra-tough': [
+      'Extra Tough matter, dated 30-12-2026, contains figures like 10,500 KDPH, percentages such as 5%, and references numbered 1,750, 9,000 and 35 WPM.',
+      'Only a champion typist can copy this dense passage, with its semicolons; brackets (round and square); and quotations, without losing rhythm or accuracy.'
+    ]
+  };
+
+  function examSignature(examId) {
+    return EXAM_SIGNATURES[examId] || [
+      'This passage has been prepared specially for the ' + String(examId || 'typing') + ' examination folder of Nova Typing.',
+      'Every aspirant of this examination should practise this matter daily with full concentration and honest effort.'
+    ];
+  }
+
+  /* Weave the exam signature into generated matter: first sentence at the
+     start, second sentence at the end, so the full text is unique to the
+     exam while the body still gives realistic exam-style practice. */
+  function withSignature(examId, body) {
+    var sig = examSignature(examId);
+    return sig[0] + ' ' + body + ' ' + sig[1];
+  }
+
   /* ------------------------------------------------------------------ */
   /* Passage generation (public)                                         */
   /* ------------------------------------------------------------------ */
@@ -789,20 +872,22 @@
     var n = parseInt(testNo, 10);
     if (!isFinite(n) || n < 1) n = 1;
     var seed = 'exam:' + String(examId) + ':test:' + n;
-
+    var body;
     if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
-      return buildFromBank(HINDI_BANK, seed, 305);
-    }
-    if (examId === 'extra-tough') {
-      return buildFromBank(EXTRA_TOUGH, seed, 365);
-    }
-    if (DEFENCE_IDS[examId]) {
+      body = buildFromBank(HINDI_BANK, seed, 305);
+    } else if (examId === 'extra-tough') {
+      body = buildFromBank(EXTRA_TOUGH, seed, 365);
+    } else if (DEFENCE_IDS[examId]) {
       /* Medium/hard mix; later tests lean harder. */
       var bank = (n % 3 === 0) ? HARD : MEDIUM.concat(HARD);
-      return buildFromBank(bank, seed, 360);
+      body = buildFromBank(bank, seed, 360);
+    } else {
+      /* SSC / DSSSB / courts / universities: standard prose, hard every 5th. */
+      body = buildFromBank(n % 5 === 0 ? HARD : MEDIUM, seed, 360);
     }
-    /* SSC / DSSSB / courts / universities: standard prose, hard every 5th. */
-    return buildFromBank(n % 5 === 0 ? HARD : MEDIUM, seed, 360);
+    /* Exam signature guarantees this test's matter/PDF never matches
+       another exam's test with the same number. */
+    return withSignature(examId, body);
   }
 
   var DAILY_TITLES = {
@@ -816,8 +901,15 @@
    * dateStr is 'YYYY-MM-DD'. Deterministic by date, so every user sees
    * the same daily passages. Each item: {id, title, level, text, words}.
    */
-  function dailyPassages(dateStr) {
+  /*
+   * dailyPassages(dateStr, examId?) -> { easy: [4], medium: [4], hard: [4] }
+   * With an examId, the seed AND the exam signature both change, so the
+   * daily matter differs for every exam and for every date. Without an
+   * examId it returns the general daily set (backward compatible).
+   */
+  function dailyPassages(dateStr, examId) {
     var date = String(dateStr || '');
+    var exam = examId ? getExam(examId) : null;
     var levels = [
       { level: 'easy', target: 200 },
       { level: 'medium', target: 300 },
@@ -827,14 +919,23 @@
     levels.forEach(function (cfg) {
       var list = [];
       for (var i = 1; i <= 4; i++) {
-        var seed = 'daily:' + date + ':' + cfg.level + ':' + i;
-        var text = passageBySeed(seed, cfg.level, cfg.target);
+        var seed = 'daily:' + date + ':' + (examId || 'general') + ':' + cfg.level + ':' + i;
+        var body;
+        if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
+          body = buildFromBank(HINDI_BANK, 'seed:' + seed + ':hindi', cfg.target);
+        } else if (examId === 'extra-tough') {
+          body = buildFromBank(EXTRA_TOUGH, 'seed:' + seed + ':extraTough', cfg.target);
+        } else {
+          body = passageBySeed(seed, cfg.level, cfg.target);
+        }
+        var text = examId ? withSignature(examId, body) : body;
         var titles = DAILY_TITLES[cfg.level];
         var title = titles[hashSeed(seed) % titles.length];
         list.push({
-          id: 'daily-' + date + '-' + cfg.level + '-' + i,
-          title: title + ' ' + i,
+          id: 'daily-' + date + '-' + (examId || 'general') + '-' + cfg.level + '-' + i,
+          title: (exam ? exam.short + ' ' : '') + title + ' ' + i,
           level: cfg.level,
+          examId: examId || '',
           text: text,
           words: wordCount(text)
         });
@@ -853,6 +954,8 @@
     getExam: getExam,
     passageFor: passageFor,
     dailyPassages: dailyPassages,
+    examDailyPassages: dailyPassages,
+    examSignature: examSignature,
     dailyNews: dailyNews,
     passageBySeed: passageBySeed,
     LESSONS: LESSONS,

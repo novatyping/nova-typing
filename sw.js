@@ -1,6 +1,8 @@
 /* Nova Typing service worker — offline app shell.
    Bump CACHE version on each release so students get updates automatically. */
-var CACHE = 'nova-typing-v1.8.2';
+var CACHE = 'nova-typing-v1.8.3';
+/* audio/test-audio.mp3 (owner ki 10-min file, ~4.9MB) precache nahi hoti;
+   pehli baar play hone par runtime cache mein aa jati hai. */
 var ASSETS = [
   './', './index.html', './css/styles.css',
   './js/config.js', './js/data.js', './js/scoring.js', './js/pdf.js', './js/store.js', './js/app.js',

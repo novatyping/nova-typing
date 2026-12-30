@@ -3,7 +3,7 @@
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
 Developer: **MrHCM (DAWAR MASOOD)**
-Live website: **https://nova-typing.vercel.app** (v1.8.1)
+Live website: **https://nova-typing.vercel.app** (v1.8.2)
 
 Ye Nova Typing ka standalone website version hai — Muse wali patti nahi, apna link,
 Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
@@ -51,6 +51,12 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
   white A4 PDF download. Har student ko usi date ke same passages milte hain, automatic.
 - **Home alag, Profile alag** — Home par sirf student ka naam + Profile entry; My Typing Progress,
   Daily Practice Coach, streak, chasing target, My Results aur (owner ke liye) Notice Control sab Profile mein.
+- **🔊 Test Audio (On/Off)** — test setup screen aur typing screen dono par saaf
+  **Test Audio: ON/OFF** button hai. ON ho to poore test (exam/daily/live race)
+  ke saath background exam-hall typing sound chalta hai — aas paas candidates ke
+  keyboard ki awaaz, asal exam jaisa mahaul. Koi audio file nahi, sound browser
+  khud banata hai (WebAudio); choice yaad rehti hai, test ke beech mein bhi
+  on/off ho sakta hai. Header wala 🔊 bhi yahi setting hai.
 - **Landscape Full Screen** — mobile typing (exam/daily/live race/practice/game) par button dabane se
   poori wide screen, jahan browser ijazat de wahan auto-rotate, warna rotate hint.
 - **Live Room (compact)** — sirf do options: **Join Room** / **Create Room**, ek waqt mein ek hi form.
@@ -85,7 +91,7 @@ Website **live hai: https://nova-typing.vercel.app** — GitHub repository
 3. Commit karte hi Vercel **khud auto-deploy** kar dega — 1 minute ke andar
    https://nova-typing.vercel.app par naya version live ho jayega. Naya link nahi
    banana, students ko wahi link par update milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.1)
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.2)
    aur service-worker cache bhi bump hota hai, taake students ko purana version na dikhe.
 
 ### Apna domain lagana (jab chaaho)
@@ -182,7 +188,7 @@ node tests/scoring.test.js   # scoring tests
 3. Vercel GitHub se connected hai, to commit hote hi website **khud auto-deploy**
    ho jayegi — naya link nahi banana, students ko https://nova-typing.vercel.app
    par hi naya version milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.1),
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.2),
    aur service worker cache bhi bump hota hai taake students ko purana version na dikhe.
 
 **Notice Board (v1.8.0):**
@@ -220,3 +226,14 @@ Service-worker cache: `nova-typing-v1.8.1`.
 delete nahi hota). Is se rooms ke naye columns, `room_participants` table,
 sahi RLS policies aur table grants lag jayenge. Schema Run kiye baghair bhi
 room create/join chalega, lekin rules/participants sync pura nahi hoga.
+
+## v1.8.2 (30 Dec 2026) — Test Audio wapas
+
+Owner ne bataya ke 10-minute wala background audio (test ke saath chalne
+wala, On/Off option ke saath) kahin dikh nahi raha. Website version mein
+woh sirf header ke chhote 🔊 key-click icon tak reh gaya tha. Ab test
+setup screen aur typing screen dono par saaf **🔊 Test Audio: ON/OFF**
+toggle hai; ON ho to poore test ke saath generated exam-hall keyboard
+ambience chalta hai (koi external audio file nahi), beech test mein bhi
+on/off hota hai, aur choice yaad rehti hai. Service-worker cache:
+`nova-typing-v1.8.2`.

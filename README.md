@@ -3,7 +3,7 @@
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
 Developer: **MrHCM (DAWAR MASOOD)**
-Live website: **https://nova-typing.vercel.app** (v1.8.3)
+Live website: **https://nova-typing.vercel.app** (v1.8.4)
 
 Ye Nova Typing ka standalone website version hai — Muse wali patti nahi, apna link,
 Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
@@ -72,7 +72,11 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
 - **Notice Board (owner-only)** — sirf owner account **dawershah229@gmail.com** apni Profile ke
   **Notice Control** se notice post/edit/delete kar sakta hai; students ko sirf current notice dikhta hai
   (Home + Notice Board par). Supabase RLS bhi yahi rok lagati hai (neeche schema note dekhein).
-- **🔗 Social Links (owner-managed)** — Home, About aur footer mein teen alag brand
+- **📤 Share App** — header ke top-right corner mein, profile icon ke bilkul left
+  ek compact share icon hai. Tap karne par phone ka share sheet khulta hai
+  (WhatsApp/Telegram waghera mein Nova Typing ka link bhej sakte hain); share sheet
+  na ho to link copy ho jata hai aur toast se confirm hota hai.
+- **🔗 Social Links (owner-managed)** — About aur page ke end (footer) mein teen alag brand
   buttons: **YouTube** (laal, lectures), **Telegram** (neela, channel) aur
   **WhatsApp** (hara, chat; link set na ho to “Coming soon”). Student jis par tap
   kare wahi app khulti hai. Teeno links sirf owner account **dawershah229@gmail.com**
@@ -102,7 +106,7 @@ Website **live hai: https://nova-typing.vercel.app** — GitHub repository
 3. Commit karte hi Vercel **khud auto-deploy** kar dega — 1 minute ke andar
    https://nova-typing.vercel.app par naya version live ho jayega. Naya link nahi
    banana, students ko wahi link par update milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.3)
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.4)
    aur service-worker cache bhi bump hota hai, taake students ko purana version na dikhe.
 
 ### Apna domain lagana (jab chaaho)
@@ -204,7 +208,7 @@ node tests/social-links.test.js # social link tests
 3. Vercel GitHub se connected hai, to commit hote hi website **khud auto-deploy**
    ho jayegi — naya link nahi banana, students ko https://nova-typing.vercel.app
    par hi naya version milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.3),
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.4),
    aur service worker cache bhi bump hota hai taake students ko purana version na dikhe.
 
 **Notice Board (v1.8.0):**
@@ -279,3 +283,16 @@ delete nahi hota). Is se `site_settings` table + owner-only write policies
 lag jayengi. Schema Run kiye baghair owner ke save kiye social links sirf
 usi phone par rahenge aur manager mein ye note saaf dikhega; students ko
 tab tak default links (YouTube/Telegram) aur WhatsApp Coming soon dikhega.
+
+## v1.8.4 (30 Dec 2026) — Home saaf + header Share button
+
+Owner ne screenshot mein bataya ke YouTube/Telegram/WhatsApp teen options page
+ke end (footer) par pehle se diye gaye hain, to Home ke upar wali bari
+**Join Nova Typing** social card fazool space le rahi thi. Woh card Home se
+hata di gayi hai; teen social buttons ab sirf About aur footer mein hain,
+aur owner ka **Social Links** manager Profile mein waise hi hai. App share
+karne ka compact icon header ke top-right corner mein profile icon ke left
+laga diya hai — tap par phone ka share sheet (title **Nova Typing**, free
+typing practice text, live URL), warna link copy + toast. Is se Home ko
+professional, saaf look milta hai aur features foran nazar aate hain.
+Service-worker cache: `nova-typing-v1.8.4`.

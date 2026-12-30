@@ -647,6 +647,11 @@ html[data-theme] .typing-wrap .passage-box.page-mode::after{color:#475569}
 html[data-theme] .typing-wrap .muted{color:#64748b}
 html[data-theme] .typing-wrap .kbd-hint{color:#64748b}
 html[data-theme] .typing-wrap .timer-warn{color:#dc2626!important}
+/* Test Audio toggle stays clearly visible on setup + white typing screen */
+.test-audio-btn{font-weight:850}
+html[data-theme] .typing-wrap .test-audio-btn{background:#eef2ff;border:1.5px solid #a5b4fc;color:#312e81}
+html[data-theme] .typing-wrap .test-audio-btn.active{background:var(--grad-cb);border-color:transparent;color:#fff}
+html[data-theme] .typing-wrap .landscape-btn{color:#334155;border-color:#cbd5e1}
 /* Word Rain game surface also white while typing */
 html[data-theme] .exam-white{background:#ffffff;color:#111827;border:1px solid #d7dae3}
 html[data-theme] .exam-white .muted{color:#64748b}

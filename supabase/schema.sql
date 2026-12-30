@@ -32,6 +32,18 @@ create table if not exists public.notices (
   created_at timestamptz not null default now()
 );
 
+-- v1.8.3: owner-managed site settings (key/value). Abhi is mein
+-- YouTube / Telegram / WhatsApp links save hote hain
+-- (social_youtube / social_telegram / social_whatsapp), jo owner apni
+-- Profile > Social Links se handle karta hai. Students page load par
+-- latest links yahin se padhte hain; koi row na ho to website ke
+-- default links (js/config.js) chalte hain.
+create table if not exists public.site_settings (
+  key text primary key,
+  value text not null default '',
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.rooms (
   code text primary key,
   host_name text not null default '',
@@ -79,6 +91,7 @@ alter table public.attempts enable row level security;
 alter table public.notices  enable row level security;
 alter table public.rooms    enable row level security;
 alter table public.room_participants enable row level security;
+alter table public.site_settings enable row level security;
 
 -- Table privileges (v1.8.1): SQL Editor se bani tables par kabhi kabhi
 -- anon/authenticated ko grant nahi milta, phir RLS policy hone ke bawajood
@@ -89,6 +102,7 @@ grant select, insert, update, delete on public.attempts to anon, authenticated;
 grant select, insert, update, delete on public.notices to anon, authenticated;
 grant select, insert, update, delete on public.rooms to anon, authenticated;
 grant select, insert, update, delete on public.room_participants to anon, authenticated;
+grant select, insert, update, delete on public.site_settings to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- Profiles: student apni profile padh/likh sakta hai; naam leaderboard ke liye public read.
@@ -164,3 +178,28 @@ create policy "room participants update" on public.room_participants
 -- row + room_participants ko poll bhi karte hain, taake broadcast miss ho
 -- jaye tab bhi sync na toote. Supabase dashboard mein Realtime on rakhein
 -- (default on hota hai).
+
+-- Site settings / social links (v1.8.3): sab students latest links padh
+-- sakte hain. Insert / update / delete sirf owner account se hoga:
+--   dawershah229@gmail.com  (website js/config.js ka ownerEmail bhi yahi hai)
+-- Ye poori file dobara Run karna safe hai (idempotent): table if-not-exists
+-- se banti hai, policies pehle drop hoti hain, data delete nahi hota.
+-- Zaroori: v1.8.3 deploy ke baad ye file ek baar dobara Run karein, warna
+-- owner ke save kiye links sirf usi phone par rahenge (website ye note
+-- Social Links manager mein saaf dikhati hai).
+drop policy if exists "site settings read"   on public.site_settings;
+drop policy if exists "site settings insert owner" on public.site_settings;
+drop policy if exists "site settings update owner" on public.site_settings;
+drop policy if exists "site settings delete owner" on public.site_settings;
+create policy "site settings read" on public.site_settings
+  for select to anon, authenticated using (true);
+create policy "site settings insert owner" on public.site_settings
+  for insert to authenticated
+  with check (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+create policy "site settings update owner" on public.site_settings
+  for update to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com')
+  with check (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+create policy "site settings delete owner" on public.site_settings
+  for delete to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');

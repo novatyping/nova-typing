@@ -82,7 +82,7 @@
 
   function siteHost() {
     var cfg = global.NOVA_CONFIG || {};
-    var url = cfg.siteUrl || 'https://novatyping.example.com';
+    var url = cfg.siteUrl || 'https://nova-typing.vercel.app';
     return String(url).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   }
   function todayLabel() {

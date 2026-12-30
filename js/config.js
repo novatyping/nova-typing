@@ -5,9 +5,9 @@
    Service-role key kabhi yahan mat daalein. */
 window.NOVA_CONFIG = {
   siteName: 'Nova Typing',
-  version: '1.5.0',
+  version: '1.6.0',
   developer: 'MrHCM (DAWAR MASOOD)',
-  siteUrl: 'https://novatyping.example.com', // domain milne par asal domain yahan badlein (PDF footer link bhi yahi se aata hai)
+  siteUrl: 'https://nova-typing.vercel.app', // live website URL (PDF footer link bhi yahi se aata hai); apna domain lagne par yahan badlein
   youtube: 'https://youtube.com/@upcominghcm',
   telegram: 'https://t.me/novatypingtelegramchannel',
   whatsapp: '', // link milne par yahan daalein

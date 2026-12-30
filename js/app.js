@@ -102,7 +102,7 @@
     if (!w) { toast('Allow pop-ups to print.'); return; }
     var words = String(text || '').trim().split(/\s+/).filter(Boolean);
     var chars = words.join(' ').length;
-    var host = String(CFG.siteUrl || 'https://novatyping.example.com').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    var host = String(CFG.siteUrl || 'https://nova-typing.vercel.app').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     var lang = opts.language === 'hi' ? 'Hindi' : 'English';
     var lines = [], line = [], offset = 0;
     words.forEach(function (word) {

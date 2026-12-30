@@ -62,8 +62,9 @@
   function socialRowHtml() {
     return SOCIAL_DEFS.map(socialBtnHtml).join('');
   }
-  /* Refresh every social row on the page (footer, Home, About, owner
-     preview) from the current links. */
+  /* Refresh every social row on the page (footer, About, owner preview)
+     from the current links. Home intentionally has no social card:
+     the same three buttons already live at the end in the footer. */
   function renderSocialLinks() {
     $all('[data-social-row]').forEach(function (row) { row.innerHTML = socialRowHtml(); });
   }
@@ -74,6 +75,39 @@
       renderSocialLinks();
       return socialLinks;
     }).catch(function () { renderSocialLinks(); return socialLinks; });
+  }
+
+  /* Compact Share App action in the header (top-right, just left of
+     the profile icon). Uses the phone share sheet where available;
+     otherwise copies the live link and confirms with a toast. */
+  function copyShareLink(text) {
+    function done() { toast('Link copied — share it with friends.'); }
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); }
+      catch (e) { toast('Copy this link: ' + (CFG.siteUrl || 'https://nova-typing.vercel.app')); }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallbackCopy);
+    } else fallbackCopy();
+  }
+  function shareApp() {
+    var url = CFG.siteUrl || 'https://nova-typing.vercel.app';
+    var text = 'Nova Typing — free typing practice for BSF HCM, CRPF HCM, SSC and other exams. Practice here:';
+    if (navigator.share) {
+      navigator.share({ title: 'Nova Typing', text: text, url: url }).catch(function (err) {
+        /* Student cancelled the share sheet: do nothing. Any other
+           share failure falls back to copying the link. */
+        if (!err || err.name !== 'AbortError') copyShareLink(text + ' ' + url);
+      });
+    } else copyShareLink(text + ' ' + url);
   }
 
   /* Landscape Full Screen for mobile typing: fullscreen + orientation
@@ -305,6 +339,8 @@
     applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
   });
   var soundBtn = document.getElementById('soundBtn');
+  var shareAppBtn = document.getElementById('shareAppBtn');
+  if (shareAppBtn) shareAppBtn.addEventListener('click', shareApp);
   document.getElementById('brandVersion').textContent = 'v' + (CFG.version || '1.0.0');
   var audioCtx = null;
   function ensureAudioCtx() {
@@ -438,14 +474,10 @@
       '<a class="profile-pill" href="#/profile">' + (u && u.avatar ? '<img class="avatar" src="' + esc(u.avatar) + '" alt="">' : '<span class="avatar">' + esc(userName().charAt(0).toUpperCase()) + '</span>') +
       esc(u ? u.name : 'Login / Profile') + ' · My Profile →</a></div></div>' +
       '<div id="homeNotice"></div>' +
-      '<div class="card card-pad social-card"><h2 class="section-title">Join Nova Typing</h2>' +
-      '<p class="muted small">Har button apni app kholega — YouTube par lectures, Telegram channel par updates, WhatsApp par chat.</p>' +
-      '<div class="social-row" data-social-row></div></div>' +
       '<h2 class="section-title">All Features — everything is here, nothing removed ✅</h2><div class="grid-tiles">' +
       tiles.map(function (t) {
         return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
       }).join('') + '</div></section>';
-    renderSocialLinks();
     Store.fetchNotice().then(function (n) {
       var el = $('#homeNotice');
       if (el && n && n.title) {
@@ -1331,8 +1363,8 @@
         : '') +
 
       /* Owner Social Links manager: only the owner account sees this.
-         YouTube / Telegram / WhatsApp links students tap on Home,
-         About and the footer are handled from here. */
+         YouTube / Telegram / WhatsApp links students tap in About and
+         the footer are handled from here. */
       (isOwner()
         ? '<div class="card card-pad owner-social"><h2 class="section-title">🔗 Social Links (Owner Only)</h2>' +
           '<p class="muted small">Only your account (' + esc(u.email) + ') can handle these three links. ' +
@@ -2563,11 +2595,7 @@
       '<div class="social-row social-row-left" data-social-row></div>' +
       '<div class="row row-wrap"><button class="btn btn-ghost" id="shareSite">📤 Share Nova Typing</button></div></div></section>';
     renderSocialLinks();
-    $('#shareSite').addEventListener('click', function () {
-      var text = 'Nova Typing — free typing tests for BSF HCM, CRPF HCM, SSC. Practice here: ' + location.origin + location.pathname;
-      if (navigator.share) navigator.share({ title: 'Nova Typing', text: text }).catch(function () {});
-      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Link copied — share it with friends.'); });
-    });
+    $('#shareSite').addEventListener('click', shareApp);
   });
 
   /* record error words + weak keys after each saved attempt */

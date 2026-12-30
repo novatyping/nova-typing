@@ -38,6 +38,37 @@
     return out;
   }
   function normalizeCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+  /* ---------- live room codes ----------
+     Canonical form: NOVA-123456 (older rooms: NOVA-1234).
+     Guests type/paste the code in many shapes — lowercase, no dash, only
+     digits, the full invite text, or the share link (#/live/NOVA-123456).
+     normalizeRoomCode accepts all of them and returns '' when there is no
+     usable code, so join never queries the database with a mangled code. */
+  function normalizeRoomCode(input) {
+    var s = String(input || '').trim().toUpperCase();
+    if (!s) return '';
+    var m = s.match(/NOVA[-\s_]?(\d{4,6})(?!\d)/);
+    if (m) return 'NOVA-' + m[1];
+    if (/^\d{4,6}$/.test(s)) return 'NOVA-' + s;
+    var runs = s.match(/\d+/g) || [];
+    var groups = runs.filter(function (g) { return g.length >= 4 && g.length <= 6; });
+    if (groups.length === 1 && runs.length === 1) return 'NOVA-' + groups[0];
+    return '';
+  }
+  function makeRoomCode() {
+    return 'NOVA-' + Math.floor(100000 + Math.random() * 900000);
+  }
+  /* Stable per-device id so a student is one participant row per room,
+     even after refresh/rejoin. */
+  function clientId() {
+    var id = LS.get('client_id', '');
+    if (!id) { id = uid(); LS.set('client_id', id); }
+    return id;
+  }
+  function roomError(kind, message) {
+    var e = new Error(message); e.kind = kind; return e;
+  }
   function recoveryHash(email, code) { return hash(String(email).toLowerCase() + ':' + normalizeCode(code)); }
   function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
@@ -417,35 +448,189 @@
       });
     },
 
-    /* ---------- live rooms (Supabase realtime when configured) ---------- */
-    createRoom: function (room) {
+    /* ---------- live rooms ----------
+       Cloud mode (Supabase configured): the room row in public.rooms is the
+       source of truth — host inserts it, guests on any device read it by
+       code, participants/results live in public.room_participants, and the
+       waiting room polls the row so host start / matter / instructions sync
+       even if a realtime broadcast is missed. Broadcast (channel
+       room-<CODE>) is only the instant layer for chat/start/results.
+       IMPORTANT (v1.8.1 bug fix): createRoom/joinRoom now THROW typed
+       errors instead of failing silently. Before, a failed insert was
+       swallowed by the caller and the host saw a waiting room + code for a
+       room that never reached the database, so every guest got
+       "Room not found / wrong code".
+       Demo mode is only when Supabase is not configured at all (returns
+       null); when configured but unreachable, an 'offline' error is thrown
+       so the UI can say so clearly instead of faking a room. */
+    normalizeRoomCode: normalizeRoomCode,
+    makeRoomCode: makeRoomCode,
+    clientId: clientId,
+
+    createRoom: function (row) {
       return loadSupabase().then(function (sb) {
-        if (sb) return sb.from('rooms').insert(room).select().single().then(function (r) {
-          if (r.error) throw new Error(r.error.message);
-          return r.data;
+        if (!sb) {
+          if (supabaseConfigured()) throw roomError('offline',
+            'Room server se connect nahi ho raha. Internet check karke dobara try karo.');
+          return null; // demo mode: caller runs a this-device-only room
+        }
+        function attempt(payload, degraded) {
+          return sb.from('rooms').insert(payload).select().single().then(function (r) {
+            if (!r.error) return { row: r.data, degraded: !!degraded };
+            var err = r.error, msg = String(err.message || '');
+            if (err.code === '23505' || /duplicate key/i.test(msg)) {
+              throw roomError('duplicate', 'Room code pehle se use ho raha hai.');
+            }
+            /* Older database without the v1.8.1 columns (schema.sql not
+               re-run yet): retry with only the original columns so the
+               room still reaches the database and guests can join. */
+            if (!degraded && (err.code === '42703' || err.code === 'PGRST204' ||
+                /column .* does not exist|Could not find the .* column/i.test(msg))) {
+              return attempt({
+                code: row.code, host_name: row.host_name, exam_id: row.exam_id,
+                duration_min: row.duration_min, passage: row.passage
+              }, true);
+            }
+            if (err.code === '42501' || /permission denied|row-level security/i.test(msg)) {
+              throw roomError('permission',
+                'Room create karne ki permission nahi mili. Developer ko Supabase mein updated schema.sql dobara Run karna hoga.');
+            }
+            throw roomError('server', 'Room create nahi ho saka: ' + msg);
+          });
+        }
+        return attempt(row, false).then(function (res) {
+          Store.cleanupOldRooms();
+          return res;
         });
-        return null; // caller runs local demo mode
       });
     },
-    joinRoom: function (code) {
+
+    /* Read one room by any shape of code. Resolves row or null (not found).
+       Throws typed errors for invalid code / offline / permission. */
+    fetchRoom: function (input) {
+      var code = normalizeRoomCode(input);
+      if (!code) return Promise.reject(roomError('invalid-code',
+        'Sahi room code likho, jaise NOVA-123456.'));
       return loadSupabase().then(function (sb) {
-        if (sb) return sb.from('rooms').select('*').eq('code', code).single().then(function (r) {
-          if (r.error || !r.data) throw new Error('Room not found. Check the code.');
-          return r.data;
+        if (!sb) {
+          if (supabaseConfigured()) throw roomError('offline',
+            'Room server se connect nahi ho raha. Internet check karke dobara try karo.');
+          return null; // demo mode
+        }
+        return sb.from('rooms').select('*').eq('code', code).maybeSingle().then(function (r) {
+          if (r.error) {
+            var msg = String(r.error.message || '');
+            if (r.error.code === '42501' || /permission denied|row-level security/i.test(msg)) {
+              throw roomError('permission',
+                'Room padhne ki permission nahi mili. Developer ko Supabase mein updated schema.sql dobara Run karna hoga.');
+            }
+            throw roomError('server', 'Room check nahi ho saka: ' + msg);
+          }
+          return r.data || null;
         });
-        return null;
       });
     },
+    joinRoom: function (input) {
+      return Store.fetchRoom(input).then(function (row) {
+        if (row === null && supabaseConfigured()) {
+          throw roomError('not-found',
+            'Ye room nahi mila. Code dobara check karo, ya host se naya invite link mango — ho sakta hai room khatam ho gaya ho.');
+        }
+        return row; // null only in demo mode
+      });
+    },
+
+    /* Best-effort room state sync (status/start/instructions/passage).
+       Never throws: broadcast + polling carry the same state. */
+    updateRoom: function (code, patch) {
+      if (!supa) return Promise.resolve(false);
+      function attempt(p) {
+        return supa.from('rooms').update(p).eq('code', code).then(function (r) {
+          if (!r.error) return true;
+          var base = {};
+          ['passage', 'duration_min', 'host_name', 'exam_id'].forEach(function (k) {
+            if (p[k] != null) base[k] = p[k];
+          });
+          if (Object.keys(base).length && Object.keys(base).length < Object.keys(p).length) {
+            return attempt(base);
+          }
+          return false;
+        }).catch(function () { return false; });
+      }
+      return attempt(patch);
+    },
+
+    upsertParticipant: function (code, p) {
+      if (!supa) return Promise.resolve(false);
+      return supa.from('room_participants').upsert({
+        code: code, client_id: p.clientId, name: p.name, is_host: !!p.isHost
+      }, { onConflict: 'code,client_id' }).then(function (r) {
+        return !r.error;
+      }).catch(function () { return false; });
+    },
+    fetchParticipants: function (code) {
+      if (!supa) return Promise.resolve([]);
+      return supa.from('room_participants').select('*').eq('code', code)
+        .order('joined_at', { ascending: true }).then(function (r) {
+          return r.error ? [] : (r.data || []);
+        }).catch(function () { return []; });
+    },
+    saveRoomResult: function (code, p, result) {
+      if (!supa) return Promise.resolve(false);
+      var patch = {
+        name: p.name, is_host: !!p.isHost,
+        net_wpm: result.netWpm, gross_wpm: result.grossWpm,
+        accuracy: result.accuracy, qualified: !!result.qualified,
+        finished_at: new Date().toISOString()
+      };
+      return supa.from('room_participants').update(patch)
+        .eq('code', code).eq('client_id', p.clientId).select().then(function (r) {
+          if (!r.error && r.data && r.data.length) return true;
+          return supa.from('room_participants').upsert(
+            Object.assign({ code: code, client_id: p.clientId }, patch),
+            { onConflict: 'code,client_id' }).then(function (r2) { return !r2.error; });
+        }).catch(function () { return false; });
+    },
+    /* Rooms are one-race only; clear day-old rooms so codes stay fresh.
+       RLS only allows deleting old rooms. Best effort, never throws. */
+    cleanupOldRooms: function () {
+      if (!supa) return;
+      var cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      supa.from('rooms').delete().lt('created_at', cutoff).then(function () {}).catch(function () {});
+    },
+
     roomChannel: function (code, onMessage) {
       if (!supa) return null;
       var ch = supa.channel('room-' + code, { config: { broadcast: { self: true } } });
-      ch.on('broadcast', { event: 'msg' }, function (p) { onMessage(p.payload); }).subscribe();
+      var subscribed = false, queue = [], closed = false;
+      ch.on('broadcast', { event: 'msg' }, function (p) { onMessage(p.payload || {}); });
+      ch.subscribe(function (status) {
+        if (status === 'SUBSCRIBED') {
+          subscribed = true;
+          queue.splice(0).forEach(function (payload) {
+            ch.send({ type: 'broadcast', event: 'msg', payload: payload });
+          });
+        }
+      });
       return {
-        send: function (payload) { ch.send({ type: 'broadcast', event: 'msg', payload: payload }); },
-        close: function () { supa.removeChannel(ch); }
+        send: function (payload) {
+          if (closed) return;
+          /* Sends before SUBSCRIBED used to be lost (e.g. the guest's
+             "join" announce); queue them until the channel is ready. */
+          if (!subscribed) { queue.push(payload); return; }
+          ch.send({ type: 'broadcast', event: 'msg', payload: payload });
+        },
+        close: function () { closed = true; queue = []; supa.removeChannel(ch); }
       };
     }
   };
 
   global.NovaStore = Store;
-})(window);
+  /* Node export for logic tests (tests/room-code.test.js). */
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      normalizeRoomCode: normalizeRoomCode,
+      makeRoomCode: makeRoomCode
+    };
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

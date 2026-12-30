@@ -9,6 +9,7 @@
   var timers = [];
   var lastResult = null, lastTestConfig = null;
   var devUnlocked = sessionStorage.getItem('nova_dev') === '1';
+  var activeRoomCleanup = null; // closes the live-room channel on route change
   var soundOn = Store.LS.get('sound', true);
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -193,6 +194,7 @@
   function route(name, fn) { routes[name] = fn; }
   function navigate() {
     clearTimers();
+    if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
     document.body.classList.remove('nova-landscape');
     var hash = location.hash.replace(/^#\/?/, '') || 'home';
     var parts = hash.split('/').map(decodeURIComponent);
@@ -1296,11 +1298,34 @@
       '</section>';
   });
 
-  /* ================= LIVE ROOM ================= */
-  route('live', function () {
+  /* ================= LIVE ROOM =================
+     v1.8.1 fix: room row in Supabase is the source of truth. Host enters
+     the waiting room ONLY after the insert is confirmed (a failed insert
+     used to be swallowed, so guests always got "wrong code"). Share link
+     carries the code (#/live/NOVA-123456) and survives the login gate via
+     the pending-route memory. Participants/results sync through
+     room_participants + polling, broadcast is the instant layer. */
+  function roomShareLink(code) {
+    return location.origin + location.pathname + '#/live/' + code;
+  }
+  function rowToRoom(row) {
+    return {
+      code: row.code, host: row.host_name, examId: row.exam_id,
+      durationMin: row.duration_min, passage: row.passage,
+      title: row.title || '', rebatePct: row.rebate_pct,
+      cascading: row.cascading, backspace: row.backspace || '',
+      pageMode: row.page_mode, targetWpm: row.target_wpm,
+      targetAccuracy: row.target_accuracy,
+      status: row.status || 'waiting', instructions: row.instructions || '',
+      startAt: row.start_at ? Date.parse(row.start_at) : 0,
+      hostClientId: row.host_client_id || ''
+    };
+  }
+  route('live', function (codeParam) {
     /* Compact Live Room: only two options — Join Room / Create Room.
        One form at a time, no long page. All create options live inside
        the Create form only. */
+    var presetCode = Store.normalizeRoomCode(codeParam || '');
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       '<p class="page-sub">Race with friends. Choose one option below. ' +
       (Store.supabaseConfigured() ? 'Live rooms run in real time.' : 'Demo mode on this device — real multi-device rooms activate when the developer connects Supabase.') + '</p>' +
@@ -1311,8 +1336,9 @@
 
       '<div class="card card-pad" id="joinRoomPanel"><h3 class="section-title">🚪 Join Room</h3>' +
       '<div class="field"><label class="label">Your name</label><input class="input" id="joinName" value="' + esc(userName()) + '"></div>' +
-      '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-1234" style="text-transform:uppercase"></div>' +
-      '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button></div>' +
+      '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-123456" value="' + esc(presetCode) + '" style="text-transform:uppercase"></div>' +
+      '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button>' +
+      '<p class="muted small hidden" id="joinRoomError" role="alert"></p></div>' +
 
       '<div class="card card-pad hidden" id="createRoomPanel"><h3 class="section-title">🏁 Create Room</h3>' +
       '<div class="field"><label class="label">Your name</label><input class="input" id="roomName" value="' + esc(userName()) + '"></div>' +
@@ -1346,7 +1372,11 @@
       '<option value="page" selected>📄 Page-to-Screen (print matter, type from page)</option><option value="screen">🖥️ Screen-to-Screen (passage on screen)</option></select></div>' +
       '<div class="field"><label class="label">Qualifying target (net WPM)</label><input class="input" id="roomTargetWpm" type="number" min="5" max="120" value="35"></div>' +
       '<div class="field"><label class="label">Qualifying accuracy % (0 = speed only)</label><input class="input" id="roomTargetAcc" type="number" min="0" max="100" value="0"></div>' +
-      '<button class="btn btn-primary btn-block" id="createRoomBtn">Create Room</button></div></section>';
+      '<button class="btn btn-primary btn-block" id="createRoomBtn">Create Room</button>' +
+      '<div class="hidden" id="createRoomError" role="alert"><p class="muted small" id="createRoomErrorText"></p>' +
+      '<div class="row row-wrap"><button type="button" class="btn btn-ghost btn-sm" id="createRetryBtn">🔄 Try Again</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" id="createDemoBtn">Create demo room on this phone only</button></div>' +
+      '<p class="muted small">Demo room sirf is phone par chalega — dost doosre phone se join nahi kar sakenge.</p></div></div></section>';
 
     function showLivePanel(create) {
       $('#joinRoomPanel').classList.toggle('hidden', create);
@@ -1377,9 +1407,14 @@
         toast('Preset applied: ' + b.textContent);
       });
     });
+    var pendingDemoRoom = null;
+    $('#createDemoBtn').addEventListener('click', function () {
+      if (pendingDemoRoom) waitingRoom(pendingDemoRoom, true, pendingDemoRoom.host, true);
+    });
+    $('#createRetryBtn').addEventListener('click', function () { $('#createRoomBtn').click(); });
     $('#createRoomBtn').addEventListener('click', function () {
       var exam = D.getExam($('#roomExam').value);
-      var code = 'NOVA-' + Math.floor(1000 + Math.random() * 9000);
+      var code = Store.makeRoomCode();
       var src = $('#roomMatterSrc').value;
       var passage = $('#roomPassage').value.trim();
       var title = $('#roomTitle').value.trim() || 'Room Competition Matter';
@@ -1399,54 +1434,125 @@
         rebatePct: +$('#roomRebate').value, cascading: $('#roomCascading').value === 'on',
         backspace: $('#roomBackspace').value, pageMode: $('#roomPageMode').value === 'page',
         targetWpm: Math.max(5, +$('#roomTargetWpm').value || 35),
-        targetAccuracy: Math.max(0, +$('#roomTargetAcc').value || 0), createdAt: Date.now() };
-      Store.createRoom({ code: code, host_name: room.host, exam_id: exam.id, duration_min: room.durationMin, passage: passage })
-        .catch(function () { return null; })
-        .then(function () { waitingRoom(room, true); });
+        targetAccuracy: Math.max(0, +$('#roomTargetAcc').value || 0),
+        status: 'waiting', instructions: '', startAt: 0, createdAt: Date.now() };
+      var btn = $('#createRoomBtn');
+      btn.disabled = true; btn.textContent = 'Creating room…';
+      $('#createRoomError').classList.add('hidden');
+      function roomRow() {
+        return {
+          code: room.code, host_name: room.host, exam_id: exam.id,
+          duration_min: room.durationMin, passage: room.passage, title: room.title,
+          rebate_pct: room.rebatePct, cascading: room.cascading,
+          backspace: room.backspace, page_mode: room.pageMode,
+          target_wpm: room.targetWpm, target_accuracy: room.targetAccuracy,
+          status: 'waiting', host_client_id: Store.clientId()
+        };
+      }
+      /* Insert must be confirmed before showing a code to share. On a code
+         collision, quietly pick a fresh code and retry. */
+      function attempt(triesLeft) {
+        Store.createRoom(roomRow()).then(function (res) {
+          btn.disabled = false; btn.textContent = 'Create Room';
+          if (!res) { waitingRoom(room, true, room.host, true); return; } // demo mode
+          room.degraded = res.degraded;
+          waitingRoom(room, true, room.host, false);
+        }).catch(function (e) {
+          if (e && e.kind === 'duplicate' && triesLeft > 0) {
+            room.code = Store.makeRoomCode();
+            attempt(triesLeft - 1);
+            return;
+          }
+          btn.disabled = false; btn.textContent = 'Create Room';
+          pendingDemoRoom = room;
+          $('#createRoomErrorText').textContent = '⚠️ ' + (e && e.message ? e.message : 'Room create nahi ho saka.');
+          $('#createRoomError').classList.remove('hidden');
+          toast(e && e.message ? e.message : 'Room create nahi ho saka.');
+        });
+      }
+      attempt(8);
     });
-    $('#joinRoomBtn').addEventListener('click', function () {
-      var code = $('#joinCode').value.trim().toUpperCase().replace(/\s+/g, '');
-      if (!code) { toast('Enter a room code.'); return; }
+
+    function doJoin() {
+      var raw = $('#joinCode').value;
+      var code = Store.normalizeRoomCode(raw);
+      var errBox = $('#joinRoomError');
+      errBox.classList.add('hidden');
+      if (!code) {
+        errBox.textContent = '⚠️ Sahi room code likho, jaise NOVA-123456 — ya host ke bheje hue link se kholo.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      $('#joinCode').value = code;
+      var btn = $('#joinRoomBtn');
+      btn.disabled = true; btn.textContent = 'Joining…';
+      var myName = $('#joinName').value.trim() || userName();
       Store.joinRoom(code).then(function (row) {
+        btn.disabled = false; btn.textContent = 'Join Room';
         if (row) {
-          waitingRoom({ code: row.code, host: row.host_name, examId: row.exam_id, durationMin: row.duration_min, passage: row.passage }, false);
+          waitingRoom(rowToRoom(row), false, myName, false);
         } else {
-          waitingRoom({ code: code, host: 'Host', examId: 'bsf-hcm', durationMin: 2, passage: D.passageBySeed(code, 'medium', 380) }, false);
+          /* Demo mode only (Supabase not configured): clearly labelled. */
+          waitingRoom({ code: code, host: 'Host', examId: 'bsf-hcm', durationMin: 2,
+            passage: D.passageBySeed(code, 'medium', 380), title: 'Demo Room' }, false, myName, true);
         }
-      }).catch(function (e) { toast(e.message); });
-    });
+      }).catch(function (e) {
+        btn.disabled = false; btn.textContent = 'Join Room';
+        errBox.textContent = '⚠️ ' + (e && e.message ? e.message : 'Room join nahi ho saka.');
+        errBox.classList.remove('hidden');
+        toast(e && e.message ? e.message : 'Room join nahi ho saka.');
+      });
+    }
+    $('#joinRoomBtn').addEventListener('click', doJoin);
+    $('#joinCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') doJoin(); });
+    if (presetCode) doJoin(); // opened from a share link: join straight away
+    else if (codeParam) toast('Invite link ka code samajh nahi aaya — code haath se likh do.');
   });
 
-  function waitingRoom(room, isHost) {
+  function waitingRoom(room, isHost, myName, demo) {
     clearTimers();
+    if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
     var exam = D.getExam(room.examId) || D.getExam('bsf-hcm');
-    var me = userName();
-    var participants = [{ name: room.host, host: true }];
-    if (!isHost) participants.push({ name: me, host: false });
-    var bots = Store.supabaseConfigured() ? [] : ['Aamir', 'Priya', 'Rahul', 'Sana'].slice(0, 2 + Math.floor(Math.random() * 3));
+    var me = myName || userName();
+    var myClientId = Store.clientId();
+    /* Host rejoining own room (refresh / own invite link) keeps host role. */
+    if (!isHost && room.hostClientId && room.hostClientId === myClientId) isHost = true;
+    var cloud = !demo && Store.supabaseConfigured();
+    var participants = [{ name: room.host, host: true, clientId: isHost ? myClientId : '' }];
+    if (!isHost) participants.push({ name: me, host: false, clientId: myClientId });
+    var bots = demo ? ['Aamir', 'Priya', 'Rahul', 'Sana'].slice(0, 2 + Math.floor(Math.random() * 3)) : [];
     bots.forEach(function (b) { participants.push({ name: b, bot: true }); });
     var channel = null;
+    var raceStarted = false, countdownTarget = 0, countdownTimer = null;
+    var results = [];
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       '<div class="card card-pad center"><p class="muted">Share this code with your friends</p>' +
       '<div class="room-code">' + esc(room.code) + '</div>' +
-      '<div class="row row-wrap center"><button class="btn btn-ghost" id="copyCode">📋 Copy Invite</button>' +
+      '<div class="row row-wrap center"><button class="btn btn-ghost" id="copyCode">📋 Copy Invite Link</button>' +
       '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' +
-      encodeURIComponent('Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + location.origin + location.pathname + '#/live') + '">💬 WhatsApp Invite</a></div>' +
+      encodeURIComponent('Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + roomShareLink(room.code)) + '">💬 WhatsApp Invite</a></div>' +
+      (demo ? '<p class="muted small">⚠️ Demo room — sirf is phone par hai. Dost doosre phone se join nahi kar sakenge.</p>' : '') +
+      (room.degraded ? '<p class="muted small">Note: room ban gaya hai aur dost join kar sakte hain, lekin rules sync ke liye developer ko Supabase mein updated schema.sql Run karna hai.</p>' : '') +
       '<p class="muted small">' + esc(room.title || exam.name) + ' · ' + room.durationMin + ' minutes · Qualify: ' +
       (room.targetWpm || exam.requiredWpmEn) + ' net WPM' + (room.targetAccuracy ? ' + ' + room.targetAccuracy + '% accuracy' : '') +
-      ' · Rebate ' + (room.rebatePct != null ? room.rebatePct : 5) + '% · Cascading ' + (room.cascading ? 'ON' : 'OFF') +
+      ' · Rebate ' + (room.rebatePct != null ? room.rebatePct : 5) + '% · Cascading ' + ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON' : 'OFF') +
       ' · Backspace ' + (room.backspace || exam.backspace) + ' · ' + (room.pageMode ? 'Page-to-Screen' : 'Screen-to-Screen') + '</p></div>' +
       '<div class="card card-pad"><h3 class="section-title">Participants (<span id="pCount">' + participants.length + '</span>)</h3><div id="pList"></div></div>' +
       '<div class="card card-pad"><h3 class="section-title">💬 Waiting Room Chat</h3><div class="chat-box" id="chatBox"></div>' +
       '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div></div>' +
-      '<div class="card card-pad"><h3 class="section-title">Instructions</h3><p class="muted" id="instrText">Wait for instructions from the host. Rules: ' +
-      exam.name + ' pattern, backspace ' + exam.backspace + ', cascading ' + (exam.cascading ? 'ON' : 'OFF') + ', 5% mistakes free.</p>' +
+      '<div class="card card-pad"><h3 class="section-title">Instructions</h3><p class="muted" id="instrText">' +
+      esc(room.instructions || ('Wait for instructions from the host. Rules: ' + exam.name + ' pattern, backspace ' +
+      (room.backspace || exam.backspace) + ', cascading ' + ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON' : 'OFF') +
+      ', ' + (room.rebatePct != null ? room.rebatePct : 5) + '% mistakes free.')) + '</p>' +
       (isHost ? '<div class="row"><input class="input" id="instrInput" placeholder="Write instructions for room mates…"><button class="btn btn-ghost" id="instrSend">Send Instructions</button></div>' +
         '<div class="field"><label class="label">✏️ Edit matter before start (creator)</label>' +
         '<textarea class="textarea" id="editMatter" rows="4">' + esc(room.passage) + '</textarea>' +
         '<button class="btn btn-ghost btn-block" id="editMatterBtn">Update Matter for All Mates</button></div>' : '') +
       '<div class="countdown-big center" id="countdown"></div>' +
-      '<button class="btn btn-primary btn-block" id="startRaceBtn">' + (isHost ? '▶️ Start Race (1-minute countdown)' : '▶️ Ready — Start My Race') + '</button>' +
+      (isHost || demo
+        ? '<button class="btn btn-primary btn-block" id="startRaceBtn">▶️ Start Race (1-minute countdown)</button>'
+        : '<button class="btn btn-primary btn-block" id="startRaceBtn" disabled>⏳ Waiting for host to start…</button>' +
+          '<button class="btn btn-ghost btn-block" id="startAnywayBtn">Start my race anyway</button>') +
       '<button class="btn btn-ghost btn-block" id="downloadRoomPdf">⬇️ Download Passage PDF (print before race)</button></div></section>';
 
     function renderParticipants() {
@@ -1467,38 +1573,89 @@
     addChat('Nova', 'Welcome to room ' + room.code + '! Race starts when the host begins the countdown.', false);
     bots.forEach(function (b, i) { after(1200 + i * 1600, function () { addChat(b, ['Assalamu alaikum, ready!', 'Best of luck everyone!', 'Let us race!'][i % 3], false); }); });
 
-    if (Store.supabaseConfigured()) {
+    function mergeParticipants(rows) {
+      (rows || []).forEach(function (r) {
+        var found = participants.some(function (p) {
+          return (r.client_id && p.clientId === r.client_id) ||
+            (!p.clientId && p.name === r.name && !!p.host === !!r.is_host);
+        });
+        if (!found) participants.push({ name: r.name, host: !!r.is_host, clientId: r.client_id || '' });
+        if (r.finished_at && r.net_wpm != null) {
+          collectResult({ clientId: r.client_id, name: r.name, netWpm: +r.net_wpm,
+            grossWpm: +r.gross_wpm, accuracy: +r.accuracy, qualified: !!r.qualified });
+        }
+      });
+      renderParticipants();
+    }
+    function applyRoomState(row) {
+      if (!row || raceStarted) return;
+      var fresh = rowToRoom(row);
+      if (!isHost && fresh.passage && fresh.passage !== room.passage) {
+        room.passage = fresh.passage;
+        addChat('Nova', '🔔 Host ne matter update kar diya hai — naya matter hi race mein aayega.', false);
+      }
+      if (fresh.instructions && fresh.instructions !== room.instructions) {
+        room.instructions = fresh.instructions;
+        var el = $('#instrText'); if (el) el.textContent = fresh.instructions;
+      }
+      if (!isHost && fresh.status === 'racing' && fresh.startAt) beginCountdown(fresh.startAt);
+    }
+    if (cloud) {
       Store.loadSupabase().then(function () {
         channel = Store.roomChannel(room.code, function (msg) {
-          if (msg.type === 'chat' && msg.from !== me) addChat(msg.from, msg.text, false);
-          if (msg.type === 'join' && !participants.some(function (p) { return p.name === msg.from; })) {
-            participants.push({ name: msg.from }); renderParticipants();
+          if (msg.type === 'chat' && msg.clientId !== myClientId) addChat(msg.from, msg.text, false);
+          if (msg.type === 'join' && msg.clientId !== myClientId) {
+            mergeParticipants([{ client_id: msg.clientId, name: msg.from, is_host: !!msg.isHost }]);
+            addChat('Nova', msg.from + ' room mein aa gaya hai.', false);
           }
-          if (msg.type === 'instructions') $('#instrText').textContent = msg.text;
+          if (msg.type === 'instructions') {
+            room.instructions = msg.text;
+            var el = $('#instrText'); if (el) el.textContent = msg.text;
+          }
+          if (msg.type === 'matter' && !isHost && msg.passage) {
+            room.passage = msg.passage;
+            addChat(msg.from || room.host, '🔔 Matter updated — please download/print the new matter before the start.', false);
+          }
           if (msg.type === 'start' && !isHost) beginCountdown(msg.at);
           if (msg.type === 'result') collectResult(msg);
         });
-        if (channel) channel.send({ type: 'join', from: me });
+        activeRoomCleanup = function () { if (channel) channel.close(); channel = null; };
+        if (channel) channel.send({ type: 'join', from: me, clientId: myClientId, isHost: isHost });
+        Store.upsertParticipant(room.code, { clientId: myClientId, name: me, isHost: isHost })
+          .then(function () { return Store.fetchParticipants(room.code); })
+          .then(mergeParticipants);
+        /* Polling fallback: waiting room stays in sync (participants,
+           matter, instructions, host start) even if a broadcast is missed. */
+        every(4000, function () {
+          if (raceStarted) return;
+          Store.fetchParticipants(room.code).then(mergeParticipants);
+          Store.fetchRoom(room.code).then(applyRoomState).catch(function () {});
+        });
+        /* Joined after the host already started? Countdown from the row. */
+        if (!isHost && room.status === 'racing' && room.startAt) beginCountdown(room.startAt);
       });
     }
     $('#copyCode').addEventListener('click', function () {
-      var text = 'Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + location.origin + location.pathname + '#/live';
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Invite copied.'); });
+      var text = 'Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + roomShareLink(room.code);
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Invite link copied.'); });
+      else toast(text);
     });
     function sendChat() {
       var v = $('#chatInput').value.trim(); if (!v) return;
       $('#chatInput').value = '';
       addChat(me, v, true);
-      if (channel) channel.send({ type: 'chat', from: me, text: v });
+      if (channel) channel.send({ type: 'chat', from: me, clientId: myClientId, text: v });
     }
     $('#chatSend').addEventListener('click', sendChat);
     $('#chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
     var instrSend = $('#instrSend');
     if (instrSend) instrSend.addEventListener('click', function () {
       var v = $('#instrInput').value.trim(); if (!v) return;
+      room.instructions = v;
       $('#instrText').textContent = v;
       addChat(room.host, 'Instructions: ' + v, true);
       if (channel) channel.send({ type: 'instructions', text: v });
+      if (cloud) Store.updateRoom(room.code, { instructions: v });
     });
     var editBtn = $('#editMatterBtn');
     if (editBtn) editBtn.addEventListener('click', function () {
@@ -1506,7 +1663,10 @@
       if (v.split(/\s+/).filter(Boolean).length < 20) { toast('Matter kam se kam 20 words ka hona chahiye.'); return; }
       room.passage = v;
       addChat(room.host, '🔔 Matter updated — please download/print the new matter before the start.', true);
-      if (channel) channel.send({ type: 'instructions', text: 'Matter updated by creator. New matter: ' + v.slice(0, 120) + '…' });
+      /* Full new matter to every mate (broadcast + room row for polling),
+         not just a truncated note. */
+      if (channel) channel.send({ type: 'matter', from: room.host, passage: v });
+      if (cloud) Store.updateRoom(room.code, { passage: v });
       toast('Matter updated for all mates.');
     });
     $('#downloadRoomPdf').addEventListener('click', function () {
@@ -1516,30 +1676,48 @@
       });
     });
 
-    var results = [];
     function collectResult(msg) {
-      if (!results.some(function (x) { return x.name === msg.name; })) results.push(msg);
+      var key = msg.clientId || msg.name;
+      if (!results.some(function (x) { return (x.clientId || x.name) === key; })) results.push(msg);
     }
     function beginCountdown(startAt) {
-      var btn = $('#startRaceBtn'); btn.disabled = true; btn.textContent = 'Race starting…';
-      every(250, function () {
-        var remain = Math.ceil((startAt - Date.now()) / 1000);
+      if (raceStarted) return;
+      countdownTarget = startAt;
+      var btn = $('#startRaceBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Race starting…'; }
+      var anyway = $('#startAnywayBtn');
+      if (anyway) anyway.classList.add('hidden');
+      if (countdownTimer) return; // target updated above (e.g. host skipped)
+      countdownTimer = every(250, function () {
+        var remain = Math.ceil((countdownTarget - Date.now()) / 1000);
         var cd = $('#countdown');
         if (cd) cd.textContent = remain > 0 ? '⏱️ Starting in ' + fmtTime(remain) : '🏁 GO!';
-        if (remain <= 0) { clearTimers(); startRace(); }
+        if (remain <= 0) startRace();
       });
     }
-    $('#startRaceBtn').addEventListener('click', function () {
-      var at = Date.now() + 60000;
+    function hostStart(at) {
+      room.status = 'racing'; room.startAt = at;
       if (channel) channel.send({ type: 'start', at: at });
+      /* Persist start so guests who missed the broadcast (or join late)
+         still start from the room row via polling. */
+      if (cloud) Store.updateRoom(room.code, { status: 'racing', start_at: new Date(at).toISOString() });
       beginCountdown(at);
+    }
+    var startBtn = $('#startRaceBtn');
+    if (startBtn && (isHost || demo)) startBtn.addEventListener('click', function () {
+      hostStart(Date.now() + 60000);
       var cd = $('#countdown');
       var skip = document.createElement('button');
       skip.className = 'btn btn-ghost'; skip.textContent = 'Start now (skip countdown)';
-      skip.addEventListener('click', function () { clearTimers(); startRace(); });
+      skip.addEventListener('click', function () { hostStart(Date.now() + 1500); skip.remove(); });
       cd.after(skip);
     });
+    var anywayBtn = $('#startAnywayBtn');
+    if (anywayBtn) anywayBtn.addEventListener('click', function () { beginCountdown(Date.now() + 1500); });
     function startRace() {
+      if (raceStarted) return;
+      raceStarted = true;
+      clearTimers();
       var r = rulesFor(exam, 'en'); r.durationMin = room.durationMin;
       if (room.rebatePct != null) r.freeErrorPct = room.rebatePct;
       if (room.cascading != null) r.cascading = !!room.cascading;
@@ -1547,26 +1725,37 @@
       if (room.targetWpm) r.requiredWpm = room.targetWpm;
       runTest({ title: 'Live Room ' + room.code + ' — ' + (room.title || exam.name), exam: exam, text: room.passage, lang: 'en' }, r, room.pageMode ? 'page' : 'screen', {
         onDone: function (data) {
-          var mine = { name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
+          var mine = { clientId: myClientId, name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
             qualified: data.result.qualified && (!room.targetAccuracy || data.result.accuracy >= room.targetAccuracy) };
           collectResult(mine);
           if (channel) channel.send(Object.assign({ type: 'result' }, mine));
+          if (cloud) Store.saveRoomResult(room.code, { clientId: myClientId, name: me, isHost: isHost }, mine);
           bots.forEach(function (b) {
             var bw = 28 + Math.random() * 26;
             collectResult({ name: b, netWpm: +bw.toFixed(2), grossWpm: +(bw + 2 + Math.random() * 3).toFixed(2), accuracy: +(88 + Math.random() * 11).toFixed(2), qualified: bw >= exam.requiredWpmEn });
           });
-          renderLeaderboard(room, exam, results, data);
+          renderLeaderboard(room, exam, results, data, cloud, collectResult);
         }
       });
     }
   }
-  function renderLeaderboard(room, exam, results, myData) {
+  function renderLeaderboard(room, exam, results, myData, cloud, collectResult) {
     clearTimers();
-    var sorted = results.slice().sort(function (a, b) { return b.netWpm - a.netWpm || b.accuracy - a.accuracy; });
     var medals = ['🥇', '🥈', '🥉'];
+    function sortedResults() {
+      return results.slice().sort(function (a, b) { return b.netWpm - a.netWpm || b.accuracy - a.accuracy; });
+    }
     app.innerHTML = '<section class="page"><h1 class="page-title center">🏆 Live Room Results</h1>' +
       '<p class="page-sub center">' + esc(room.code) + ' · ' + esc(exam.name) + ' · Final rank by Net WPM and accuracy</p>' +
-      '<div class="podium">' + sorted.slice(0, 3).map(function (p, i) {
+      '<div id="leaderboardBody"></div>' +
+      (cloud ? '<p class="muted small center" id="leaderboardNote">Doston ke results aate hi yahan khud update ho jayenge.</p>' : '') +
+      '<div class="row row-wrap center"><button class="btn btn-primary" id="myDetailBtn">My Detailed Result</button>' +
+      '<button class="btn btn-ghost" id="roomPdfBtn">⬇️ Full Result PDF</button>' +
+      '<a class="btn btn-ghost" href="#/live">Back to Live Room</a><a class="btn btn-ghost" href="#/home">Home</a></div></section>';
+    function renderBoard() {
+      var sorted = sortedResults();
+      var body = $('#leaderboardBody'); if (!body) return;
+      body.innerHTML = '<div class="podium">' + sorted.slice(0, 3).map(function (p, i) {
         return '<div class="podium-place p' + (i + 1) + '"><div style="font-size:34px">' + medals[i] + '</div>' +
           '<strong>' + esc(p.name) + '</strong><div>' + p.netWpm.toFixed(2) + ' WPM</div><div class="muted small">' + p.accuracy.toFixed(1) + '% accuracy</div></div>';
       }).join('') + '</div>' +
@@ -1574,12 +1763,30 @@
         return '<div class="leader-row"><span>#' + (i + 1) + '</span><strong>' + esc(p.name) + '</strong><span class="spacer"></span>' +
           '<span>Net ' + p.netWpm.toFixed(2) + ' WPM · ' + p.accuracy.toFixed(1) + '%</span>' +
           '<span class="badge ' + (p.qualified ? 'badge-green' : 'badge-red') + '">' + (p.qualified ? 'Qualified' : 'Not Qualified') + '</span></div>';
-      }).join('') + '</div>' +
-      '<div class="row row-wrap center"><button class="btn btn-primary" id="myDetailBtn">My Detailed Result</button>' +
-      '<button class="btn btn-ghost" id="roomPdfBtn">⬇️ Full Result PDF</button>' +
-      '<a class="btn btn-ghost" href="#/live">Back to Live Room</a><a class="btn btn-ghost" href="#/home">Home</a></div></section>';
+      }).join('') + '</div>';
+    }
+    renderBoard();
+    if (cloud && collectResult) {
+      /* Friends may finish after you: keep pulling saved results for a
+         while (broadcast results also land in the same list). */
+      var polls = 0;
+      every(5000, function () {
+        if (++polls > 36) { clearTimers(); return; }
+        Store.fetchParticipants(room.code).then(function (rows) {
+          var before = results.length;
+          (rows || []).forEach(function (r) {
+            if (r.finished_at && r.net_wpm != null) {
+              collectResult({ clientId: r.client_id, name: r.name, netWpm: +r.net_wpm,
+                grossWpm: +r.gross_wpm, accuracy: +r.accuracy, qualified: !!r.qualified });
+            }
+          });
+          if (results.length !== before) renderBoard();
+        });
+      });
+    }
     $('#myDetailBtn').addEventListener('click', function () { renderResult(myData); });
     $('#roomPdfBtn').addEventListener('click', function () {
+      var sorted = sortedResults();
       Pdf.download('Live-Room-' + room.code + '-Results.pdf', [{
         kind: 'detail', title: 'Live Room Full Results - ' + exam.name,
         subtitle: room.code + ' | ' + new Date().toLocaleDateString('en-IN'),

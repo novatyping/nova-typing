@@ -3,7 +3,7 @@
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
 Developer: **MrHCM (DAWAR MASOOD)**
-Live website: **https://nova-typing.vercel.app** (v1.8.0)
+Live website: **https://nova-typing.vercel.app** (v1.8.1)
 
 Ye Nova Typing ka standalone website version hai — Muse wali patti nahi, apna link,
 Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
@@ -85,7 +85,7 @@ Website **live hai: https://nova-typing.vercel.app** — GitHub repository
 3. Commit karte hi Vercel **khud auto-deploy** kar dega — 1 minute ke andar
    https://nova-typing.vercel.app par naya version live ho jayega. Naya link nahi
    banana, students ko wahi link par update milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.0)
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.1)
    aur service-worker cache bhi bump hota hai, taake students ko purana version na dikhe.
 
 ### Apna domain lagana (jab chaaho)
@@ -182,7 +182,7 @@ node tests/scoring.test.js   # scoring tests
 3. Vercel GitHub se connected hai, to commit hote hi website **khud auto-deploy**
    ho jayegi — naya link nahi banana, students ko https://nova-typing.vercel.app
    par hi naya version milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.0),
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.1),
    aur service worker cache bhi bump hota hai taake students ko purana version na dikhe.
 
 **Notice Board (v1.8.0):**
@@ -203,3 +203,20 @@ Owner Notice Board (Profile se, sirf dawershah229@gmail.com), Nova Word Blaster 
 compact Live Room (Join/Create), Landscape Full Screen button, Home/Profile alag,
 har exam folder mein Daily Passages + Pre-existing Tests (Load More unlimited) aur
 har exam ka alag signature matter. Service-worker cache: `nova-typing-v1.8.0`.
+
+## v1.8.1 (30 Dec 2026) — Live Room join fix
+
+Room create karne ke baad dost join nahi kar pa rahe thay ("wrong code"):
+room database mein save hue baghair hi host ko code dikh jata tha. Ab room
+Supabase mein confirm save hone ke baad hi waiting room khulta hai, invite
+link mein code hota hai (`#/live/NOVA-123456`, login ke baad seedha join),
+code kisi bhi shape mein likho (chhota, bina dash, sirf digits, poora link)
+chalega, host ke rules/matter/instructions/start sab guest ko sync hote
+hain, aur participants + leaderboard results database se sync hote hain.
+Service-worker cache: `nova-typing-v1.8.1`.
+
+**Zaroori ek baar:** Supabase dashboard → SQL Editor mein updated
+`supabase/schema.sql` poori file dobara Run karein (idempotent hai, data
+delete nahi hota). Is se rooms ke naye columns, `room_participants` table,
+sahi RLS policies aur table grants lag jayenge. Schema Run kiye baghair bhi
+room create/join chalega, lekin rules/participants sync pura nahi hoga.

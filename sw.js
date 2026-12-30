@@ -1,6 +1,6 @@
 /* Nova Typing service worker — offline app shell.
    Bump CACHE version on each release so students get updates automatically. */
-var CACHE = 'nova-typing-v1.8.0';
+var CACHE = 'nova-typing-v1.8.1';
 var ASSETS = [
   './', './index.html', './css/styles.css',
   './js/config.js', './js/data.js', './js/scoring.js', './js/pdf.js', './js/store.js', './js/app.js',

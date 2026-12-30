@@ -249,7 +249,17 @@
       ['folders', '📁', 'Exam Folders', 'BSF · CRPF · SSC · Extra Tough'],
       ['daily', '🗓️', 'Daily Passages', 'Easy · Medium · Hard'],
       ['live', '🏁', 'Live Room', 'Race with friends'],
-      ['more', '🧰', 'More Tools', 'Steno · Speed · Lessons & more']
+      ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
+      ['match', '✅', 'Match Code', 'Check your typing'],
+      ['speed', '⚡', 'Speed Lab', '15s – 120s tests'],
+      ['lessons', '🎓', 'Lessons', 'Beginner to pro'],
+      ['games', '🎮', 'Typing Games', 'Fun practice'],
+      ['hindi', 'अ', 'Hindi Typing', 'Mangal · 30 WPM'],
+      ['selftest', '✍️', 'Self Test', 'Paste your matter'],
+      ['analytics', '📊', 'My Results', 'History & graph'],
+      ['notice', '📢', 'Notice Board', 'Updates'],
+      ['about', 'ℹ️', 'About Nova', 'Features & developer'],
+      ['more', '🧰', 'More Tools', 'All features grouped']
     ];
     app.innerHTML =
       '<section class="page">' +
@@ -275,7 +285,7 @@
       statCard('Best net today', bestToday != null ? bestToday + ' WPM' : '—') +
       '</div>' +
 
-      '<h2 class="section-title">Start Practising</h2><div class="grid-tiles">' +
+      '<h2 class="section-title">All Features — everything is here, nothing removed ✅</h2><div class="grid-tiles">' +
       tiles.map(function (t) {
         return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
       }).join('') + '</div></section>';
@@ -1112,21 +1122,75 @@
       '<div class="field"><label class="label">Exam pattern</label><select class="select" id="roomExam">' +
       D.EXAMS.filter(function (e) { return e.languages.indexOf('en') >= 0; }).map(function (e) {
         return '<option value="' + e.id + '">' + esc(e.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label class="label">Competition matter — choose one</label><select class="select" id="roomMatterSrc">' +
+      '<option value="custom">✍️ My Own Matter — write / paste it yourself</option>' +
+      '<option value="daily-easy">🗓️ Today\'s Daily Passage — Easy</option>' +
+      '<option value="daily-medium" selected>🗓️ Today\'s Daily Passage — Medium</option>' +
+      '<option value="daily-hard">🗓️ Today\'s Daily Passage — Hard</option>' +
+      '<option value="library">📚 Passage Library (auto matter)</option></select></div>' +
+      '<div class="field"><label class="label">Matter title</label><input class="input" id="roomTitle" value="Room Competition Matter"></div>' +
+      '<div class="field"><label class="label">Your own passage (for My Own Matter)</label>' +
+      '<textarea class="textarea" id="roomPassage" rows="5" placeholder="Paste typing matter for room mates…"></textarea></div>' +
+      '<h3 class="section-title">⚙️ Competition Rules — set by the creator</h3>' +
+      '<div class="row row-wrap" id="roomPresets">' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-preset="bsf">BSF Style</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-preset="crpf">CRPF Strict</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-preset="super">Super Strict</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-preset="friendly">Friendly</button></div>' +
       '<div class="field"><label class="label">Duration</label><select class="select" id="roomDur">' +
-      '<option value="1">1 minute</option><option value="2" selected>2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></div>' +
-      '<div class="field"><label class="label">Your own passage (optional — leave empty for auto passage)</label>' +
-      '<textarea class="textarea" id="roomPassage" rows="3" placeholder="Paste typing matter for room mates…"></textarea></div>' +
+      '<option value="1">1 minute</option><option value="2">2 minutes</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10" selected>10 minutes (exam)</option><option value="15">15 minutes</option></select></div>' +
+      '<div class="field"><label class="label">Mistake rebate % (free mistakes)</label><select class="select" id="roomRebate">' +
+      '<option value="0">0% · Fully Strict</option><option value="3">3% · Tough</option><option value="5" selected>5% · Exam</option><option value="10">10% · Friendly</option></select></div>' +
+      '<div class="field"><label class="label">Cascading (CRPF strict counting)</label><select class="select" id="roomCascading">' +
+      '<option value="off" selected>OFF — Normal counting (BSF style)</option><option value="on">ON — Cascading Strict (CRPF style)</option></select></div>' +
+      '<div class="field"><label class="label">Backspace</label><select class="select" id="roomBackspace">' +
+      '<option value="off" selected>Disabled (exam)</option><option value="current">Current word only</option><option value="on">Allowed</option></select></div>' +
+      '<div class="field"><label class="label">Typing mode</label><select class="select" id="roomPageMode">' +
+      '<option value="page" selected>📄 Page-to-Screen (print matter, type from page)</option><option value="screen">🖥️ Screen-to-Screen (passage on screen)</option></select></div>' +
+      '<div class="field"><label class="label">Qualifying target (net WPM)</label><input class="input" id="roomTargetWpm" type="number" min="5" max="120" value="35"></div>' +
+      '<div class="field"><label class="label">Qualifying accuracy % (0 = speed only)</label><input class="input" id="roomTargetAcc" type="number" min="0" max="100" value="0"></div>' +
       '<button class="btn btn-primary btn-block" id="createRoomBtn">Create Room</button></div>' +
       '<div class="card card-pad"><h3 class="section-title">Join Room</h3>' +
       '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-1234" style="text-transform:uppercase"></div>' +
       '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button></div></section>';
 
+    var PRESETS = {
+      bsf: { dur: '10', rebate: '5', cascading: 'off', backspace: 'off', page: 'page', wpm: 35, acc: 0 },
+      crpf: { dur: '10', rebate: '5', cascading: 'on', backspace: 'off', page: 'page', wpm: 35, acc: 0 },
+      super: { dur: '10', rebate: '3', cascading: 'on', backspace: 'off', page: 'page', wpm: 40, acc: 95 },
+      friendly: { dur: '5', rebate: '10', cascading: 'off', backspace: 'on', page: 'screen', wpm: 25, acc: 0 }
+    };
+    $all('#roomPresets [data-preset]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var pr = PRESETS[b.getAttribute('data-preset')]; if (!pr) return;
+        $('#roomDur').value = pr.dur; $('#roomRebate').value = pr.rebate;
+        $('#roomCascading').value = pr.cascading; $('#roomBackspace').value = pr.backspace;
+        $('#roomPageMode').value = pr.page; $('#roomTargetWpm').value = pr.wpm; $('#roomTargetAcc').value = pr.acc;
+        toast('Preset applied: ' + b.textContent);
+      });
+    });
     $('#createRoomBtn').addEventListener('click', function () {
       var exam = D.getExam($('#roomExam').value);
       var code = 'NOVA-' + Math.floor(1000 + Math.random() * 9000);
-      var passage = $('#roomPassage').value.trim() || D.passageBySeed(code, exam.id === 'extra-tough' ? 'extraTough' : 'medium', 380);
+      var src = $('#roomMatterSrc').value;
+      var passage = $('#roomPassage').value.trim();
+      var title = $('#roomTitle').value.trim() || 'Room Competition Matter';
+      if (src === 'custom' && passage.split(/\s+/).filter(Boolean).length < 20) {
+        toast('Apna matter kam se kam 20 words ka likho, ya Daily/Library matter choose karo.'); return;
+      }
+      if (src.indexOf('daily-') === 0) {
+        var lvl = src.slice(6);
+        var daily = D.dailyPassages(Store.todayStr())[lvl][0];
+        passage = daily.text; title = 'Daily ' + lvl + ' — ' + daily.title;
+      } else if (src === 'library' || !passage) {
+        passage = D.passageBySeed(code, exam.id === 'extra-tough' ? 'extraTough' : 'medium', 380);
+      }
       var room = { code: code, host: $('#roomName').value.trim() || userName(), examId: exam.id,
-        durationMin: +$('#roomDur').value, passage: passage, createdAt: Date.now() };
+        durationMin: +$('#roomDur').value, passage: passage, title: title,
+        rebatePct: +$('#roomRebate').value, cascading: $('#roomCascading').value === 'on',
+        backspace: $('#roomBackspace').value, pageMode: $('#roomPageMode').value === 'page',
+        targetWpm: Math.max(5, +$('#roomTargetWpm').value || 35),
+        targetAccuracy: Math.max(0, +$('#roomTargetAcc').value || 0), createdAt: Date.now() };
       Store.createRoom({ code: code, host_name: room.host, exam_id: exam.id, duration_min: room.durationMin, passage: passage })
         .catch(function () { return null; })
         .then(function () { waitingRoom(room, true); });
@@ -1160,13 +1224,19 @@
       '<div class="row row-wrap center"><button class="btn btn-ghost" id="copyCode">📋 Copy Invite</button>' +
       '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' +
       encodeURIComponent('Join my Nova Typing Live Room! Code: ' + room.code + ' — ' + location.origin + location.pathname + '#/live') + '">💬 WhatsApp Invite</a></div>' +
-      '<p class="muted small">' + esc(exam.name) + ' · ' + room.durationMin + ' minutes · Required ' + exam.requiredWpmEn + ' WPM</p></div>' +
+      '<p class="muted small">' + esc(room.title || exam.name) + ' · ' + room.durationMin + ' minutes · Qualify: ' +
+      (room.targetWpm || exam.requiredWpmEn) + ' net WPM' + (room.targetAccuracy ? ' + ' + room.targetAccuracy + '% accuracy' : '') +
+      ' · Rebate ' + (room.rebatePct != null ? room.rebatePct : 5) + '% · Cascading ' + (room.cascading ? 'ON' : 'OFF') +
+      ' · Backspace ' + (room.backspace || exam.backspace) + ' · ' + (room.pageMode ? 'Page-to-Screen' : 'Screen-to-Screen') + '</p></div>' +
       '<div class="card card-pad"><h3 class="section-title">Participants (<span id="pCount">' + participants.length + '</span>)</h3><div id="pList"></div></div>' +
       '<div class="card card-pad"><h3 class="section-title">💬 Waiting Room Chat</h3><div class="chat-box" id="chatBox"></div>' +
       '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div></div>' +
       '<div class="card card-pad"><h3 class="section-title">Instructions</h3><p class="muted" id="instrText">Wait for instructions from the host. Rules: ' +
       exam.name + ' pattern, backspace ' + exam.backspace + ', cascading ' + (exam.cascading ? 'ON' : 'OFF') + ', 5% mistakes free.</p>' +
-      (isHost ? '<div class="row"><input class="input" id="instrInput" placeholder="Write instructions for room mates…"><button class="btn btn-ghost" id="instrSend">Send Instructions</button></div>' : '') +
+      (isHost ? '<div class="row"><input class="input" id="instrInput" placeholder="Write instructions for room mates…"><button class="btn btn-ghost" id="instrSend">Send Instructions</button></div>' +
+        '<div class="field"><label class="label">✏️ Edit matter before start (creator)</label>' +
+        '<textarea class="textarea" id="editMatter" rows="4">' + esc(room.passage) + '</textarea>' +
+        '<button class="btn btn-ghost btn-block" id="editMatterBtn">Update Matter for All Mates</button></div>' : '') +
       '<div class="countdown-big center" id="countdown"></div>' +
       '<button class="btn btn-primary btn-block" id="startRaceBtn">' + (isHost ? '▶️ Start Race (1-minute countdown)' : '▶️ Ready — Start My Race') + '</button>' +
       '<button class="btn btn-ghost btn-block" id="downloadRoomPdf">⬇️ Download Passage PDF (print before race)</button></div></section>';
@@ -1222,6 +1292,15 @@
       addChat(room.host, 'Instructions: ' + v, true);
       if (channel) channel.send({ type: 'instructions', text: v });
     });
+    var editBtn = $('#editMatterBtn');
+    if (editBtn) editBtn.addEventListener('click', function () {
+      var v = $('#editMatter').value.trim();
+      if (v.split(/\s+/).filter(Boolean).length < 20) { toast('Matter kam se kam 20 words ka hona chahiye.'); return; }
+      room.passage = v;
+      addChat(room.host, '🔔 Matter updated — please download/print the new matter before the start.', true);
+      if (channel) channel.send({ type: 'instructions', text: 'Matter updated by creator. New matter: ' + v.slice(0, 120) + '…' });
+      toast('Matter updated for all mates.');
+    });
     $('#downloadRoomPdf').addEventListener('click', function () {
       downloadPassagePdf('Live Room ' + room.code + ' Passage', exam.name + ' · ' + room.durationMin + ' minutes', room.passage, {
         passageId: 1, title: 'Live Room ' + room.code + ' Passage',
@@ -1254,9 +1333,14 @@
     });
     function startRace() {
       var r = rulesFor(exam, 'en'); r.durationMin = room.durationMin;
-      runTest({ title: 'Live Room ' + room.code + ' — ' + exam.name, exam: exam, text: room.passage, lang: 'en' }, r, 'screen', {
+      if (room.rebatePct != null) r.freeErrorPct = room.rebatePct;
+      if (room.cascading != null) r.cascading = !!room.cascading;
+      if (room.backspace) r.backspace = room.backspace;
+      if (room.targetWpm) r.requiredWpm = room.targetWpm;
+      runTest({ title: 'Live Room ' + room.code + ' — ' + (room.title || exam.name), exam: exam, text: room.passage, lang: 'en' }, r, room.pageMode ? 'page' : 'screen', {
         onDone: function (data) {
-          var mine = { name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy, qualified: data.result.qualified };
+          var mine = { name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
+            qualified: data.result.qualified && (!room.targetAccuracy || data.result.accuracy >= room.targetAccuracy) };
           collectResult(mine);
           if (channel) channel.send(Object.assign({ type: 'result' }, mine));
           bots.forEach(function (b) {

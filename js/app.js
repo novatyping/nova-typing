@@ -30,6 +30,16 @@
   function userName() { var u = user(); return u ? u.name : 'Aspirant'; }
   function isLoggedIn() { return !!user(); }
   function isOwner() { return !!(Store.isOwner && Store.isOwner(user())); }
+  /* Time-based greeting (student's local time, neutral English):
+     5am–12pm Good Morning, 12pm–5pm Good Afternoon,
+     5pm–9pm Good Evening, 9pm–5am Good Night. */
+  function greeting(date) {
+    var h = (date || new Date()).getHours();
+    if (h >= 5 && h < 12) return 'Good Morning';
+    if (h >= 12 && h < 17) return 'Good Afternoon';
+    if (h >= 17 && h < 21) return 'Good Evening';
+    return 'Good Night';
+  }
 
   /* ================= SOCIAL LINKS (YouTube / Telegram / WhatsApp) =====
      Three separate, clearly labelled brand buttons — never mixed up:
@@ -468,7 +478,7 @@
     ];
     app.innerHTML =
       '<section class="page">' +
-      '<div class="hero home-hero"><h1 class="hero-title">Good Morning, ' + esc(userName().toUpperCase()) + '! 👋</h1>' +
+      '<div class="hero home-hero"><h1 class="hero-title">' + greeting() + ', ' + esc(userName().toUpperCase()) + '! 👋</h1>' +
       '<p class="hero-sub">Tap an icon — its page will open. Free for every aspirant.</p>' +
       '<div class="row row-wrap center">' +
       '<a class="profile-pill" href="#/profile">' + (u && u.avatar ? '<img class="avatar" src="' + esc(u.avatar) + '" alt="">' : '<span class="avatar">' + esc(userName().charAt(0).toUpperCase()) + '</span>') +
@@ -1074,7 +1084,7 @@
   function authHero(sub) {
     return '<div class="auth-hero card">' +
       '<div class="auth-logo" aria-hidden="true">⌨️</div>' +
-      '<p class="auth-greeting">Good Morning! 👋</p>' +
+      '<p class="auth-greeting">' + greeting() + '! 👋</p>' +
       '<h1 class="auth-title">Nova <span class="grad">Typing</span></h1>' +
       '<p class="auth-tagline">Type Faster. Qualify Sooner.</p>' +
       '<p class="auth-sub">' + sub + '</p></div>';
@@ -1116,7 +1126,7 @@
     app.innerHTML = '<section class="page auth-page">' +
       '<div class="auth-hero card">' +
       '<div class="auth-logo" aria-hidden="true">⌨️</div>' +
-      '<p class="auth-greeting">Good Morning! 👋</p>' +
+      '<p class="auth-greeting">' + greeting() + '! 👋</p>' +
       '<h1 class="auth-title">Nova <span class="grad">Typing</span></h1>' +
       '<p class="auth-tagline">Type Faster. Qualify Sooner.</p>' +
       '<p class="auth-sub">Login to open all features. Your account keeps your profile, streak, ' +

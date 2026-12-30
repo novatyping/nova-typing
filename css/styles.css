@@ -855,3 +855,22 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
   50%{box-shadow:0 6px 30px rgba(245,158,11,.34)}
 }
 @media (prefers-reduced-motion:reduce){.notice-bar{animation:none}}
+
+/* ---------- News ticker (v1.8.7): right-to-left twice, then stops ---------- */
+.notice-bar{overflow:hidden;animation:newsGlow 2.6s ease-in-out 4}
+.notice-bar .news-track{
+  display:inline-block;white-space:nowrap;padding-left:100%;
+  animation-name:newsMove;animation-timing-function:linear;
+  animation-iteration-count:2;will-change:transform;
+}
+@keyframes newsMove{
+  from{transform:translateX(0)}
+  to{transform:translateX(-100%)}
+}
+.notice-bar.news-settled .news-track{
+  animation:none;white-space:normal;padding-left:0;transform:none;
+}
+@media (prefers-reduced-motion:reduce){
+  .notice-bar{animation:none}
+  .notice-bar .news-track{animation:none;white-space:normal;padding-left:0}
+}

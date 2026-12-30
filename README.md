@@ -3,7 +3,7 @@
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
 Developer: **MrHCM (DAWAR MASOOD)**
-Live website: **https://nova-typing.vercel.app** (v1.8.4)
+Live website: **https://nova-typing.vercel.app** (v1.8.5)
 
 Ye Nova Typing ka standalone website version hai — Muse wali patti nahi, apna link,
 Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
@@ -106,7 +106,7 @@ Website **live hai: https://nova-typing.vercel.app** — GitHub repository
 3. Commit karte hi Vercel **khud auto-deploy** kar dega — 1 minute ke andar
    https://nova-typing.vercel.app par naya version live ho jayega. Naya link nahi
    banana, students ko wahi link par update milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.4)
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.5)
    aur service-worker cache bhi bump hota hai, taake students ko purana version na dikhe.
 
 ### Apna domain lagana (jab chaaho)
@@ -208,7 +208,7 @@ node tests/social-links.test.js # social link tests
 3. Vercel GitHub se connected hai, to commit hote hi website **khud auto-deploy**
    ho jayegi — naya link nahi banana, students ko https://nova-typing.vercel.app
    par hi naya version milega.
-4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.4),
+4. Har update par version number badhta hai (header mein dikhta hai, abhi v1.8.5),
    aur service worker cache bhi bump hota hai taake students ko purana version na dikhe.
 
 **Notice Board (v1.8.0):**
@@ -296,3 +296,10 @@ laga diya hai — tap par phone ka share sheet (title **Nova Typing**, free
 typing practice text, live URL), warna link copy + toast. Is se Home ko
 professional, saaf look milta hai aur features foran nazar aate hain.
 Service-worker cache: `nova-typing-v1.8.4`.
+
+## v1.8.5 (30 Dec 2026) — Time-based greeting
+
+Home aur login screen ki greeting ab student ke local time ke hisaab se
+badalti hai: 5am–12pm **Good Morning**, 12pm–5pm **Good Afternoon**,
+5pm–9pm **Good Evening**, 9pm–5am **Good Night** (neutral English).
+Service-worker cache: `nova-typing-v1.8.5`.

@@ -3,6 +3,8 @@
 (function () {
   'use strict';
   var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore, Pdf = window.NovaPdf;
+  var Fest = window.NovaFestival || null; /* festival greeting + theme (v1.8.19) */
+  var todayFestival = null;
   var CFG = window.NOVA_CONFIG || {};
   var app = document.getElementById('app');
   var backBtn = document.getElementById('backBtn');
@@ -555,6 +557,7 @@
       '<div class="row row-wrap center">' +
       '<a class="profile-pill" href="#/profile">' + (u && u.avatar ? '<img class="avatar" src="' + esc(u.avatar) + '" alt="">' : '<span class="avatar">' + esc(userName().charAt(0).toUpperCase()) + '</span>') +
       esc(u ? u.name : 'Login / Profile') + ' · My Profile →</a></div></div>' +
+      ((Fest && todayFestival) ? Fest.bannerHtml(todayFestival) : '') +
       '<div id="homeNotice"></div>' +
       '<h2 class="section-title">All Features — everything is here, nothing removed ✅</h2><div class="grid-tiles">' +
       tiles.map(function (t) {
@@ -3264,6 +3267,9 @@
   }
   /* If the student arrived from an email password-reset link, establish
      the recovery session first, then route (to #/reset-password). */
+  /* Festival theme pura din; greeting overlay din mein ek baar,
+     app open karte hi (splash ke baad). Preview: ?festival=republic-day */
+  if (Fest) { try { todayFestival = Fest.init(); } catch (e) {} }
   renderSocialLinks();       // footer buttons with cached/default links
   refreshSocialLinks();      // then latest owner-saved links for students
   Store.handleRecoveryRedirect().then(function () {

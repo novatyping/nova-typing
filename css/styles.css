@@ -1439,3 +1439,29 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
 .keyboard-open .s2s-top{flex:55 1 0;min-height:84px}
 .keyboard-open .s2s-bottom{flex:45 1 0;min-height:60px}
 .keyboard-open .typing-actions .btn{min-height:44px;font-size:.95rem}
+
+/* v1.8.29: purani cached CSS/JS asli wajah thi (cache-bust index/sw mein).
+   Highlight OFF dono modes transparent; caret RIGHT moti neeli; toggles 2x2. */
+html[data-theme] .typing-wrap.highlight-off .word.current,
+html[data-theme] .typing-immersive-wrap.highlight-off .word.current,
+html[data-theme] .typing-wrap.highlight-off.s2s-off .word.current,
+html[data-theme] .typing-wrap.highlight-off.s2s-on .word.current{
+  background:transparent!important;border-bottom-color:transparent!important;
+  color:#000000!important;box-shadow:none!important;
+}
+.typing-wrap .typing-caret,.typing-immersive-wrap .typing-caret{
+  width:4px;height:1.25em;margin:0 0 0 2px;background:#1d4ed8!important;
+  opacity:1;border-radius:2px;box-shadow:0 0 0 1px rgba(29,78,216,.35);
+}
+@media (max-width:640px){
+  .typing-toggles{
+    order:2;flex:1 1 100%;width:100%;box-sizing:border-box;
+    display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible;
+  }
+  .typing-toggles .chip{
+    min-width:0;min-height:36px;padding:6px 8px;gap:4px;justify-content:center;
+    font-size:.84rem;font-weight:850;letter-spacing:0;
+    overflow:visible;text-overflow:clip;white-space:nowrap;
+  }
+  .keyboard-open .typing-toggles .chip{min-height:33px;font-size:.82rem}
+}

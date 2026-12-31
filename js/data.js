@@ -1168,6 +1168,85 @@
     fallingLetters: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   };
 
+
+  /* ------------------------------------------------------------------ */
+  /* Exam Updates hub (v1.8.18) — vacancies / admit cards / results.    */
+  /* Dawar: Updates mein daily passages nahi (exam folders mein unique  */
+  /* passages waise hi aate hain); yahan new vacancies, admit card aur  */
+  /* results honge — Defence, SSC, Railway, State aur Central exams.   */
+  /* Sirf VERIFIED items; koi invented date/vacancy nahi. Apply hamesha */
+  /* official website par hota hai — button wahi redirect karta hai.   */
+  /* Naya item add karna ho to bas is array mein ek entry daal do.      */
+  /* ------------------------------------------------------------------ */
+
+  var EXAM_UPDATES = [
+    {
+      id: 'jkssb-junior-assistant-2026', org: 'JKSSB', badge: '🏛️',
+      title: 'JKSSB Junior Assistant Recruitment',
+      category: 'state', type: 'vacancy', status: 'apply',
+      posts: 409, advt: 'Advt 13 of 2026',
+      applyStart: '2027-01-05', applyEnd: '2027-02-03',
+      note: 'Stage I OMR (80 marks) + Stage II Type Test (20 marks). Typing: 35 WPM + 90% accuracy. Forms 5 Jan – 3 Feb 2027.',
+      url: 'https://jkssb.nic.in', button: 'Apply Now', folder: 'jkssb-junior-assistant'
+    },
+    {
+      id: 'jkssb-constable-telecom', org: 'JKSSB', badge: '📡',
+      title: 'JKSSB Constable (Telecommunication) — Exam Date',
+      category: 'state', type: 'admit-card', status: 'awaited',
+      note: 'Exam postponed; fresh exam date awaited. New date / admit card notice official site par aayega.',
+      url: 'https://jkssb.nic.in', button: 'Official Website', folder: ''
+    },
+    {
+      id: 'bsf-hcm-result', org: 'BSF', badge: '🛡️',
+      title: 'BSF Head Constable (Ministerial) — Written Result',
+      category: 'defence', type: 'result', status: 'awaited',
+      note: 'Written result awaited; normalisation in process. Result ke baad typing/skill-test date announce hogi — practice jaari rakho.',
+      url: 'https://bsf.gov.in', button: 'Check on Official Site', folder: 'bsf-hcm'
+    },
+    {
+      id: 'crpf-hcm-official', org: 'CRPF', badge: '🛡️',
+      title: 'CRPF Head Constable (Ministerial)',
+      category: 'defence', type: 'official', status: 'official',
+      note: 'Latest vacancy, admit card aur result official CRPF website par check karo.',
+      url: 'https://crpf.gov.in', button: 'Official Website', folder: 'crpf-hcm'
+    },
+    {
+      id: 'cisf-hcm-official', org: 'CISF', badge: '🛡️',
+      title: 'CISF Head Constable (Ministerial)',
+      category: 'defence', type: 'official', status: 'official',
+      note: 'Latest vacancy, admit card aur result official CISF website par check karo.',
+      url: 'https://cisf.gov.in', button: 'Official Website', folder: 'cisf-hcm'
+    },
+    {
+      id: 'itbp-hcm-official', org: 'ITBP', badge: '🏔️',
+      title: 'ITBP Head Constable (Ministerial)',
+      category: 'defence', type: 'official', status: 'official',
+      note: 'Latest vacancy, admit card aur result official ITBP website par check karo.',
+      url: 'https://itbp.gov.in', button: 'Official Website', folder: 'itbp-hcm'
+    },
+    {
+      id: 'ssb-hcm-official', org: 'SSB', badge: '🛡️',
+      title: 'SSB Head Constable (Ministerial)',
+      category: 'defence', type: 'official', status: 'official',
+      note: 'Latest vacancy, admit card aur result official SSB website par check karo.',
+      url: 'https://ssb.gov.in', button: 'Official Website', folder: 'ssb-hcm'
+    },
+    {
+      id: 'ssc-official', org: 'SSC', badge: '🏛️',
+      title: 'SSC — CHSL / CGL Vacancies, Admit Card & Results',
+      category: 'central', type: 'official', status: 'official',
+      note: 'SSC ki saari latest vacancies, admit cards aur results official SSC website par milte hain.',
+      url: 'https://ssc.gov.in', button: 'Official Website', folder: 'ssc-chsl'
+    },
+    {
+      id: 'railway-rrb-official', org: 'Railway (RRB)', badge: '🚆',
+      title: 'Railway RRB — Vacancies, Admit Card & Results',
+      category: 'railway', type: 'official', status: 'official',
+      note: 'Railway ki latest bharti, admit card aur result official RRB apply portal par check karo.',
+      url: 'https://www.rrbapply.gov.in', button: 'Official Website', folder: ''
+    }
+  ];
+
   var NOTICE_DEFAULT = {
     title: 'BSF HCM Result Update',
     body: 'Written result awaited; normalisation is in process. Typing/skill-test date will be announced after the result — keep practising daily. Official updates only on bsf.gov.in.',
@@ -1579,6 +1658,7 @@
     STENO_DICTATIONS: STENO_DICTATIONS,
     NEWS: NEWS,
     GAMES: GAMES,
-    NOTICE_DEFAULT: NOTICE_DEFAULT
+    NOTICE_DEFAULT: NOTICE_DEFAULT,
+    EXAM_UPDATES: EXAM_UPDATES
   };
 });

@@ -534,7 +534,7 @@
     var u = user();
     var tiles = [
       ['folders', '📁', 'Exam Folders', 'BSF · CRPF · JKSSB · SSC · Extra Tough'],
-      ['daily', '🗓️', 'Daily Passages', 'Easy · Medium · Hard'],
+      ['updates', '📢', 'Exam Updates', 'Vacancies · Admit Card · Results'],
       ['live', '🏁', 'Live Room', 'Join or create a race'],
       ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
       ['match', '✅', 'Match Code', 'Check your typing'],
@@ -606,7 +606,8 @@
       ['hindi', 'अ', 'Hindi Typing', 'Mangal · 30 WPM'],
       ['selftest', '✍️', 'Self Test', 'Paste your matter'],
       ['profile', '👤', 'My Profile', 'Progress · results · streak'],
-      ['notice', '📢', 'Notice Board', 'Updates'],
+      ['updates', '📢', 'Exam Updates', 'Vacancies · Admit Card · Results'],
+      ['notice', '📌', 'Notice Board', 'Current notice'],
       ['about', 'ℹ️', 'About Nova', 'Features & developer']
     ];
     app.innerHTML = '<section class="page"><h1 class="page-title">🧰 More Tools</h1>' +
@@ -3036,6 +3037,125 @@
     });
   });
 
+
+  /* ================= EXAM UPDATES HUB (v1.8.18) =================
+     Dawar: Updates mein daily passages hata do — exam folders mein
+     unique passages waise hi aate hain. Ab Updates = new vacancies,
+     admit card download aur results (Defence, SSC, Railway, State,
+     Central), Apply Now button official site par redirect karta hai. */
+  function updateDaysLeft(dateStr, todayStr) {
+    if (!dateStr) return null;
+    var end = new Date(dateStr + 'T00:00:00');
+    var today = todayStr ? new Date(todayStr + 'T00:00:00') : new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((end - today) / 86400000);
+  }
+  function updateStatusPill(u, todayStr) {
+    var left = updateDaysLeft(u.applyEnd, todayStr);
+    if (u.status === 'apply' && left !== null && left < 0) return ['badge-red', '⛔ Closed'];
+    if (u.status === 'apply') return ['badge-green', '🟢 Apply Now'];
+    if (u.status === 'admit') return ['badge-blue', '🎫 Admit Card'];
+    if (u.status === 'result') return ['badge-green', '🏆 Result Out'];
+    if (u.status === 'awaited') return ['badge-amber', '⏳ Awaited'];
+    return ['badge-blue', '🌐 Official Site'];
+  }
+  function fmtUpdateDate(dateStr) {
+    if (!dateStr) return '';
+    var p = dateStr.split('-');
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return (+p[2]) + ' ' + months[+p[1] - 1] + ' ' + p[0];
+  }
+  function updateCardHtml(u, todayStr) {
+    var left = updateDaysLeft(u.applyEnd, todayStr);
+    var opensIn = updateDaysLeft(u.applyStart, todayStr);
+    var expired = u.status === 'apply' && left !== null && left < 0;
+    var pill = updateStatusPill(u, todayStr);
+    var dates = '';
+    if (u.applyStart || u.applyEnd) {
+      dates = '<p class="update-dates">📅 Forms: <strong>' + fmtUpdateDate(u.applyStart) + ' – ' + fmtUpdateDate(u.applyEnd) + '</strong>' +
+        (expired ? ' · <span class="update-closed">Last date over</span>'
+          : opensIn !== null && opensIn > 0 ? ' · <span class="update-count">Forms open in ' + opensIn + ' day' + (opensIn === 1 ? '' : 's') + '</span>'
+          : left === 0 ? ' · <span class="update-count">Last date today!</span>'
+          : left !== null ? ' · <span class="update-count">' + left + ' day' + (left === 1 ? '' : 's') + ' left</span>' : '') + '</p>';
+    }
+    return '<article class="card card-pad update-card' + (expired ? ' update-expired' : '') + '">' +
+      '<div class="row row-wrap"><span class="update-badge">' + esc(u.badge || '📢') + '</span>' +
+      '<span class="badge badge-blue">' + esc(u.org) + '</span>' +
+      (u.posts ? '<span class="badge badge-green">' + u.posts + ' Posts</span>' : '') +
+      (u.advt ? '<span class="badge badge-amber">' + esc(u.advt) + '</span>' : '') +
+      '<span class="spacer"></span><span class="badge ' + pill[0] + '">' + pill[1] + '</span></div>' +
+      '<h3 class="update-title">' + esc(u.title) + '</h3>' +
+      (u.note ? '<p class="muted">' + esc(u.note) + '</p>' : '') + dates +
+      '<div class="row row-wrap update-actions">' +
+      '<a class="btn btn-primary" href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer">' + esc(u.button || 'Official Website') + ' ↗</a>' +
+      (u.folder ? '<a class="btn btn-ghost" href="#/folder/' + esc(u.folder) + '">⌨️ Practice Typing</a>' : '') +
+      '</div></article>';
+  }
+  route('updates', function () {
+    var cat = 'all', type = 'all', query = '';
+    var cats = [['all', 'All'], ['defence', '🛡️ Defence'], ['ssc', '🏛️ SSC'], ['railway', '🚆 Railway'], ['state', '📍 State'], ['central', '🇮🇳 Central']];
+    var types = [['all', 'All'], ['vacancy', '🟢 Vacancy'], ['admit-card', '🎫 Admit Card'], ['result', '🏆 Result']];
+    function matches(u) {
+      if (cat !== 'all') {
+        if (cat === 'ssc') { if (u.org !== 'SSC') return false; }
+        else if (u.category !== cat) return false;
+      }
+      if (type !== 'all' && u.type !== type) return false;
+      if (query && (u.org + ' ' + u.title).toLowerCase().indexOf(query) < 0) return false;
+      return true;
+    }
+    function render() {
+      var today = Store.todayStr();
+      var items = (D.EXAM_UPDATES || []).filter(matches);
+      var live = items.filter(function (u) { return !(u.status === 'apply' && updateDaysLeft(u.applyEnd, today) < 0); });
+      var closed = items.filter(function (u) { return u.status === 'apply' && updateDaysLeft(u.applyEnd, today) < 0; });
+      var list = $('#updatesList');
+      if (!list) return;
+      list.innerHTML = (live.length || closed.length)
+        ? live.map(function (u) { return updateCardHtml(u, today); }).join('') +
+          (closed.length ? '<h2 class="section-title">⛔ Closed / Expired</h2>' + closed.map(function (u) { return updateCardHtml(u, today); }).join('') : '')
+        : '<div class="card card-pad"><p class="muted">Is filter mein abhi koi update nahi hai. Doosra filter try karo.</p></div>';
+    }
+    app.innerHTML = '<section class="page"><h1 class="page-title">📢 Exam Updates</h1>' +
+      '<p class="page-sub">New vacancies, admit cards aur results — Defence, SSC, Railway, State aur Central exams. Roz yahan check karo konsi new posts nikli, kis ka admit card ya result aaya.</p>' +
+      '<div id="updatesNotice"></div>' +
+      '<div class="field"><input class="input" id="updatesSearch" type="search" placeholder="🔍 Search exam — BSF, JKSSB, SSC, Railway…"></div>' +
+      '<div class="row row-wrap updates-chips" id="updatesCats">' +
+      cats.map(function (c) { return '<button type="button" class="chip' + (c[0] === cat ? ' active' : '') + '" data-ucat="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="row row-wrap updates-chips" id="updatesTypes">' +
+      types.map(function (t) { return '<button type="button" class="chip' + (t[0] === type ? ' active' : '') + '" data-utype="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div id="updatesList" class="updates-list"></div>' +
+      '<div class="card card-pad"><p class="muted small">⚠️ Always confirm dates on the official website before applying. Nova Typing sirf info deta hai — apply, admit card aur result hamesha official site par hota hai.</p></div>' +
+      '</section>';
+    render();
+    $all('[data-ucat]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        cat = b.getAttribute('data-ucat');
+        $all('[data-ucat]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        render();
+      });
+    });
+    $all('[data-utype]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        type = b.getAttribute('data-utype');
+        $all('[data-utype]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        render();
+      });
+    });
+    $('#updatesSearch').addEventListener('input', function (e) {
+      query = e.target.value.trim().toLowerCase(); render();
+    });
+    function showNotice(n) {
+      var el = $('#updatesNotice');
+      if (el && n && n.title) {
+        el.innerHTML = '<div class="card card-pad home-notice"><h3 class="section-title">📌 Notice Board</h3>' +
+          '<strong>' + esc(n.title) + '</strong><p>' + esc(n.body || '') + '</p></div>';
+      }
+    }
+    showNotice(Store.notice());
+    Store.fetchNotice().then(function (n) { if (location.hash.indexOf('updates') >= 0) showNotice(n); }).catch(function () {});
+  });
+
   /* ================= NOTICE / DEVELOPER / ABOUT ================= */
   route('notice', function () {
     function render(n) {
@@ -3045,9 +3165,9 @@
           : '<p class="muted">No current notice.</p>') +
         (isOwner() ? '<p><a class="btn btn-primary" href="#/profile">📢 Open Notice Control (Owner)</a></p>' : '') +
         '</div>' +
-        '<div class="card card-pad"><h3 class="section-title">📰 Daily News Matter</h3>' +
-        D.dailyNews(Store.todayStr()).map(function (item) { return '<div class="rule-row"><span>' + esc(item.title) + '</span><a href="#/daily">Practise →</a></div>'; }).join('') +
-        '</div></section>';
+        '<div class="card card-pad"><h3 class="section-title">📢 Exam Updates</h3>' +
+        '<p class="muted">New vacancies, admit cards aur results — Defence, SSC, Railway, State aur Central exams.</p>' +
+        '<a class="btn btn-primary" href="#/updates">Open Exam Updates →</a></div></section>';
     }
     render(Store.notice() || D.NOTICE_DEFAULT);
     Store.fetchNotice().then(function (n) { if (location.hash.indexOf('notice') >= 0) render(n || D.NOTICE_DEFAULT); }).catch(function () {});

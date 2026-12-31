@@ -203,3 +203,40 @@ create policy "site settings update owner" on public.site_settings
 create policy "site settings delete owner" on public.site_settings
   for delete to authenticated
   using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+
+-- v1.8.9: owner Site Traffic dashboard.
+-- presence = heartbeat row per logged-in student (live count),
+-- login_events = one row per login/signup. Owner-only read.
+create table if not exists public.presence (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  name text not null default '',
+  email text not null default '',
+  page text not null default '',
+  last_seen timestamptz not null default now()
+);
+create table if not exists public.login_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  email text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.presence enable row level security;
+alter table public.login_events enable row level security;
+grant select, insert, update, delete on public.presence to anon, authenticated;
+grant select, insert, update, delete on public.login_events to anon, authenticated;
+drop policy if exists "presence own write" on public.presence;
+drop policy if exists "presence owner read" on public.presence;
+create policy "presence own write" on public.presence for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "presence owner read" on public.presence for select to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+drop policy if exists "login events own insert" on public.login_events;
+drop policy if exists "login events owner read" on public.login_events;
+create policy "login events own insert" on public.login_events for insert to authenticated
+  with check (auth.uid() = user_id);
+create policy "login events owner read" on public.login_events for select to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');
+-- Owner can also count all attempts for the traffic dashboard.
+drop policy if exists "attempts owner read" on public.attempts;
+create policy "attempts owner read" on public.attempts for select to authenticated
+  using (lower(auth.jwt() ->> 'email') = 'dawershah229@gmail.com');

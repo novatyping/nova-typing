@@ -474,7 +474,16 @@
             .gte('last_seen', liveSince).order('last_seen', { ascending: false })
             .then(function (r) { return r.error ? null : (r.data || []); }),
           sb.from('profiles').select('name,email,created_at')
-            .order('created_at', { ascending: false }).limit(5)
+            .order('created_at', { ascending: false }).limit(200)
+            .then(function (r) { return r.error ? [] : (r.data || []); }),
+          sb.from('login_events').select('created_at')
+            .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+            .then(function (r) { return r.error ? [] : (r.data || []); }),
+          sb.from('attempts').select('created_at')
+            .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+            .then(function (r) { return r.error ? [] : (r.data || []); }),
+          sb.from('presence').select('name,email,page,last_seen')
+            .order('last_seen', { ascending: false }).limit(50)
             .then(function (r) { return r.error ? [] : (r.data || []); })
         ]).then(function (v) {
           return {
@@ -482,6 +491,7 @@
             totalLogins: v[2], loginsToday: v[3],
             totalTests: v[4], testsToday: v[5],
             live: v[6], recentUsers: v[7],
+            weekLogins: v[8], weekTests: v[9], presenceAll: v[10],
             needsSchema: v[2] === null || v[6] === null
           };
         });

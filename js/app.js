@@ -1505,10 +1505,43 @@
             '<div class="info-item"><span>Tests Given</span><strong>' + num(st.totalTests) + '</strong></div>' +
             '<div class="info-item"><span>Tests Today</span><strong>' + num(st.testsToday) + '</strong></div>' +
             '</div>' + liveHtml +
-            (st.recentUsers && st.recentUsers.length
-              ? '<p class="muted small" style="margin-top:8px">Latest students: ' +
-                st.recentUsers.map(function (x) { return esc(x.name || x.email); }).join(', ') + '</p>'
-              : '') +
+            (function () {
+              // Daily traffic: last 7 days (logins / new students / tests)
+              function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+              var days = [];
+              for (var i = 6; i >= 0; i--) {
+                var d = new Date(); d.setDate(d.getDate() - i);
+                days.push({ key: dayKey(d), label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), logins: 0, signups: 0, tests: 0 });
+              }
+              var byKey = {}; days.forEach(function (x) { byKey[x.key] = x; });
+              (st.weekLogins || []).forEach(function (x) { var k = dayKey(new Date(x.created_at)); if (byKey[k]) byKey[k].logins++; });
+              (st.weekTests || []).forEach(function (x) { var k = dayKey(new Date(x.created_at)); if (byKey[k]) byKey[k].tests++; });
+              (st.recentUsers || []).forEach(function (x) { var k = dayKey(new Date(x.created_at)); if (byKey[k]) byKey[k].signups++; });
+              var maxV = Math.max(1, Math.max.apply(null, days.map(function (x) { return x.logins + x.tests; })));
+              var daily = '<h3 class="section-title" style="margin-top:12px">📅 Daily Traffic (7 days)</h3>' +
+                days.map(function (x) {
+                  var pct = Math.round((x.logins + x.tests) / maxV * 100);
+                  return '<div class="rule-row"><span>' + x.label + '</span><strong>' +
+                    x.logins + ' logins · ' + x.signups + ' new · ' + x.tests + ' tests</strong></div>' +
+                    '<div class="progress-track" style="margin:2px 0 8px"><div class="progress-fill" style="width:' + pct + '%"></div></div>';
+                }).join('');
+              // All students with last-seen
+              var seen = {};
+              (st.presenceAll || []).forEach(function (x) { seen[String(x.email || '').toLowerCase()] = x; });
+              var students = (st.recentUsers && st.recentUsers.length)
+                ? '<h3 class="section-title" style="margin-top:12px">👥 All Students (' + st.recentUsers.length + ')</h3>' +
+                  st.recentUsers.map(function (x) {
+                    var pr = seen[String(x.email || '').toLowerCase()];
+                    var when = pr ? new Date(pr.last_seen).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+                    var isLive = pr && (Date.now() - new Date(pr.last_seen).getTime() < 150000);
+                    return '<div class="rule-row"><span>' + (isLive ? '🟢 ' : '') + esc(x.name || 'Student') +
+                      '<br><span class="muted small">' + esc(x.email) + '</span></span>' +
+                      '<strong class="small">Joined ' + new Date(x.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
+                      '<br>Last seen ' + when + '</strong></div>';
+                  }).join('')
+                : '';
+              return daily + students;
+            })() +
             (st.needsSchema ? '<p class="muted small">⚠️ Login/live counting abhi setup ho raha hai — thodi der mein khud theek ho jayega.</p>' : '');
         }).catch(function () {
           var e2 = $('#ownerTraffic'); if (e2) e2.textContent = 'Traffic load nahi hua. Refresh dabao.';

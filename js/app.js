@@ -217,9 +217,9 @@
     return m ? m[3] + '-' + m[2] + '-' + m[1] : iso;
   }
   function examDifficulty(exam, testNo) {
-    if (exam.id === 'extra-tough') return 'Extra Tough';
-    var defence = ['bsf-hcm','crpf-hcm','cisf-hcm','itbp-hcm','ssb-hcm','delhi-police-hcm'].indexOf(exam.id) >= 0;
-    return (defence ? testNo % 3 === 0 : testNo % 5 === 0) ? 'Hard' : 'Medium';
+    /* Single source of truth in data.js: the label always matches the
+       bank the passage was actually built from. */
+    return D.difficultyForTest(exam.id, testNo);
   }
   function examPdfMeta(exam, testNo, lang) {
     var n = testNo || 1;

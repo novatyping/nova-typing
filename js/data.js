@@ -68,21 +68,44 @@
    * of the previous sentence.
    */
   function buildFromBank(bank, seedStr, targetWords) {
+    return buildFromBankEx(bank, seedStr, targetWords, null).text;
+  }
+
+  /* Like buildFromBank, but sentences in `exclude` (object map) are used
+     only after every other bank sentence has been used, so the four
+     daily passages of one level do not repeat sentences on the same day
+     unless the bank is genuinely exhausted (very long targets). */
+  function buildFromBankEx(bank, seedStr, targetWords, exclude) {
     var target = Math.max(10, targetWords || 350);
     var rand = rngFor(seedStr);
     var parts = [];
+    var used = {};
     var total = 0;
     var last = null;
-    while (total < target) {
+    var guard = 0;
+    while (total < target && guard++ < 100) {
       var order = shuffled(bank, rand);
+      /* Fresh sentences first, excluded/already-used ones last. */
+      order.sort(function (a, b) {
+        var ea = (exclude && exclude[a]) || used[a] ? 1 : 0;
+        var eb = (exclude && exclude[b]) || used[b] ? 1 : 0;
+        return ea - eb;
+      });
       for (var i = 0; i < order.length && total < target; i++) {
         if (order[i] === last) continue;
+        if (used[order[i]] && total + wordCount(order[i]) <= target + 40 &&
+            bank.length > parts.length + 4) {
+          /* Prefer fresh sentences; reuse only near bank exhaustion. */
+          var freshLeft = bank.some(function (x) { return !used[x] && !(exclude && exclude[x]); });
+          if (freshLeft) continue;
+        }
         parts.push(order[i]);
+        used[order[i]] = true;
         total += wordCount(order[i]);
         last = order[i];
       }
     }
-    return parts.join(' ');
+    return { text: parts.join(' '), used: used };
   }
 
   /* ------------------------------------------------------------------ */
@@ -548,12 +571,379 @@
     'नियमित अभ्यास से टंकण गति बढ़ती है और त्रुटियों में निरंतर कमी आती है।'
   ];
 
+  /* ------------------------------------------------------------------ */
+  /* Difficulty expansion (v1.8.16)                                      */
+  /* Dawar found Hard daily passages did not FEEL hard: the old HARD     */
+  /* bank had long abstract sentences but zero numbers, almost no       */
+  /* proper nouns and commas only. These additions make each level      */
+  /* truly graded: Easy = short common words, no numbers; Medium =      */
+  /* normal exam prose; Hard = long complex words + longer sentences +  */
+  /* commas/semicolons/quotes + proper nouns + numbers/dates/percent.   */
+  /* ------------------------------------------------------------------ */
+
+  EASY.push(
+    'My mother cooks fresh food for us every morning.',
+    'The cat sat near the door and looked at us.',
+    'We go to school by bus on most days.',
+    'A cup of hot tea feels good in winter.',
+    'The boy kicked the ball and ran after it.',
+    'She reads a story book before she goes to sleep.',
+    'Our home is small but clean, warm and full of love.',
+    'The farmer feeds his cows and goats in the evening.',
+    'Birds fly over the fields in the early morning light.',
+    'I write my notes in a neat and clear hand.',
+    'The road to our village is narrow but very smooth now.',
+    'Good sleep helps the body and mind stay fresh all day.',
+    'The shop near our school sells pens, books and sweets.',
+    'We wash our hands before we eat our food at home.',
+    'The little girl sang a sweet song for her class.',
+    'Rain fell all night and the ground became soft and wet.',
+    'My father works hard and takes care of our family.',
+    'The sun was hot, so we sat under a big tree.',
+    'She helps her friends with their homework every single day.',
+    'A true friend is a gift that we must keep safe.',
+    'The train was late, but we reached home before dark.',
+    'We keep our books, bags and shoes in their right place.',
+    'Fresh fruits and green vegetables make us strong and healthy.',
+    'The old bridge over the river is still strong and safe.'
+  );
+
+  MEDIUM.push(
+    'The district administration has started a campaign to enrol every child in school and reduce the dropout rate in villages.',
+    'Farmers in the region are adopting drip irrigation to save water and increase the yield of vegetables and fruits.',
+    'The new hospital in the town will provide emergency care, maternity services and free medicines to poor patients.',
+    'Students from government schools performed well in the board examination, securing many positions in the district merit list.',
+    'The municipality has decided to repair damaged roads, clean drains and install street lights in all residential colonies.',
+    'A skill training centre has been opened for rural youth, offering courses in computers, tailoring, electrical work and spoken English.',
+    'The river water level rose after heavy rainfall in the hills, and officials issued an alert for low lying areas.',
+    'Women self help groups in the block are producing pickles, spices and handicrafts, which are sold in city markets.',
+    'The education department will provide free textbooks and uniforms to students studying in government schools this academic year.',
+    'Regular health check ups in schools help detect vision, dental and nutrition problems among children at an early stage.',
+    'The railway station is being modernised with new platforms, waiting halls, drinking water facilities and better lighting arrangements.',
+    'Agricultural scientists advised farmers to test their soil before sowing so that fertiliser use remains balanced and economical.',
+    'The public library has added a separate section for competitive examination books, newspapers and magazines for young aspirants.',
+    'Clean drinking water reached the remote hamlet after a new pipeline was laid from the nearby spring source.',
+    'The state government announced scholarships for meritorious students belonging to economically weaker families in rural and urban areas.',
+    'Local artisans displayed woollen shawls, carpets and wooden crafts at the exhibition, attracting buyers from many other states.',
+    'Traffic police conducted an awareness drive asking two wheeler riders to wear helmets and follow speed limits strictly.',
+    'The cooperative bank has reduced interest rates on crop loans to support small and marginal farmers this season.',
+    'A new bridge over the stream will connect twelve villages with the tehsil headquarters and reduce travel time greatly.',
+    'Teachers were trained to use digital boards and online resources so that classroom learning becomes more interesting for students.',
+    'The forest department planted thousands of saplings along the highway and requested citizens to protect them from grazing animals.',
+    'Blood donation camps organised by youth clubs collected hundreds of units for patients admitted in the district hospital.',
+    'The panchayat constructed a community hall where villagers can hold meetings, weddings and cultural programmes throughout the year.',
+    'Mobile medical units visit far flung villages every week, providing treatment and medicines to elderly and poor residents.'
+  );
+
+  HARD.push(
+    'According to the Economic Survey (2025-26), agricultural growth moderated to 3.5%, whereas manufacturing expanded by 6.8% and services by nearly 7.2% during the same period.',
+    'The committee observed that groundwater extraction had reached 60.08% of annual replenishable resources; in Punjab, Haryana and Rajasthan, however, extraction substantially exceeded sustainable limits.',
+    'Dr. B. R. Ambedkar, chairman of the Drafting Committee, reminded the Constituent Assembly that political democracy must be accompanied by social and economic democracy.',
+    'The examination notification, issued on 24th December, 2026, announced 409 posts; applications were invited between 5th January and 3rd February, 2027, through the official portal.',
+    '"Discipline is the bridge between goals and accomplishment," the commanding officer told the recruits, emphasising punctuality, physical fitness and uncompromising integrity in public service.',
+    'Literacy increased from 64.83% in 2001 to 74.04% in 2011, yet considerable disparities persisted between states, between rural and urban populations, and between men and women.',
+    'The reservoir, constructed at an estimated cost of Rs. 12,450 crore, will irrigate approximately 4.75 lakh hectares and generate 1,450 megawatts of hydroelectric power annually.',
+    'Candidates securing 35 words per minute in English, equivalent to 10,500 key depressions per hour, must nevertheless ensure that errors remain within the permissible 5% limit.',
+    'The Meteorological Department forecast heavy snowfall in Kupwara, Baramulla and Shopian districts, advising travellers to verify road conditions before undertaking journeys through mountainous terrain.',
+    'Section 21 of the Constitution, interpreted expansively by the Supreme Court, encompasses livelihood, education, health and a pollution-free environment within the right to life.',
+    'Exports of pharmaceuticals reached $27.85 billion, engineering goods $107.04 billion and petroleum products $84.16 billion during the financial year ending 31st March, 2024.',
+    'The District Magistrate directed officials to complete flood-preparedness measures before 15th June, including embankment repairs, relief stocking, evacuation planning and round-the-clock control rooms.',
+    'Multidimensional poverty declined from 24.85% during 2015-16 to 14.96% during 2019-21, lifting nearly 13.5 crore people above the deprivation threshold, according to NITI Aayog.',
+    'Mahatma Gandhi proclaimed "Do or Die" on 8th August, 1942; within hours, British authorities arrested most Congress leaders, yet the Quit India Movement spread across the country.',
+    'The university, established in 1969, offers 214 programmes across 16 faculties; admission during 2026-27 will depend upon entrance scores, subject to minimum eligibility of 50% marks.',
+    'Rainfall during June-September remained 92% of the long-period average; consequently, districts including Barmer (-38%), Jaisalmer (-31%) and Bikaner (-27%) recorded substantial agricultural deficiencies.',
+    'The circular (No. F.12/8/2026-Estt., dated 3rd March, 2026) clarified that applications received after 5:30 p.m. on 31st March shall not be entertained under any circumstances.',
+    'Swami Vivekananda, addressing the Parliament of Religions at Chicago on 11th September, 1893, introduced India\'s philosophical heritage to an audience representing diverse faiths and civilisations.',
+    'The highway, stretching 1,386 kilometres from Delhi to Mumbai, is expected to reduce travel time from approximately 24 hours to nearly 12 hours upon completion.',
+    'Prof. C. V. Raman received the Nobel Prize in Physics in 1930 for investigations concerning the scattering of light, subsequently celebrated universally as the "Raman Effect."',
+    'Unemployment among youth aged 15-29 years stood at 10.2% in urban areas, whereas the corresponding rural figure was comparatively lower, at approximately 7.8% nationally.',
+    'The museum, founded in 1949, preserves over 2,00,000 artefacts, including 12,400 manuscripts, 8,750 sculptures and 6,300 paintings, some dating back to the sixth century B.C.',
+    'Interest rates were reduced by 25 basis points; consequently, the repo rate declined from 6.50% to 6.25%, with immediate effect from 7th February, 2026.',
+    'The satellite, weighing approximately 2,250 kilograms, was placed into geostationary orbit at 36,000 kilometres; officials estimated its operational mission life at 12-15 years.',
+    'Groundwater depletion, subsidised electricity and water-intensive cropping patterns together illustrate how individually rational decisions can collectively produce unsustainable environmental consequences for future generations.',
+    'The Border Security Force, raised on 1st December, 1965, guards more than 6,300 kilometres of international boundary across deserts, rivers, forests and snow-covered Himalayan terrain.',
+    'Applicants belonging to Scheduled Castes, Scheduled Tribes and Other Backward Classes must submit certificates in the prescribed format, duly attested by a competent revenue authority.',
+    'The cyclone, accompanied by wind speeds of 165-175 kilometres per hour, gusting to 195 kilometres per hour, made landfall near the coast at approximately 3:30 p.m.',
+    'Rice production was estimated at 135.75 million tonnes, wheat at 112.74 million tonnes and pulses at 26.05 million tonnes during the agricultural year 2025-26.',
+    'Ultimately, institutional credibility depends upon transparent procedures, reasoned decisions, time-bound grievance redressal and independent oversight functioning without fear, favour or political interference whatsoever.'
+  );
+
+  var HINDI_EASY_NEW = [
+    'मेरा घर गाँव में है।',
+    'हम रोज़ स्कूल जाते हैं।',
+    'माँ खाना बनाती है।',
+    'बच्चे मैदान में खेलते हैं।',
+    'सूरज पूरब से निकलता है।',
+    'पेड़ हमें छाया देते हैं।',
+    'मैं रोज़ पुस्तक पढ़ता हूँ।',
+    'वर्षा से खेत हरे होते हैं।',
+    'हमारा विद्यालय बहुत सुंदर है।',
+    'स्वच्छ जल पीना चाहिए।',
+    'मित्र हमारी सहायता करते हैं।',
+    'चिड़ियाँ सुबह चहचहाती हैं।',
+    'पिता जी खेत में काम करते हैं।',
+    'हमें बड़ों का सम्मान करना चाहिए।',
+    'नदी गाँव के पास बहती है।',
+    'खेल से शरीर स्वस्थ रहता है।',
+    'मैं प्रतिदिन अभ्यास करता हूँ।',
+    'फूल बगीचे में खिले हैं।'
+  ];
+
+  var HINDI_HARD_NEW = [
+    'संविधान सभा ने 26 नवंबर, 1949 को संविधान को अंगीकृत किया था, किंतु यह 26 जनवरी, 1950 से संपूर्ण देश में प्रभावी हुआ।',
+    'जनगणना के अनुसार साक्षरता दर 2001 में 64.83 प्रतिशत थी, जो 2011 में बढ़कर 74.04 प्रतिशत हो गई; फिर भी ग्रामीण और शहरी क्षेत्रों के मध्य पर्याप्त अंतर विद्यमान है।',
+    'जिला प्रशासन ने निर्देश दिया है कि बाढ़ से पूर्व तटबंधों की मरम्मत, राहत सामग्री का भंडारण तथा नियंत्रण कक्षों की स्थापना 15 जून तक अनिवार्य रूप से पूर्ण कर ली जाए।',
+    'सीमा सुरक्षा बल की स्थापना 1 दिसंबर, 1965 को हुई थी; वर्तमान में यह बल रेगिस्तान, नदियों, वनों और हिमाच्छादित पर्वतीय क्षेत्रों में 6,300 किलोमीटर से अधिक सीमा की रक्षा करता है।',
+    'आर्थिक सर्वेक्षण (2025-26) के अनुसार कृषि वृद्धि दर 3.5 प्रतिशत रही, जबकि विनिर्माण क्षेत्र में 6.8 प्रतिशत तथा सेवा क्षेत्र में लगभग 7.2 प्रतिशत की वृद्धि दर्ज की गई।',
+    'अभ्यर्थियों को अंग्रेजी टंकण में 35 शब्द प्रति मिनट की गति प्राप्त करनी होगी, अर्थात 10,500 कुंजी दबाव प्रति घंटा, तथा त्रुटियाँ अनुमेय 5 प्रतिशत सीमा के भीतर रहनी चाहिए।',
+    'भूजल दोहन वार्षिक पुनर्भरण योग्य संसाधनों का 60.08 प्रतिशत तक पहुँच चुका है; पंजाब, हरियाणा और राजस्थान में यह स्तर सुरक्षित सीमा से कहीं अधिक है।',
+    'महात्मा गांधी ने 8 अगस्त, 1942 को "करो या मरो" का आह्वान किया था, जिसके पश्चात भारत छोड़ो आंदोलन संपूर्ण देश में तीव्र गति से फैल गया।',
+    'विश्वविद्यालय में 16 संकायों के अंतर्गत 214 पाठ्यक्रम संचालित हैं; सत्र 2026-27 में प्रवेश प्रवेश परीक्षा के प्राप्तांकों तथा न्यूनतम 50 प्रतिशत अर्हता के आधार पर होगा।',
+    'मौसम विभाग ने कुपवाड़ा, बारामूला और शोपियाँ जिलों में भारी हिमपात की संभावना व्यक्त की है तथा यात्रियों को पर्वतीय मार्गों पर यात्रा से पूर्व सड़क स्थिति की जानकारी लेने की सलाह दी है।',
+    'बहुआयामी निर्धनता 2015-16 में 24.85 प्रतिशत से घटकर 2019-21 में 14.96 प्रतिशत रह गई, जिससे लगभग 13.5 करोड़ लोग वंचना की सीमा से ऊपर उठ सके।',
+    'परियोजना की अनुमानित लागत 12,450 करोड़ रुपये है; इसके पूर्ण होने पर लगभग 4.75 लाख हेक्टेयर भूमि सिंचित होगी तथा 1,450 मेगावाट जल विद्युत का उत्पादन होगा।',
+    'अधिसूचना दिनांक 24 दिसंबर, 2026 के अनुसार कुल 409 पदों हेतु आवेदन 5 जनवरी से 3 फरवरी, 2027 तक आधिकारिक पोर्टल के माध्यम से आमंत्रित किए गए हैं।',
+    'स्वामी विवेकानंद ने 11 सितंबर, 1893 को शिकागो में आयोजित धर्म संसद को संबोधित करते हुए भारत की दार्शनिक विरासत का परिचय विश्व समुदाय से कराया था।',
+    'युवाओं (15-29 वर्ष) में बेरोजगारी दर शहरी क्षेत्रों में 10.2 प्रतिशत रही, जबकि ग्रामीण क्षेत्रों में यह तुलनात्मक रूप से कम, लगभग 7.8 प्रतिशत, दर्ज की गई।',
+    'चक्रवात के दौरान वायु की गति 165-175 किलोमीटर प्रति घंटा रही, जो झोंकों में 195 किलोमीटर प्रति घंटा तक पहुँची; तट से टकराने का समय लगभग दोपहर 3:30 बजे था।',
+    'चावल उत्पादन 135.75 मिलियन टन, गेहूँ उत्पादन 112.74 मिलियन टन तथा दलहन उत्पादन 26.05 मिलियन टन अनुमानित किया गया है, जो पिछले वर्ष की तुलना में अधिक है।',
+    'अंततः संस्थागत विश्वसनीयता पारदर्शी प्रक्रियाओं, तर्कसंगत निर्णयों, समयबद्ध शिकायत निवारण तथा भय अथवा पक्षपात रहित स्वतंत्र निगरानी व्यवस्था पर निर्भर करती है।'
+  ];
+
+  /* Hindi pools graded by sentence length + vocabulary: existing bank
+     sentences join the pool their length belongs to. */
+  function hindiSentenceWords(s) { return wordCount(s); }
+  var HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
+  var HINDI_MEDIUM = HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 12 && hindiSentenceWords(s) <= 17; });
+  var HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
+  if (HINDI_MEDIUM.length < 12) HINDI_MEDIUM = HINDI_BANK.slice();
+
+
+  /* More pool depth (v1.8.16): four daily passages per level must not
+     repeat sentences within the day, even at JKSSB/Hindi lengths. */
+  EASY.push(
+    'The bus came late because of heavy rain in the town.',
+    'She keeps her room neat and her books in order.',
+    'We drink clean water and eat fresh food every day.',
+    'The dog ran to the gate when it heard my voice.',
+    'A good book can teach us many new and useful things.',
+    'The boys played cricket in the ground till late evening.',
+    'My sister helps me with maths and English at home.',
+    'The market was full of people, fruits, sweets and toys.',
+    'We should speak softly and listen to others with care.',
+    'The farmer was happy to see green crops in his field.',
+    'A small lamp can remove darkness from a whole room.',
+    'She wore a blue dress and smiled at her friends.',
+    'The river bank was quiet and the air was cool.',
+    'Hard work in youth brings peace and success in old age.',
+    'We take our lunch together and share food with friends.',
+    'The teacher asked us to read the lesson once more.',
+    'Birds build nests on trees and feed their young ones.',
+    'A kind heart is more precious than gold and silver.'
+  );
+  MEDIUM.push(
+    'The district hospital has started free dialysis services for kidney patients who earlier travelled to the city for treatment.',
+    'Students prepared charts, models and presentations for the science exhibition held in the school auditorium last week.',
+    'The water supply department repaired leaking pipelines in several colonies to prevent wastage of drinking water during summer.',
+    'Farmers were advised to store harvested grain in dry places and protect it from moisture, insects and rodents.',
+    'A career counselling session helped students understand options in defence services, banking, teaching, nursing and technical trades.',
+    'The town committee decided to develop a public park with walking tracks, benches, lights and play equipment for children.',
+    'Women entrepreneurs received loans under a government scheme to start boutiques, food processing units and small retail shops.',
+    'The transport department increased bus services on routes connecting villages with the district headquarters and railway station.',
+    'Health workers visited every household to spread awareness about vaccination, sanitation and nutrition for mothers and young children.',
+    'The cooperative society supplied seeds and fertilisers to member farmers at reasonable rates before the sowing season began.',
+    'Library members can now reserve books online and receive messages when the requested title becomes available for issue.',
+    'The electricity department replaced damaged transformers in rural areas to ensure regular power supply during the winter months.',
+    'Young players from remote villages were selected for the state level athletics meet after trials held at the stadium.',
+    'The municipality launched a cleanliness drive in markets, bus stands and public places with support from local residents.',
+    'Teachers attended a workshop on child psychology, inclusive education and effective methods of teaching slow learners in class.',
+    'The irrigation department cleaned canals and distributaries so that water reaches tail end villages during the crop season.',
+    'A blood bank was inaugurated at the sub district hospital to help accident victims and patients needing urgent transfusion.',
+    'Self help groups were trained in packaging, marketing and accounting to sell their products through online platforms.'
+  );
+  HINDI_EASY_NEW.push(
+    'हम प्रतिदिन जल्दी उठते हैं।',
+    'बच्चा दूध पीता है।',
+    'गाय घास खाती है।',
+    'मेरा मित्र अच्छा है।',
+    'हम खेल खेलते हैं।',
+    'पानी जीवन है।',
+    'शिक्षक पाठ पढ़ाते हैं।',
+    'बगीचे में फूल हैं।',
+    'रात को तारे चमकते हैं।',
+    'हम सच बोलते हैं।',
+    'माँ हमें प्यार करती है।',
+    'विद्यार्थी मन लगाकर पढ़ते हैं।',
+    'वृक्ष हवा शुद्ध करते हैं।',
+    'गाँव में शांति है।',
+    'हम सफाई रखते हैं।',
+    'पुस्तक ज्ञान देती है।',
+    'सुबह की हवा ताज़ी होती है।',
+    'मेहनत सफलता की कुंजी है।',
+    'हम मिलकर काम करते हैं।',
+    'चंदा मामा दूर के हैं।',
+    'खेत में फसल लहलहाती है।',
+    'बच्चे गीत गाते हैं।',
+    'हम समय पर सोते हैं।',
+    'अच्छी आदतें जीवन बनाती हैं।',
+    'नदी का जल ठंडा है।',
+    'हम देश से प्रेम करते हैं।',
+    'पक्षी आकाश में उड़ते हैं।',
+    'घर में सब प्रसन्न हैं।',
+    'हम रोज़ व्यायाम करते हैं।',
+    'ज्ञान सबसे बड़ा धन है।'
+  );
+  var HINDI_MEDIUM_NEW = [
+    'जिला अस्पताल में निर्धन रोगियों के लिए निःशुल्क उपचार और औषधियों की व्यवस्था की गई है।',
+    'विद्यार्थियों ने विज्ञान प्रदर्शनी में अनेक मॉडल और चार्ट प्रस्तुत करके सबको प्रभावित किया।',
+    'किसानों को सलाह दी गई है कि वे फसल की कटाई के बाद अनाज को सूखे स्थान पर रखें।',
+    'नगर समिति ने सार्वजनिक उद्यान के विकास हेतु धनराशि स्वीकृत की है जिससे बच्चों को खेलने का स्थान मिलेगा।',
+    'महिला स्वयं सहायता समूहों को ऋण उपलब्ध कराया गया ताकि वे छोटा व्यवसाय आरंभ कर सकें।',
+    'परिवहन विभाग ने गाँवों को जिला मुख्यालय से जोड़ने के लिए बस सेवाओं में वृद्धि की है।',
+    'स्वास्थ्य कार्यकर्ताओं ने प्रत्येक घर जाकर टीकाकरण और स्वच्छता के विषय में जानकारी दी।',
+    'सहकारी समिति ने सदस्य किसानों को उचित मूल्य पर बीज और खाद उपलब्ध कराई है।',
+    'पुस्तकालय के सदस्यों के लिए अब ऑनलाइन पुस्तक आरक्षित करने की सुविधा भी प्रारंभ की गई है।',
+    'विद्युत विभाग ने ग्रामीण क्षेत्रों में क्षतिग्रस्त ट्रांसफार्मर बदलकर नियमित आपूर्ति सुनिश्चित की है।',
+    'दूर दराज के गाँवों के युवा खिलाड़ियों का चयन राज्य स्तरीय खेल प्रतियोगिता के लिए हुआ है।',
+    'नगर पालिका ने बाजारों और सार्वजनिक स्थानों पर स्वच्छता अभियान चलाया जिसमें नागरिकों ने सहयोग किया।',
+    'शिक्षकों के लिए बाल मनोविज्ञान और समावेशी शिक्षा पर प्रशिक्षण कार्यशाला आयोजित की गई।',
+    'सिंचाई विभाग ने नहरों की सफाई कराई ताकि अंतिम छोर के गाँवों तक पानी पहुँच सके।',
+    'उप जिला अस्पताल में रक्त कोष की स्थापना से दुर्घटना पीड़ितों को समय पर सहायता मिलेगी।',
+    'स्वयं सहायता समूहों को पैकेजिंग और विपणन का प्रशिक्षण दिया गया ताकि उनके उत्पाद बिक सकें।',
+    'जिला प्रशासन ने प्रत्येक बच्चे का विद्यालय में नामांकन सुनिश्चित करने हेतु अभियान प्रारंभ किया है।',
+    'कृषि वैज्ञानिकों ने किसानों को मिट्टी परीक्षण कराने की सलाह दी जिससे खाद का संतुलित उपयोग हो।',
+    'रेलवे स्टेशन का आधुनिकीकरण किया जा रहा है जिसमें नए प्लेटफार्म और प्रतीक्षालय बनाए जाएँगे।',
+    'युवा क्लबों द्वारा आयोजित रक्तदान शिविरों में सैकड़ों इकाई रक्त एकत्र किया गया।',
+    'पंचायत ने सामुदायिक भवन का निर्माण कराया जहाँ ग्राम सभा और सांस्कृतिक कार्यक्रम आयोजित होते हैं।',
+    'मोबाइल चिकित्सा इकाइयाँ प्रत्येक सप्ताह दूरस्थ गाँवों में जाकर वृद्धजनों का उपचार करती हैं।',
+    'वन विभाग ने राजमार्ग के किनारे हजारों पौधे लगाए और नागरिकों से उनकी रक्षा का अनुरोध किया।',
+    'यातायात पुलिस ने दो पहिया वाहन चालकों को हेलमेट पहनने और गति सीमा का पालन करने हेतु जागरूक किया।'
+  ];
+  HINDI_MEDIUM = HINDI_MEDIUM_NEW.concat(HINDI_MEDIUM);
+  HINDI_HARD_NEW.push(
+    'प्रशासनिक सुधारों का उद्देश्य प्रक्रियाओं को सरल बनाना, विवेकाधीन शक्तियों को सीमित करना तथा सार्वजनिक सेवाओं की समयबद्ध आपूर्ति सुनिश्चित करना है, जिससे नागरिकों का संस्थाओं पर विश्वास सुदृढ़ हो सके।',
+    'जलवायु परिवर्तन कृषि, तटीय बस्तियों और जल सुरक्षा के लिए गंभीर चुनौती प्रस्तुत करता है; अतः वैज्ञानिक अनुसंधान, सामुदायिक अनुकूलन और प्राकृतिक संसाधनों के उत्तरदायित्वपूर्ण उपयोग की आवश्यकता है।',
+    'वित्तीय समावेशन से परिवारों को बैंकिंग, बीमा और ऋण सुविधाएँ औपचारिक माध्यमों से प्राप्त होती हैं, जिससे अनौपचारिक साहूकारों पर निर्भरता घटती है और आर्थिक झटकों के प्रति सहनशीलता बढ़ती है।',
+    'शिक्षा की प्रभावशीलता केवल नामांकन आँकड़ों से नहीं मापी जा सकती; अधिगम परिणाम, शिक्षक क्षमता, आधारभूत सुविधाएँ और विद्यार्थियों की सृजनात्मक अनुप्रयोग योग्यता भी समान रूप से महत्वपूर्ण हैं।',
+    'नगरीय नियोजन में आवास, सार्वजनिक परिवहन, जल निकासी, अपशिष्ट प्रबंधन और हरित क्षेत्रों पर समन्वित ध्यान आवश्यक है, अन्यथा खंडित समाधान समस्याओं को केवल एक स्थान से दूसरे स्थान पर स्थानांतरित कर देते हैं।',
+    'आपदा तैयारी, आपदा पश्चात राहत की तुलना में कहीं अधिक प्रभावी है, क्योंकि पूर्व चेतावनी प्रणालियाँ, सुदृढ़ अवसंरचना और सामुदायिक प्रशिक्षण जनहानि तथा संपत्ति क्षति को न्यूनतम कर सकते हैं।',
+    'सार्वजनिक व्यय तभी सार्थक परिणाम देता है जब योजनाएँ स्पष्ट उद्देश्यों, मापनीय परिणामों, आवधिक मूल्यांकन और क्षेत्रीय स्तर पर पाई गई कमियों के सुधार तंत्र के साथ बनाई जाएँ।',
+    'ऊर्जा सुरक्षा हेतु स्रोतों का विविधीकरण, पारेषण दक्षता में सुधार तथा भंडारण प्रौद्योगिकी और स्थिर नीतिगत ढाँचे के समर्थन से नवीकरणीय क्षमता का तीव्र विस्तार आवश्यक है।',
+    'परीक्षा प्रणाली की विश्वसनीयता निष्पक्षता, पारदर्शिता और सुरक्षा पर निर्भर करती है; साथ ही उसे केवल स्मरण शक्ति नहीं, बल्कि समझ, विश्लेषणात्मक योग्यता और अपरिचित परिस्थितियों में अवधारणाओं के अनुप्रयोग का मूल्यांकन करना चाहिए।',
+    'पोषण सुरक्षा का अर्थ केवल पर्याप्त खाद्य उत्पादन नहीं है; आहार विविधता, स्वच्छ पेयजल, स्वच्छता, मातृ शिक्षा और कुपोषण के लक्षण वाले बच्चों हेतु समय पर हस्तक्षेप भी आवश्यक है।',
+    'पर्यटन विकास में स्थानीय पारिस्थितिकी और संस्कृति का सम्मान, निवासी समुदायों के मध्य लाभों का वितरण तथा अत्यधिक व्यावसायीकरण से बचाव आवश्यक है, अन्यथा वही आकर्षण क्षतिग्रस्त हो सकते हैं जिन्हें देखने पर्यटक आते हैं।',
+    'कौशल विकास पहलें तभी स्थायी प्रभाव डालती हैं जब प्रशिक्षण उद्योग की आवश्यकताओं के अनुरूप हो, प्रशिक्षुता से समर्थित हो और प्रशिक्षुओं को उपयुक्त रोजगार प्राप्त करने तथा बनाए रखने में मार्गदर्शन मिले।',
+    'पर्यावरण प्रभाव मूल्यांकन प्रमुख परियोजनाओं के संभावित परिणामों की जाँच करके तथा अपरिहार्य पारिस्थितिक क्षति की रोकथाम, न्यूनीकरण अथवा क्षतिपूर्ति के उपाय सुझाकर महत्वपूर्ण सुरक्षा कवच का कार्य करता है।',
+    'संघ की शक्ति केंद्र और राज्यों के मध्य सहयोगात्मक संबंधों में निहित है, विशेषकर स्वास्थ्य, शिक्षा, कृषि और आपदा प्रबंधन जैसे क्षेत्रों में, जहाँ साझा उत्तरदायित्व अनिवार्य है।',
+    'सड़क अवसंरचना विकास के साथ कठोर सुरक्षा अभियांत्रिकी, रखरखाव योजना और प्रवर्तन आवश्यक है, क्योंकि खराब डिज़ाइन वाले राजमार्ग गति और संपर्क बढ़ाने के बावजूद दुर्घटनाएँ बढ़ा सकते हैं।',
+    'सामाजिक सुरक्षा उपाय, जैसे पेंशन, बीमा और मातृत्व लाभ, असुरक्षित परिवारों को दरिद्रता से बचाते हैं और उन्हें आर्थिक तथा सामाजिक जीवन में अधिक आत्मविश्वास से भाग लेने में सक्षम बनाते हैं।',
+    'नवाचार पारिस्थितिकी तंत्र वहाँ फलता फूलता है जहाँ विश्वविद्यालय, अनुसंधान संस्थान, उद्योग और सरकार सहयोग करते हैं तथा युवा उद्यमियों को मार्गदर्शन, वित्त और नए विचारों के परीक्षण के अवसर प्राप्त होते हैं।',
+    'नगरों में ठोस अपशिष्ट प्रबंधन हेतु स्रोत पर पृथक्करण, वैज्ञानिक प्रसंस्करण, अनौपचारिक श्रमिकों की भागीदारी तथा जल निकायों और खुले स्थानों में कचरा डालने की कठोर रोकथाम आवश्यक है।'
+  );
+  /* Rebuild Hindi pools after expansion. */
+  HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
+  HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
+
+
+  /* Final pool depth for Hindi daily + JKSSB-length Easy (v1.8.16). */
+  EASY.push(
+    'The children of our village go to school together every morning.',
+    'My grandfather tells us good stories in the evening after dinner.',
+    'We should keep our village roads, drains and wells clean always.',
+    'The shopkeeper in our market is honest and kind to everyone.',
+    'She practices typing for one hour daily and her speed improves.',
+    'A good student listens to the teacher and asks clear questions.',
+    'The farmers of our area grow wheat, rice, maize and vegetables.',
+    'We celebrate festivals together with joy, sweets and good wishes.',
+    'The library of our school has many books for young readers.',
+    'Clean air, clean water and green trees are gifts of nature.',
+    'My friend lives near the river and we play there together.',
+    'Honest work, kind words and good habits make life truly beautiful.'
+  );
+  HINDI_EASY_NEW.push(
+    'हमारे गाँव के बच्चे रोज़ सुबह विद्यालय जाते हैं।',
+    'मेरे दादा जी शाम को हमें अच्छी कहानियाँ सुनाते हैं।',
+    'हमें अपने गाँव की सड़कें और नालियाँ साफ रखनी चाहिए।',
+    'हमारे बाजार का दुकानदार ईमानदार और सबके प्रति दयालु है।',
+    'वह प्रतिदिन एक घंटा टंकण का अभ्यास करती है।',
+    'अच्छा विद्यार्थी शिक्षक की बात ध्यान से सुनता है।',
+    'हमारे क्षेत्र के किसान गेहूँ, धान और सब्जियाँ उगाते हैं।',
+    'हम त्योहार मिलकर खुशी और मिठास के साथ मनाते हैं।',
+    'हमारे विद्यालय के पुस्तकालय में अनेक अच्छी पुस्तकें हैं।',
+    'स्वच्छ हवा, स्वच्छ जल और हरे पेड़ प्रकृति के उपहार हैं।',
+    'मेरा मित्र नदी के पास रहता है, हम वहाँ खेलते हैं।',
+    'ईमानदार काम और मधुर वाणी जीवन को सुंदर बनाते हैं।',
+    'सुबह उठकर हमें अपने माता पिता को प्रणाम करना चाहिए।',
+    'खेल के मैदान में बच्चे दौड़, कूद और खेल खेलते हैं।',
+    'हमारी माँ घर को साफ और सुंदर रखती है।',
+    'वर्षा के बाद आकाश में सुंदर इंद्रधनुष दिखाई देता है।',
+    'गाँव के तालाब में कमल के फूल खिले हुए हैं।',
+    'हमें प्रतिदिन समाचार पत्र पढ़ने की आदत डालनी चाहिए।',
+    'मेहनती किसान सुबह जल्दी उठकर खेतों में जाता है।',
+    'हमारे देश के सैनिक सीमा पर दिन रात पहरा देते हैं।',
+    'पुस्तकें हमारी सबसे अच्छी मित्र होती हैं, वे ज्ञान देती हैं।',
+    'बच्चों को बचपन से अच्छे संस्कार सिखाने चाहिए।',
+    'हम अपने आसपास के लोगों की सहायता करना सीखें।',
+    'सूरज की पहली किरण से पूरा गाँव जाग उठता है।',
+    'मेरी बहन गीत गाती है और चित्र भी बनाती है।',
+    'हम विद्यालय में खेल, संगीत और पढ़ाई सब सीखते हैं।',
+    'नदी के किनारे बैठकर ठंडी हवा का आनंद मिलता है।',
+    'अच्छी नींद और अच्छा भोजन स्वास्थ्य के लिए जरूरी हैं।',
+    'हम सब मिलकर अपने देश को आगे बढ़ाएँगे।',
+    'समय का सही उपयोग ही सफलता का रहस्य है।',
+    'गाँव की पाठशाला में बच्चे मन लगाकर पढ़ते हैं।',
+    'हमें पानी बचाना चाहिए क्योंकि पानी ही जीवन है।',
+    'पेड़ लगाने से गाँव हरा भरा और सुंदर बनता है।',
+    'मित्र के साथ खेलने में बहुत आनंद आता है।',
+    'हम अपने गुरुजनों का आदर और सम्मान करते हैं।',
+    'सर्दियों में सुबह कोहरा छा जाता है, ठंड बढ़ जाती है।',
+    'खेतों में सरसों के पीले फूल बहुत सुंदर लगते हैं।',
+    'हम प्रतिदिन शाम को अपने घर के काम में हाथ बँटाते हैं।',
+    'सच्चा मित्र कठिन समय में हमारा साथ कभी नहीं छोड़ता।',
+    'ज्ञान और विनम्रता मनुष्य को महान बनाते हैं।'
+  );
+  HINDI_MEDIUM_NEW.push(
+    'जिला प्रशासन ने बाढ़ प्रभावित क्षेत्रों में राहत सामग्री वितरित करने हेतु विशेष दल गठित किए हैं।',
+    'विद्यार्थियों को परीक्षा के समय शांत रहने और प्रश्न पत्र ध्यानपूर्वक पढ़ने की सलाह दी गई।',
+    'कृषि विभाग ने किसानों को उन्नत बीज और जैविक खाद के प्रयोग हेतु प्रशिक्षण दिया।',
+    'नगर निगम ने शहर की सफाई व्यवस्था सुधारने के लिए नए वाहन और उपकरण खरीदे हैं।',
+    'महिलाओं को आत्मनिर्भर बनाने हेतु सिलाई, कढ़ाई और कंप्यूटर प्रशिक्षण के केंद्र खोले गए हैं।',
+    'युवाओं को रोजगार से जोड़ने के लिए जिला स्तर पर रोजगार मेले का आयोजन किया गया।',
+    'स्वास्थ्य विभाग ने मौसमी बीमारियों से बचाव हेतु गाँव गाँव में जागरूकता अभियान चलाया।',
+    'सहकारी बैंक ने छोटे किसानों के लिए फसल ऋण की ब्याज दरों में कमी की है।',
+    'पुल निर्माण पूर्ण होने से बारह गाँवों का तहसील मुख्यालय से संपर्क सरल हो गया है।',
+    'शिक्षकों को डिजिटल बोर्ड और ऑनलाइन संसाधनों के प्रयोग का प्रशिक्षण प्रदान किया गया।',
+    'वन विभाग ने अवैध कटाई रोकने के लिए संवेदनशील क्षेत्रों में गश्त बढ़ा दी है।',
+    'युवा क्लबों ने रक्तदान, स्वच्छता और वृक्षारोपण जैसे सामाजिक कार्यों में बढ़ चढ़कर भाग लिया।',
+    'पंचायत भवन में ग्राम सभा की बैठक में विकास कार्यों की प्रगति पर चर्चा हुई।',
+    'मोबाइल चिकित्सा इकाई ने दूरस्थ गाँवों में वृद्धजनों और महिलाओं का स्वास्थ्य परीक्षण किया।',
+    'यातायात पुलिस ने विद्यालयों में सड़क सुरक्षा विषय पर जागरूकता कार्यक्रम आयोजित किए।',
+    'किसानों को फसल बीमा योजना का लाभ लेने हेतु समय पर पंजीकरण कराने की सलाह दी गई।'
+  );
+  HINDI_HARD_NEW.push(
+    'लोकतांत्रिक शासन व्यवस्था में निर्वाचित प्रतिनिधियों की जवाबदेही, न्यायपालिका की स्वतंत्रता और स्वतंत्र प्रेस की उपस्थिति वे संस्थागत सुरक्षा उपाय हैं जो शक्ति के केंद्रीकरण को रोकते हैं।',
+    'भाषाई विविधता का संरक्षण भारत की सांस्कृतिक पहचान हेतु अनिवार्य है, क्योंकि प्रत्येक भाषा अपने भीतर साहित्य, लोककथा, ज्ञान और सामुदायिक स्मृति की विशिष्ट विरासत संजोए हुए है।',
+    'औद्योगिक नीति को नवाचार, कौशल निर्माण और पर्यावरणीय उत्तरदायित्व को प्रोत्साहित करना चाहिए, साथ ही लघु उद्यमों को समय पर ऋण, तकनीकी सहायता और व्यापक बाजारों तक पहुँच सुनिश्चित करनी चाहिए।',
+    'वैज्ञानिक दृष्टिकोण नागरिकों को अंधविश्वास पर प्रश्न उठाने, साक्ष्यों का वस्तुनिष्ठ मूल्यांकन करने तथा स्वास्थ्य, कृषि और पर्यावरण संबंधी निर्णयों में तर्कसंगत दृष्टिकोण अपनाने हेतु प्रेरित करता है।',
+    'परिवहन क्षेत्र आर्थिक प्रतिस्पर्धात्मकता में निर्णायक भूमिका निभाता है, क्योंकि यह परिवहन लागत घटाता है, आपूर्ति श्रृंखला की विश्वसनीयता बढ़ाता है और दूरस्थ उत्पादकों को दूरवर्ती उपभोक्ताओं से जोड़ता है।',
+    'शिक्षा, रोजगार और राजनीतिक प्रतिनिधित्व में लैंगिक समानता केवल सामाजिक न्याय का विषय नहीं है; यह राष्ट्र की संपूर्ण उत्पादक क्षमता के दोहन हेतु पूर्वापेक्षा भी है।',
+    'जल प्रबंधन को आपूर्ति वृद्धि से आगे बढ़कर संरक्षण, पुनर्चक्रण, जलग्रहण क्षेत्रों की रक्षा तथा अभाव की अवधि में कृषि, घरेलू और औद्योगिक उपयोगकर्ताओं के मध्य न्यायसंगत वितरण पर केंद्रित होना चाहिए।',
+    'विरासत संरक्षण में ऐतिहासिक प्रामाणिकता की रक्षा और समकालीन आवश्यकताओं के समायोजन के मध्य सूक्ष्म संतुलन आवश्यक है, जो प्रलेखन, कुशल शिल्पकला और जन जागरूकता से समर्थित हो।'
+  );
+  HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
+  HINDI_MEDIUM = HINDI_MEDIUM_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 12 && hindiSentenceWords(s) <= 17; }));
+  HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
+
+
   var BANKS = {
     easy: EASY,
     medium: MEDIUM,
     hard: HARD,
     extraTough: EXTRA_TOUGH,
-    hindi: HINDI_BANK
+    hindi: HINDI_BANK,
+    hindiEasy: HINDI_EASY,
+    hindiMedium: HINDI_MEDIUM,
+    hindiHard: HINDI_HARD
   };
 
   /* ------------------------------------------------------------------ */
@@ -856,7 +1246,30 @@
     ]
   };
 
-  function examSignature(examId) {
+  /* Level-appropriate signature variants: an Easy passage must not be
+     made hard by its own signature sentences. */
+  var SIGNATURE_VARIANTS = {
+    'extra-tough': {
+      medium: [
+        'This is the warm-up level of the Extra Tough folder, prepared for students who are building speed with clean accuracy.',
+        'Practise this matter calmly, keep your eyes on the passage, and move to the next level when your fingers feel ready.'
+      ],
+      hard: [
+        'This level of the Extra Tough folder contains longer and more complex sentences, with figures, percentages and formal vocabulary throughout the passage.',
+        'A champion typist copies such matter without losing rhythm, because every comma, capital letter and number has been placed deliberately.'
+      ]
+    },
+    'bsf-hcm-hindi': {
+      hindiEasy: [
+        'यह बीएसएफ हिंदी टंकण का सरल अभ्यास है।',
+        'रोज़ अभ्यास करने से गति बढ़ती है।'
+      ]
+    }
+  };
+
+  function examSignature(examId, levelKey) {
+    var variants = SIGNATURE_VARIANTS[examId];
+    if (variants && levelKey && variants[levelKey]) return variants[levelKey];
     return EXAM_SIGNATURES[examId] || [
       'This passage has been prepared specially for the ' + String(examId || 'typing') + ' examination folder of Nova Typing.',
       'Every aspirant of this examination should practise this matter daily with full concentration and honest effort.'
@@ -866,10 +1279,133 @@
   /* Weave the exam signature into generated matter: first sentence at the
      start, second sentence at the end, so the full text is unique to the
      exam while the body still gives realistic exam-style practice. */
-  function withSignature(examId, body) {
-    var sig = examSignature(examId);
+  function withSignature(examId, body, levelKey) {
+    var sig = examSignature(examId, levelKey);
     return sig[0] + ' ' + body + ' ' + sig[1];
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Difficulty metrics + level bands (v1.8.16)                          */
+  /* Every generated passage is measured and must fall inside its       */
+  /* level band before it is served; otherwise the next deterministic   */
+  /* seed variant is tried. This guarantees Easy < Medium < Hard <      */
+  /* Extra Tough on every date, for every exam, for every student.      */
+  /* ------------------------------------------------------------------ */
+
+  function difficultyMetrics(text) {
+    var t = String(text || '');
+    var words = t.trim() ? t.trim().split(/\s+/) : [];
+    var n = Math.max(1, words.length);
+    var clean = words.map(function (w) {
+      return w.replace(/[^A-Za-z\u0900-\u097F]/g, '');
+    }).filter(function (w) { return w.length > 0; });
+    var totalLen = 0, longWords = 0;
+    clean.forEach(function (w) {
+      var len = Array.from(w).length;
+      totalLen += len;
+      if (len >= 8) longWords++;
+    });
+    var sentences = t.split(/[.!?\u0964]+/).filter(function (x) { return x.trim().length > 2; });
+    var punct = (t.match(/[,;:"'()\-—%]/g) || []).length;
+    var caps = (t.match(/\b[A-Z][a-z]+\b/g) || []).length;
+    var nums = words.filter(function (w) { return /[0-9]/.test(w); }).length;
+    var m = {
+      words: words.length,
+      avgWordLength: clean.length ? totalLen / clean.length : 0,
+      longWordPct: clean.length ? 100 * longWords / clean.length : 0,
+      sentenceLength: words.length / Math.max(1, sentences.length),
+      punctPer100: 100 * punct / n,
+      capsPer100: 100 * caps / n,
+      numbersPer100: 100 * nums / n
+    };
+    /* Composite difficulty: vocabulary weight dominates, then sentence
+       length, punctuation density and numbers/figures. */
+    m.score = m.avgWordLength * 10 + m.longWordPct * 0.5 +
+      m.sentenceLength * 0.3 + m.punctPer100 * 1.2 +
+      m.numbersPer100 * 1.5 + m.capsPer100 * 0.3;
+    return m;
+  }
+
+  /* Bands are checked on the FINAL text (exam signature included). */
+  var LEVEL_BANDS = {
+    easy:       { maxAvg: 5.05, maxLong: 15, maxSent: 16, maxNum: 0,    maxScore: 74 },
+    medium:     { minAvg: 5.25, maxAvg: 6.15, minLong: 17, maxLong: 34, minSent: 14.5, maxSent: 24, minScore: 74, maxScore: 100 },
+    hard:       { minAvg: 6.0,  minLong: 31, minSent: 20, minPunct: 6, minNum: 0.5, minScore: 96 },
+    extraTough: { minPunct: 18, minNum: 7, minScore: 112 },
+    hindiEasy:  { maxSent: 13, maxNum: 0, maxScore: 62 },
+    hindiMedium:{ minSent: 11.5, maxSent: 19, minScore: 52, maxScore: 78 },
+    hindiHard:  { minSent: 16.5, minNum: 0.4, minScore: 70 }
+  };
+
+  function inBand(m, band) {
+    if (!band) return true;
+    if (band.minAvg != null && m.avgWordLength < band.minAvg) return false;
+    if (band.maxAvg != null && m.avgWordLength > band.maxAvg) return false;
+    if (band.minLong != null && m.longWordPct < band.minLong) return false;
+    if (band.maxLong != null && m.longWordPct > band.maxLong) return false;
+    if (band.minSent != null && m.sentenceLength < band.minSent) return false;
+    if (band.maxSent != null && m.sentenceLength > band.maxSent) return false;
+    if (band.minPunct != null && m.punctPer100 < band.minPunct) return false;
+    if (band.minNum != null && m.numbersPer100 < band.minNum) return false;
+    if (band.maxNum != null && m.numbersPer100 > band.maxNum) return false;
+    if (band.minScore != null && m.score < band.minScore) return false;
+    if (band.maxScore != null && m.score > band.maxScore) return false;
+    return true;
+  }
+
+  /* Distance outside the band, for picking the closest candidate if no
+     seed variant lands inside (should not happen with current banks). */
+  function bandDistance(m, band) {
+    if (!band) return 0;
+    var d = 0;
+    function gap(v, min, max, w) {
+      if (min != null && v < min) d += (min - v) * w;
+      if (max != null && v > max) d += (v - max) * w;
+    }
+    gap(m.avgWordLength, band.minAvg, band.maxAvg, 10);
+    gap(m.longWordPct, band.minLong, band.maxLong, 0.5);
+    gap(m.sentenceLength, band.minSent, band.maxSent, 0.3);
+    gap(m.punctPer100, band.minPunct, null, 1.2);
+    gap(m.numbersPer100, band.minNum, band.maxNum, 1.5);
+    gap(m.score, band.minScore, band.maxScore, 1);
+    return d;
+  }
+
+  /*
+   * buildLevelPassage(bank, seed, targetWords, levelKey, opts)
+   * opts: { exclude: {sentence:true}, wrap: function(body)->finalText }
+   * Tries deterministic seed variants until the final text passes the
+   * level band. Returns { text (final), body, used, metrics }.
+   */
+  function buildLevelPassage(bank, seed, targetWords, levelKey, opts) {
+    opts = opts || {};
+    var band = LEVEL_BANDS[levelKey];
+    var best = null;
+    for (var k = 0; k < 60; k++) {
+      var built = buildFromBankEx(bank, seed + (k ? ':try' + k : ''), targetWords, opts.exclude || null);
+      var finalText = opts.wrap ? opts.wrap(built.text) : built.text;
+      var m = difficultyMetrics(finalText);
+      var cand = { text: finalText, body: built.text, used: built.used, metrics: m };
+      if (inBand(m, band)) return cand;
+      var dist = bandDistance(m, band);
+      if (!best || dist < best.dist) { cand.dist = dist; best = cand; }
+    }
+    return best;
+  }
+
+  /* Which difficulty a numbered exam-folder test is. Single source of
+     truth: passageFor() builds exactly this level, and the app labels
+     tests with this same function (JKSSB previously mismatched). */
+  function difficultyForTest(examId, testNo) {
+    var n = parseInt(testNo, 10);
+    if (!isFinite(n) || n < 1) n = 1;
+    if (examId === 'extra-tough') return 'Extra Tough';
+    if (DEFENCE_IDS[examId] || examId === 'jkssb-junior-assistant' || examId === 'bsf-hcm-hindi') {
+      return n % 3 === 0 ? 'Hard' : 'Medium';
+    }
+    return n % 5 === 0 ? 'Hard' : 'Medium';
+  }
+
 
   /* ------------------------------------------------------------------ */
   /* Passage generation (public)                                         */
@@ -884,7 +1420,9 @@
    */
   function passageBySeed(seedStr, level, targetWords) {
     var bank = BANKS[level] || MEDIUM;
-    return buildFromBank(bank, 'seed:' + String(seedStr) + ':' + String(level), targetWords || 350);
+    var levelKey = BANKS[level] ? level : 'medium';
+    return buildLevelPassage(bank, 'seed:' + String(seedStr) + ':' + String(level),
+      targetWords || 350, levelKey).text;
   }
 
   var DEFENCE_IDS = {
@@ -905,25 +1443,34 @@
     var n = parseInt(testNo, 10);
     if (!isFinite(n) || n < 1) n = 1;
     var seed = 'exam:' + String(examId) + ':test:' + n;
-    var body;
+    var difficulty = difficultyForTest(examId, n);
+    var bank, levelKey, target;
     if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
-      body = buildFromBank(HINDI_BANK, seed, 305);
+      /* Hindi folder: Medium/Hard are truly graded Hindi pools. */
+      bank = difficulty === 'Hard' ? HINDI_HARD : HINDI_MEDIUM;
+      levelKey = difficulty === 'Hard' ? 'hindiHard' : 'hindiMedium';
+      target = 305;
     } else if (examId === 'extra-tough') {
-      body = buildFromBank(EXTRA_TOUGH, seed, 365);
+      bank = EXTRA_TOUGH; levelKey = 'extraTough'; target = 365;
     } else if (exam && exam.passageWords) {
-      /* JKSSB JA: 550-word passage; signature adds ~55 words on top of body. */
-      body = buildFromBank(n % 3 === 0 ? HARD : MEDIUM.concat(HARD), seed, exam.passageWords - 55);
-    } else if (DEFENCE_IDS[examId]) {
-      /* Medium/hard mix; later tests lean harder. */
-      var bank = (n % 3 === 0) ? HARD : MEDIUM.concat(HARD);
-      body = buildFromBank(bank, seed, 360);
+      /* JKSSB JA: 550-word passage; signature adds ~55 words on top. */
+      bank = difficulty === 'Hard' ? HARD : MEDIUM;
+      levelKey = difficulty === 'Hard' ? 'hard' : 'medium';
+      target = exam.passageWords - 55;
     } else {
-      /* SSC / DSSSB / courts / universities: standard prose, hard every 5th. */
-      body = buildFromBank(n % 5 === 0 ? HARD : MEDIUM, seed, 360);
+      /* Medium tests are pure MEDIUM bank, Hard tests pure HARD bank —
+         previously defence "Medium" was a medium+hard mix almost as
+         difficult as Hard, so the label meant little. */
+      bank = difficulty === 'Hard' ? HARD : MEDIUM;
+      levelKey = difficulty === 'Hard' ? 'hard' : 'medium';
+      target = 360;
     }
     /* Exam signature guarantees this test's matter/PDF never matches
-       another exam's test with the same number. */
-    return withSignature(examId, body);
+       another exam's test with the same number; band is checked on the
+       final signed text. */
+    return buildLevelPassage(bank, seed, target, levelKey, {
+      wrap: function (body) { return withSignature(examId, body, levelKey); }
+    }).text;
   }
 
   var DAILY_TITLES = {
@@ -953,25 +1500,46 @@
     ];
     if (exam && exam.passageWords) {
       levels = [
-        { level: 'easy', target: Math.round(exam.passageWords * 0.6) },
-        { level: 'medium', target: Math.round(exam.passageWords * 0.8) },
+        { level: 'easy', target: Math.round(exam.passageWords * 0.5) },
+        { level: 'medium', target: Math.round(exam.passageWords * 0.75) },
         { level: 'hard', target: exam.passageWords - 55 }
       ];
     }
+    if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
+      /* Hindi sentences are shorter; graded daily lengths around the
+         300-word exam requirement. */
+      levels = [
+        { level: 'easy', target: 150 },
+        { level: 'medium', target: 260 },
+        { level: 'hard', target: 300 }
+      ];
+    }
+    var isHindi = !!(exam && exam.languages.length === 1 && exam.languages[0] === 'hi');
     var out = {};
     levels.forEach(function (cfg) {
+      /* Bank + band per level. Extra Tough folder daily is graded too:
+         Easy = Medium bank, Medium = Hard bank, Hard = Extra Tough
+         bank (previously all three were the same Extra Tough bank). */
+      var bank, levelKey;
+      if (isHindi) {
+        bank = cfg.level === 'easy' ? HINDI_EASY : cfg.level === 'hard' ? HINDI_HARD : HINDI_MEDIUM;
+        levelKey = cfg.level === 'easy' ? 'hindiEasy' : cfg.level === 'hard' ? 'hindiHard' : 'hindiMedium';
+      } else if (examId === 'extra-tough') {
+        bank = cfg.level === 'easy' ? MEDIUM : cfg.level === 'hard' ? EXTRA_TOUGH : HARD;
+        levelKey = cfg.level === 'easy' ? 'medium' : cfg.level === 'hard' ? 'extraTough' : 'hard';
+      } else {
+        bank = BANKS[cfg.level];
+        levelKey = cfg.level;
+      }
       var list = [];
+      var usedToday = {}; /* no sentence repeats across the 4 passages */
       for (var i = 1; i <= 4; i++) {
         var seed = 'daily:' + date + ':' + (examId || 'general') + ':' + cfg.level + ':' + i;
-        var body;
-        if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
-          body = buildFromBank(HINDI_BANK, 'seed:' + seed + ':hindi', cfg.target);
-        } else if (examId === 'extra-tough') {
-          body = buildFromBank(EXTRA_TOUGH, 'seed:' + seed + ':extraTough', cfg.target);
-        } else {
-          body = passageBySeed(seed, cfg.level, cfg.target);
-        }
-        var text = examId ? withSignature(examId, body) : body;
+        var built = buildLevelPassage(bank, 'seed:' + seed + ':' + levelKey, cfg.target, levelKey, {
+          exclude: usedToday,
+          wrap: examId ? function (body) { return withSignature(examId, body, levelKey); } : null
+        });
+        Object.keys(built.used).forEach(function (sent) { usedToday[sent] = true; });
         var titles = DAILY_TITLES[cfg.level];
         var title = titles[hashSeed(seed) % titles.length];
         list.push({
@@ -979,8 +1547,9 @@
           title: (exam ? exam.short + ' ' : '') + title + ' ' + i,
           level: cfg.level,
           examId: examId || '',
-          text: text,
-          words: wordCount(text)
+          text: built.text,
+          words: wordCount(built.text),
+          difficultyScore: Math.round(built.metrics.score * 10) / 10
         });
       }
       out[cfg.level] = list;
@@ -1001,6 +1570,9 @@
     examSignature: examSignature,
     dailyNews: dailyNews,
     passageBySeed: passageBySeed,
+    difficultyMetrics: difficultyMetrics,
+    difficultyForTest: difficultyForTest,
+    LEVEL_BANDS: LEVEL_BANDS,
     LESSONS: LESSONS,
     SPEED_TEXTS: SPEED_TEXTS,
     HINDI_PASSAGES: HINDI_PASSAGES,

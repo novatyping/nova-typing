@@ -280,7 +280,7 @@
             // a user record without a session still needs email confirmation.
             if (id && r.data.session) return sb.from('profiles').upsert({ id: id, name: name, email: email }).then(function () {
               var u = { id: id, name: name, email: email, guest: false, avatar: '' };
-              claimGuestAttempts(id); setSession(u); return u;
+              claimGuestAttempts(id); setSession(u); Store.recordLogin(); return u;
             });
             throw new Error('Check your email to confirm your account, then log in.');
           });
@@ -308,7 +308,7 @@
             return sb.from('profiles').select('*').eq('id', user.id).single().then(function (p) {
               var prof = p.data || {};
               var u = { id: user.id, name: prof.name || (user.user_metadata && user.user_metadata.name) || email.split('@')[0], email: email, guest: false, avatar: prof.avatar || '' };
-              claimGuestAttempts(user.id); setSession(u); return u;
+              claimGuestAttempts(user.id); setSession(u); Store.recordLogin(); return u;
             });
           });
         }
@@ -427,6 +427,63 @@
           Store._recoverySession = false;
           setSession(null);
           return sb.auth.signOut().then(function () { return true; }).catch(function () { return true; });
+        });
+      });
+    },
+
+    /* ---------- owner Site Traffic (v1.8.9) ----------
+       presence heartbeat = live students; login_events = login count.
+       Only the owner account can read these (RLS in schema.sql). */
+    recordLogin: function () {
+      var sess = currentUser(); if (!sess) return;
+      loadSupabase().then(function (sb) {
+        if (!sb) return;
+        sb.from('login_events').insert({ user_id: sess.id, email: sess.email }).then(function () {});
+        Store.heartbeat();
+      }).catch(function () {});
+    },
+    heartbeat: function () {
+      var sess = currentUser(); if (!sess) return;
+      loadSupabase().then(function (sb) {
+        if (!sb) return;
+        sb.from('presence').upsert({
+          user_id: sess.id, name: sess.name || '', email: sess.email || '',
+          page: String(global.location.hash || ''), last_seen: new Date().toISOString()
+        }).then(function () {});
+      }).catch(function () {});
+    },
+    ownerStats: function () {
+      return loadSupabase().then(function (sb) {
+        if (!sb) throw new Error('Cloud could not load.');
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        var todayIso = today.toISOString();
+        var liveSince = new Date(Date.now() - 150000).toISOString();
+        function count(table, col, since) {
+          var q = sb.from(table).select('*', { count: 'exact', head: true });
+          if (since) q = q.gte(col, since);
+          return q.then(function (r) { return r.error ? null : (r.count || 0); });
+        }
+        return Promise.all([
+          count('profiles'),
+          count('profiles', 'created_at', todayIso),
+          count('login_events'),
+          count('login_events', 'created_at', todayIso),
+          count('attempts'),
+          count('attempts', 'created_at', todayIso),
+          sb.from('presence').select('name,email,page,last_seen')
+            .gte('last_seen', liveSince).order('last_seen', { ascending: false })
+            .then(function (r) { return r.error ? null : (r.data || []); }),
+          sb.from('profiles').select('name,email,created_at')
+            .order('created_at', { ascending: false }).limit(5)
+            .then(function (r) { return r.error ? [] : (r.data || []); })
+        ]).then(function (v) {
+          return {
+            totalUsers: v[0], newToday: v[1],
+            totalLogins: v[2], loginsToday: v[3],
+            totalTests: v[4], testsToday: v[5],
+            live: v[6], recentUsers: v[7],
+            needsSchema: v[2] === null || v[6] === null
+          };
         });
       });
     },

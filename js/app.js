@@ -291,7 +291,12 @@
   function navigate() {
     if (!recoveryHandling && /(access_token|error_code)=/.test(location.hash)) {
       recoveryHandling = true;
-      Store.handleRecoveryRedirect().then(function () {
+      if (isLoggedIn()) Store.heartbeat();
+  setInterval(function () { if (isLoggedIn() && !document.hidden) Store.heartbeat(); }, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && isLoggedIn()) Store.heartbeat();
+  });
+  Store.handleRecoveryRedirect().then(function () {
         recoveryHandling = false; navigate();
       }).catch(function () { recoveryHandling = false; navigate(); });
       return;
@@ -1405,6 +1410,12 @@
       graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
       '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
 
+      /* Owner Site Traffic: live students, logins, signups, tests. */
+      (isOwner()
+        ? '<div class="card card-pad owner-traffic"><h2 class="section-title">📊 Site Traffic (Owner Only)</h2>' +
+          '<div id="ownerTraffic" class="muted small">Loading traffic…</div>' +
+          '<div class="row row-wrap"><button class="btn btn-ghost" id="ownerTrafficRefresh">🔄 Refresh</button></div></div>'
+        : '') +
       /* Owner Notice Control: only the owner account sees this. */
       (isOwner()
         ? '<div class="card card-pad owner-notice"><h2 class="section-title">📢 Notice Control (Owner Only)</h2>' +
@@ -1471,6 +1482,45 @@
     });
 
     if (isOwner()) {
+      function loadTraffic() {
+        var el = $('#ownerTraffic'); if (!el) return;
+        el.textContent = 'Loading traffic…';
+        Store.ownerStats().then(function (st) {
+          if (!$('#ownerTraffic')) return;
+          function num(v) { return v == null ? '—' : v; }
+          var liveHtml = st.live == null ? '<p class="muted small">Live count ke liye schema update chahiye (Muse ko bolo).</p>'
+            : st.live.length
+              ? '<p><strong>🟢 Live now: ' + st.live.length + '</strong></p>' +
+                st.live.map(function (x) {
+                  return '<div class="rule-row"><span>' + esc(x.name || x.email) + '</span><strong>' +
+                    esc(String(x.page || '').replace('#/', '') || 'home') + '</strong></div>';
+                }).join('')
+              : '<p><strong>🟢 Live now: 0</strong></p>';
+          el.innerHTML =
+            '<div class="info-grid">' +
+            '<div class="info-item"><span>Total Students</span><strong>' + num(st.totalUsers) + '</strong></div>' +
+            '<div class="info-item"><span>New Today</span><strong>' + num(st.newToday) + '</strong></div>' +
+            '<div class="info-item"><span>Total Logins</span><strong>' + num(st.totalLogins) + '</strong></div>' +
+            '<div class="info-item"><span>Logins Today</span><strong>' + num(st.loginsToday) + '</strong></div>' +
+            '<div class="info-item"><span>Tests Given</span><strong>' + num(st.totalTests) + '</strong></div>' +
+            '<div class="info-item"><span>Tests Today</span><strong>' + num(st.testsToday) + '</strong></div>' +
+            '</div>' + liveHtml +
+            (st.recentUsers && st.recentUsers.length
+              ? '<p class="muted small" style="margin-top:8px">Latest students: ' +
+                st.recentUsers.map(function (x) { return esc(x.name || x.email); }).join(', ') + '</p>'
+              : '') +
+            (st.needsSchema ? '<p class="muted small">⚠️ Login/live counting abhi setup ho raha hai — thodi der mein khud theek ho jayega.</p>' : '');
+        }).catch(function () {
+          var e2 = $('#ownerTraffic'); if (e2) e2.textContent = 'Traffic load nahi hua. Refresh dabao.';
+        });
+      }
+      loadTraffic();
+      var trafficTimer = setInterval(function () {
+        if (!$('#ownerTraffic')) { clearInterval(trafficTimer); return; }
+        loadTraffic();
+      }, 30000);
+      $('#ownerTrafficRefresh').addEventListener('click', loadTraffic);
+
       var currentNotice = null;
       function showCurrent(n) {
         currentNotice = n;

@@ -1224,3 +1224,88 @@ body.typing-immersive .brand-name{animation:none}
   html{scroll-behavior:auto}
   body::before,body::after,.brand-name,.tile,.page{animation:none!important;transition:none!important}
 }
+
+/* ---------- v1.8.22 Dawar screenshot fixes ----------
+   1) Caret word ke LEFT side par clear vertical bar.
+   2) Exam colours: passage WHITE bg, BLACK text (dono themes mein).
+   3) Landscape trap khatam: koi orientation lock / forced fullscreen nahi.
+   4) Top toggles phone width mein fit, kabhi cut nahi.
+   5) Setup page title contrast har theme mein. */
+
+/* Setup / page title: hamesha theme text colour, kabhi dark-blue-on-black nahi */
+.page-title{color:var(--text)}
+section:fullscreen,[data-landscape-target]:fullscreen{
+  background:var(--bg);color:var(--text);overflow-y:auto;padding:14px;
+}
+section:fullscreen .page-title,
+body.nova-landscape .page-title{color:var(--text)}
+body.nova-landscape .container{max-width:none}
+
+/* Exam passage: white screen, black text — bilkul exam jaisa.
+   Cozy cream override; dark theme mein bhi passage white/black. */
+html[data-theme] .typing-immersive-wrap .passage-box,
+html[data-theme] .typing-immersive-wrap .typed-box,
+html[data-theme] .typing-wrap .passage-box,
+html[data-theme] .typing-wrap .typed-box{
+  background:#ffffff;color:#000000;
+  border:1px solid #cbd5e1;
+  box-shadow:inset 0 1px 4px rgba(15,23,42,.06);
+}
+html[data-theme] .typing-immersive-wrap .word,
+html[data-theme] .typing-wrap .word{color:#000000;padding:0}
+html[data-theme] .typing-immersive-wrap .word.current,
+html[data-theme] .typing-wrap .word.current{
+  background:#e8eefc;border-bottom-color:transparent;color:#000000;
+  border-radius:3px;
+}
+html[data-theme] .typing-immersive-wrap .word.correct,
+html[data-theme] .typing-wrap .word.correct{color:#15803d}
+html[data-theme] .typing-immersive-wrap .word.wrong,
+html[data-theme] .typing-wrap .word.wrong{color:#b91c1c}
+html[data-theme] .typing-immersive-wrap .word.extra,
+html[data-theme] .typing-wrap .word.extra{color:#7e22ce}
+/* Highlight OFF: sab black, sirf caret dikhta hai */
+.highlight-off .word.current{background:transparent;border-bottom-color:transparent}
+.highlight-off .word.correct,.highlight-off .word.wrong,.highlight-off .word.extra{
+  color:#000000;text-decoration:none;
+}
+.typed-box .typed-placeholder,.page-mode-note{color:#475569}
+
+/* Caret: current word ke bilkul LEFT edge par clear vertical bar,
+   letters se overlap nahi, highlight ON/OFF dono mein visible. */
+.typing-caret{
+  display:inline-block;width:3px;height:1.15em;
+  margin:0 2px 0 0;vertical-align:-.18em;
+  border-radius:2px;background:#2563eb;
+  animation:caretBlink 1.05s ease-in-out infinite;
+}
+@media (prefers-reduced-motion:reduce){.typing-caret{animation:none}}
+
+/* Top bar fit: timer + 4 toggles phone width mein, cut kabhi nahi.
+   Pehle overflow-x:auto se Sound left aur Scroll right cut ho rahe the. */
+.typing-topbar{flex-wrap:wrap;row-gap:6px}
+.typing-toggles{
+  flex:1 1 auto;min-width:0;overflow:visible;flex-wrap:wrap;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+}
+.typing-toggles .chip{
+  flex:initial;min-width:0;min-height:38px;padding:6px 4px;
+  font-size:.78rem;font-weight:850;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-align:center;
+}
+.typing-timer{padding:6px 11px;font-size:1.18rem}
+@media (max-width:640px){
+  .typing-title{display:none}
+  .typing-topbar{gap:6px}
+  .typing-timer{order:1;font-size:1.05rem;padding:5px 10px}
+  .typing-toggles{order:2;flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .typing-toggles .chip{min-height:36px;padding:5px 2px;font-size:.72rem}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .typing-toggles{flex:1 1 auto}
+  .typing-toggles .chip{min-height:34px;font-size:.74rem}
+  html[data-theme] .typing-immersive-wrap .passage-box,
+  html[data-theme] .typing-immersive-wrap .typed-box{
+    background:#ffffff;color:#000000;
+  }
+}

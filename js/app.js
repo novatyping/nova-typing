@@ -1180,6 +1180,7 @@
     bindS2sToggle(function (on) {
       var wrap = $('#typingWrap');
       if (wrap) { wrap.classList.toggle('s2s-on', on); wrap.classList.toggle('s2s-off', !on); }
+      syncTopCaret(); /* S2S ON: upar caret element remove; OFF: single caret wapas */
       resetRenderState(); render(); focusInput();
     });
     bindFontBtns(function (px) {
@@ -1224,7 +1225,7 @@
     function elapsedMin() { return startAt ? (Date.now() - startAt) / 60000 : 0; }
 
     /* Smooth render: sirf changed word, scroll line par, rAF batch. */
-    var caretEl = null, prevCurrent = -1, prevStates = [], lastScrollLine = -1;
+    var caretEl = null, prevCurrent = -1, prevStates = [], lastScrollLine = -1, currentWordIdx = 0;
     var raceFill = $('#raceProgressFill'), timerEl = $('#typingTimer');
     var pageTextNode = null, pagePlaceholder = null;
     if (typedBoxEl) {
@@ -1235,15 +1236,27 @@
       var bottomCaret = document.createElement('span');
       bottomCaret.className = mode === 'screen' ? 'typing-caret typing-caret-bottom' : 'typing-caret';
       bottomCaret.setAttribute('aria-hidden', 'true');
-      typedBoxEl.appendChild(pagePlaceholder);
       typedBoxEl.appendChild(pageTextNode);
       typedBoxEl.appendChild(bottomCaret);
+      typedBoxEl.appendChild(pagePlaceholder); /* cursor placeholder se PEHLE, clean look */
     }
-    if (box) {
-      caretEl = document.createElement('span');
-      caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
-      if (wordEls[0]) box.insertBefore(caretEl, wordEls[0].nextSibling); /* caret word ke RIGHT side (Dawar) */
+    /* Ek hi cursor (Dawar v1.8.30): S2S ON par upar reference matter
+       mein caret element HI NAHI hota (sirf neeche typing box mein);
+       single-screen par caret current word ke RIGHT side par. */
+    function syncTopCaret() {
+      if (mode !== 'screen' || !box || s2sOn()) {
+        if (caretEl && caretEl.parentNode) caretEl.parentNode.removeChild(caretEl);
+        caretEl = null;
+        return;
+      }
+      if (!caretEl) {
+        caretEl = document.createElement('span');
+        caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
+      }
+      var cur = wordEls[currentWordIdx] || wordEls[0];
+      if (cur && caretEl.previousSibling !== cur) box.insertBefore(caretEl, cur.nextSibling);
     }
+    syncTopCaret();
     function syncTypedPane(typed) {
       if (!typedBoxEl || !pageTextNode) return;
       var prev = pageTextNode.data;
@@ -1264,6 +1277,7 @@
       if (mode === 'screen' && box) {
         var typedWords = typed.length ? typed.split(' ') : [''];
         var current = Math.min(typedWords.length - 1, wordEls.length - 1);
+        currentWordIdx = current;
         /* Sirf wahi range update karo jo badli hai (aam taur par 1-2 words;
            backspace/paste par badi range bhi sahi handle hoti hai). */
         var lo = Math.min(prevCurrent < 0 ? 0 : prevCurrent, current);
@@ -1278,7 +1292,7 @@
         }
         if (current !== prevCurrent) {
           var cur = wordEls[current];
-          if (cur && caretEl && caretEl.previousSibling !== cur) box.insertBefore(caretEl, cur.nextSibling); /* caret RIGHT side */
+          syncTopCaret(); /* single: RIGHT side; S2S: upar koi caret nahi */
           /* Auto Scroll: sirf jab current word nayi line par jaye —
              har key par smooth-scroll hi sabse bada jank tha. */
           if (cur && autoScrollOn()) {

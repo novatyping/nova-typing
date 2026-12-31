@@ -1309,3 +1309,21 @@ html[data-theme] .typing-wrap .word.extra{color:#7e22ce}
     background:#ffffff;color:#000000;
   }
 }
+
+/* v1.8.23 PDF download fix: Preparing state, double-tap guard */
+.btn[disabled]{opacity:.65;cursor:wait;pointer-events:none}
+.btn.pdf-preparing{position:relative}
+
+/* v1.8.24 Steno AI Dictator: sliders + score cards mobile-fit */
+input[type=range]{accent-color:var(--cyan,#06b6d4);max-width:150px;vertical-align:middle}
+#stenoScore .stat-card{flex:1 1 120px}
+@media (max-width:640px){
+  input[type=range]{max-width:110px}
+  #stenoScore .stat-card{flex:1 1 42%}
+}
+
+/* v1.8.25 Steno daily matter + upload your own matter */
+.daily-matter-card{border:2px solid var(--cyan,#06b6d4)}
+.file-input{max-width:100%;padding:10px}
+#dailyRecent .chip{min-height:38px}
+#matterInfo{font-weight:600}

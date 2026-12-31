@@ -1327,3 +1327,54 @@ input[type=range]{accent-color:var(--cyan,#06b6d4);max-width:150px;vertical-alig
 .file-input{max-width:100%;padding:10px}
 #dailyRecent .chip{min-height:38px}
 #matterInfo{font-weight:600}
+
+/* v1.8.26 S2S split screen (Dawar: upar matter, neeche typing —
+   TypingBaba style) + font A-/A+. Exam white/black dono panes. */
+.typing-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.font-tools{display:inline-flex;align-items:center;gap:4px}
+.font-btn{min-width:40px;min-height:38px;padding:6px 8px;font-weight:900}
+.font-px{font-size:.78rem;font-weight:800;color:var(--text-2);min-width:34px;text-align:center}
+.s2s-toggle[aria-pressed="true"]{border-color:#2563eb;color:var(--text)}
+html[data-theme] .typing-immersive-wrap .passage-box,
+html[data-theme] .typing-immersive-wrap .typed-box{font-size:var(--typing-font,20px)}
+.s2s-stage{flex-direction:column;gap:0}
+.s2s-pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.s2s-top{flex:1 1 52%}
+.s2s-bottom{flex:1 1 48%}
+.s2s-label{
+  flex:0 0 auto;font-size:.8rem;font-weight:900;letter-spacing:.02em;
+  color:var(--text-2);padding:2px 4px 5px;user-select:none;-webkit-user-select:none;
+}
+.s2s-divider{
+  flex:0 0 auto;height:5px;margin:7px 2px;border-radius:99px;
+  background:linear-gradient(90deg,#2563eb,#06b6d4,#2563eb);
+}
+.s2s-stage .passage-box,.s2s-stage .s2s-typed{
+  flex:1 1 auto;min-height:0;height:auto;max-height:none;width:100%;
+  background:#ffffff;color:#000000;overflow-y:auto;
+  padding:clamp(14px,2.6vw,26px);line-height:1.72;
+}
+.s2s-typed{border-style:solid;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;cursor:text}
+.typing-caret-bottom{margin:0 0 0 1px}
+/* Single-screen (S2S OFF): purana layout — sirf matter, poori stage */
+.s2s-off .s2s-label,.s2s-off .s2s-divider,.s2s-off .s2s-bottom{display:none}
+.s2s-off .s2s-top{flex:1 1 auto}
+@media (max-width:640px){
+  .typing-tools{order:1;margin-left:auto}
+  .s2s-label{font-size:.74rem;padding-bottom:3px}
+  .s2s-divider{margin:5px 2px;height:4px}
+  .s2s-stage .passage-box,.s2s-stage .s2s-typed{padding:13px 14px;line-height:1.66}
+  .font-btn{min-width:36px;min-height:36px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .s2s-label{font-size:.7rem;padding-bottom:2px}
+  .s2s-divider{margin:4px 2px}
+  .s2s-stage .passage-box,.s2s-stage .s2s-typed{padding:10px 16px;line-height:1.58}
+  .s2s-top{flex:1 1 54%}.s2s-bottom{flex:1 1 46%}
+}
+body.nova-landscape .s2s-stage .passage-box,
+body.nova-landscape .s2s-stage .s2s-typed{max-height:none}
+@media print{.s2s-label,.s2s-divider,.typing-tools{display:none!important}}
+/* Recent test tap = analysis (v1.8.27) */
+a.recent-test-row{color:inherit;cursor:pointer}
+a.recent-test-row:active{transform:scale(.99)}

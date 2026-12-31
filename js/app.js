@@ -1028,7 +1028,7 @@
       ' title="' + (locked
         ? 'Backspace is set by the room host for everyone in this race'
         : 'Turn backspace ON or OFF for your practice. Exam default: ' + backspaceLabel(defaultMode)) +
-      '" aria-label="Backspace: ' + backspaceLabel(eff) + '">⌫ Backspace: ' + (eff === 'current' ? 'Current' : on ? 'ON' : 'OFF') +
+      '" aria-label="Backspace: ' + backspaceLabel(eff) + '">⌫ Backspace ' + (eff === 'current' ? 'Current' : on ? 'ON' : 'OFF') +
       (locked ? ' 🔒' : '') + '</button>';
   }
   function bindBackspaceToggle(defaultMode, currentMode, onChange) {
@@ -1039,7 +1039,7 @@
       eff = eff === 'off' ? 'on' : 'off';
       Store.LS.set('backspaceChoice', eff);
       btn.setAttribute('aria-pressed', String(eff !== 'off'));
-      btn.textContent = '⌫ Backspace: ' + (eff === 'on' ? 'ON' : 'OFF');
+      btn.textContent = '⌫ Backspace ' + (eff === 'on' ? 'ON' : 'OFF');
       btn.setAttribute('aria-label', 'Backspace: ' + backspaceLabel(eff));
       if (onChange) onChange(eff);
     });
@@ -3822,7 +3822,23 @@
   }
   whenIdle(function () {
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      /* Update turant mile (Dawar screenshot: purani cached CSS/JS chal
+         rahi thi): naya SW activate hote hi ek baar auto-reload,
+         sessionStorage guard se loop kabhi nahi. Pehli install par
+         reload nahi (controller pehle se tha tabhi). */
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) return;
+        try {
+          if (sessionStorage.getItem('novaSwReloaded')) return;
+          sessionStorage.setItem('novaSwReloaded', '1');
+        } catch (e) {}
+        location.reload();
+      });
+      var swVer = (window.NOVA_CONFIG && window.NOVA_CONFIG.version) || '';
+      navigator.serviceWorker.register('sw.js' + (swVer ? '?v=' + swVer : ''))
+        .then(function (reg) { if (reg && reg.update) reg.update(); })
+        .catch(function () {});
     }
     refreshSocialLinks();
   });

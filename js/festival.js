@@ -474,6 +474,15 @@
     var splash = document.getElementById('novaSplash');
     if (!splash || splash.classList.contains('splash-hide')) return false;
     var info = loadingGreeting(festival, date);
+    /* v1.8.31 (Dawar): festival/New Year pehla view 5-6 second —
+       splash ko 5.5s tak rakho (tap-skip 1s baad phir bhi chalega,
+       reduced-motion par splash khud chhota rakhta hai). Preview
+       ?festival=new-year bhi yahin se aata hai, wahi duration. */
+    try {
+      if (window.NovaSplash && window.NovaSplash.extendFestival) {
+        window.NovaSplash.extendFestival(5500);
+      }
+    } catch (e) {}
     splash.classList.add('festival');
     splash.setAttribute('data-festival', festival.id);
     splash.style.setProperty('--fest-1', festival.colors[0]);

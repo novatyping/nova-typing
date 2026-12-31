@@ -24,7 +24,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://xhwotcwhfmyyzhksljzi.supabase.co" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=1.8.30">
+<link rel="stylesheet" href="css/styles.css?v=1.8.31">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -83,7 +83,7 @@
 #novaSplash.festival{--fest-1:#f59e0b;--fest-2:#a855f7;--fest-3:#ec4899;background:radial-gradient(900px 520px at 50% -10%,color-mix(in srgb,var(--fest-1) 42%,transparent),transparent 62%),radial-gradient(760px 480px at 88% 112%,color-mix(in srgb,var(--fest-3) 34%,transparent),transparent 62%),linear-gradient(160deg,#0b1130,#070b1e 55%,#12082e)}
 #novaSplash.festival::before{content:"";position:absolute;top:0;left:0;right:0;height:9px;z-index:2;background:linear-gradient(90deg,var(--fest-1) 0 33.3%,var(--fest-2) 33.3% 66.6%,var(--fest-3) 66.6% 100%)}
 #novaSplash.festival .splash-greet{background:linear-gradient(90deg,var(--fest-1),var(--fest-2),var(--fest-3));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 14px rgba(0,0,0,.45))}
-#novaSplash.festival .splash-bar i{background:linear-gradient(90deg,var(--fest-1),var(--fest-2),var(--fest-3))}
+#novaSplash.festival .splash-bar i{background:linear-gradient(90deg,var(--fest-1),var(--fest-2),var(--fest-3));animation:splashFill 5.5s cubic-bezier(.22,.8,.32,1) forwards}
 #novaSplash.festival .splash-ring{border-color:var(--fest-1)}
 #novaSplash.festival .splash-ring.r2{border-color:var(--fest-3)}
 @media (prefers-reduced-motion:reduce){#novaSplash{transition:none}.splash-logo,.splash-logo::after,.splash-ring,.splash-shadow,.splash-bar i,.splash-keys span,.splash-spinner{animation:none!important}.splash-logo{transform:none}.splash-bar i{transform:scaleX(1)}}
@@ -111,9 +111,11 @@
   /* Rich loading screen (v1.8.21, Dawar): app open hone mein 3-4 second
      le to koi dikkat nahi — tab tak animated loading chalega, khaas din
      ho to greeting (festival.js ismein Happy New Year 🎊 etc. bharta
-     hai). 1 second baad tap karke skip kar sakte hain. */
-  var MIN_MS = 3200, SKIP_AFTER_MS = 1000, FAILSAFE_MS = 8000;
-  var start = Date.now(), done = false, ready = false;
+     hai). 1 second baad tap karke skip kar sakte hain.
+     v1.8.31 (Dawar): New Year/festival ka pehla view kam se kam 5-6
+     second chale — festival greeting 5.5s, normal din ~3.2s hi. */
+  var MIN_MS = 3200, FESTIVAL_MIN_MS = 5500, SKIP_AFTER_MS = 1000, FAILSAFE_MS = 7000;
+  var start = Date.now(), done = false, ready = false, finishTimer = null;
   var el = document.getElementById('novaSplash');
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) MIN_MS = 1400; /* animation band, loading bhi chhota */
@@ -138,25 +140,42 @@
   setTimeout(function(){ if (skipEl && !done) skipEl.classList.add('show'); }, SKIP_AFTER_MS);
   function finish(){
     if (done) return; done = true;
+    if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
     if (pctTimer) clearInterval(pctTimer);
     if (pctEl) pctEl.textContent = '100%';
     if (!el) return;
     el.classList.add('splash-hide');
     setTimeout(function(){ el.remove(); }, reduced ? 0 : 500);
   }
+  function scheduleFinish(){
+    if (done || !ready) return;
+    if (finishTimer) clearTimeout(finishTimer);
+    var wait = Math.max(0, MIN_MS - (Date.now() - start));
+    finishTimer = setTimeout(finish, wait); /* normal ~3.2s, festival 5.5s */
+  }
   window.hideNovaSplash = function(){
     ready = true; /* app/login peeche tayyar hai */
-    var wait = Math.max(0, MIN_MS - (Date.now() - start));
-    setTimeout(finish, wait); /* kul ~3.2s loading, phir smooth exit */
+    scheduleFinish();
   };
+  /* Festival greeting (New Year etc.) pehla view 5.5s: festival.js
+     showInSplash se bulata hai (preview ?festival=new-year bhi).
+     Reduced-motion par lamba nahi — chhota hi rahega. */
+  function extendFestival(ms){
+    if (done || reduced) return MIN_MS;
+    MIN_MS = Math.max(MIN_MS, Math.min(Number(ms) || FESTIVAL_MIN_MS, FAILSAFE_MS));
+    scheduleFinish(); /* hide pehle bula liya ho to timer bhi badal jaye */
+    return MIN_MS;
+  }
   /* Tap to skip (1s ke baad) — student jaldi mein ho to rukna na pade. */
   if (el) el.addEventListener('click', function(){
     if (Date.now() - start >= SKIP_AFTER_MS) finish();
   });
   /* Failsafe: JS/network error ho jaye to bhi kabhi atke nahi. */
   setTimeout(finish, FAILSAFE_MS);
-  window.NovaSplash = { minMs: MIN_MS, skipAfterMs: SKIP_AFTER_MS,
-    failsafeMs: FAILSAFE_MS, startedAt: start,
+  window.NovaSplash = { minMs: MIN_MS, festivalMinMs: FESTIVAL_MIN_MS,
+    skipAfterMs: SKIP_AFTER_MS, failsafeMs: FAILSAFE_MS, startedAt: start,
+    extendFestival: extendFestival,
+    currentMinMs: function(){ return MIN_MS; },
     isReady: function(){ return ready; }, isDone: function(){ return done; } };
 })();
 </script>
@@ -164,7 +183,7 @@
   <a class="brand" href="#/home" aria-label="Nova Typing home">
     <span class="brand-logo" aria-hidden="true">⌨️</span>
     <span class="brand-name">Nova Typing</span>
-    <span class="brand-version" id="brandVersion">v1.8.30</span>
+    <span class="brand-version" id="brandVersion">v1.8.31</span>
   </a>
   <div class="header-actions">
     <button class="icon-btn" id="themeBtn" title="Eye comfort / theme" aria-label="Toggle theme">🌙</button>
@@ -200,12 +219,12 @@
   </div>
 </noscript>
 
-<script defer src="js/config.js?v=1.8.30"></script>
-<script defer src="js/data.js?v=1.8.30"></script>
-<script defer src="js/scoring.js?v=1.8.30"></script>
+<script defer src="js/config.js?v=1.8.31"></script>
+<script defer src="js/data.js?v=1.8.31"></script>
+<script defer src="js/scoring.js?v=1.8.31"></script>
 <!-- js/pdf.js lazy-loaded on first PDF tap (perf v1.8.20) -->
-<script defer src="js/store.js?v=1.8.30"></script>
-<script defer src="js/festival.js?v=1.8.30"></script>
-<script defer src="js/app.js?v=1.8.30"></script>
+<script defer src="js/store.js?v=1.8.31"></script>
+<script defer src="js/festival.js?v=1.8.31"></script>
+<script defer src="js/app.js?v=1.8.31"></script>
 </body>
 </html>

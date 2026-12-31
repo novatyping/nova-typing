@@ -2,7 +2,26 @@
    Developer: MrHCM (DAWAR MASOOD) */
 (function () {
   'use strict';
-  var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore, Pdf = window.NovaPdf;
+  var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore;
+  /* PDF engine (17KB) lazy-loads on first PDF tap only (perf v1.8.20) —
+     boot par har student ko iska weight nahi uthana padta. */
+  var pdfLoading = null;
+  function ensurePdf() {
+    if (window.NovaPdf) return Promise.resolve(window.NovaPdf);
+    if (!pdfLoading) pdfLoading = new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      sc.src = 'js/pdf.js'; sc.async = true;
+      sc.onload = function () { resolve(window.NovaPdf); };
+      sc.onerror = function () { pdfLoading = null; reject(new Error('pdf load failed')); };
+      document.head.appendChild(sc);
+    });
+    return pdfLoading;
+  }
+  function downloadPdf(name, pages) {
+    ensurePdf().then(function (Pdf) { downloadPdf(name, pages); })
+      .catch(function () { toast('PDF load nahi ho saka — internet check karke dobara try karein.'); });
+  }
+  function hasDevanagari(text) { return /[\u0900-\u097F]/.test(text || ''); }
   var Fest = window.NovaFestival || null; /* festival greeting + theme (v1.8.19) */
   var todayFestival = null;
   var CFG = window.NOVA_CONFIG || {};
@@ -219,7 +238,7 @@
   /* AR Typing Platform-style passage PDF metadata (see js/pdf.js):
      bordered serif page, 3-line header, line character counts. */
   function pdfDate(iso) {
-    if (!iso) return Pdf.todayLabel();
+    if (!iso) { var d = new Date(), pp = function (n) { return (n < 10 ? '0' : '') + n; }; return pp(d.getDate()) + '-' + pp(d.getMonth() + 1) + '-' + d.getFullYear(); }
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
     return m ? m[3] + '-' + m[2] + '-' + m[1] : iso;
   }
@@ -261,12 +280,12 @@
   }
   function downloadPassagePdf(title, subtitle, text, opts) {
     opts = opts || {};
-    if (Pdf.hasDevanagari(text)) { toast('Hindi passage: use Print for correct font.'); printPassage(title, text, opts); return; }
+    if (hasDevanagari(text)) { toast('Hindi passage: use Print for correct font.'); printPassage(title, text, opts); return; }
     var page = { kind: 'passage', title: opts.title || title, body: text };
     ['passageId', 'language', 'date', 'examLabel', 'difficulty', 'words', 'characters'].forEach(function (k) {
       if (opts[k] != null) page[k] = opts[k];
     });
-    Pdf.download(title.replace(/[^\w\- ]/g, '').replace(/\s+/g, '-') + '.pdf', [page]);
+    downloadPdf(title.replace(/[^\w\- ]/g, '').replace(/\s+/g, '-') + '.pdf', [page]);
     toast('PDF downloaded — print it for page-to-screen practice.');
   }
   /* Browser-print fallback (Hindi/Devanagari) in the same bordered serif
@@ -484,8 +503,12 @@
     } catch (e) {}
   }
 
+  var lastKeyClickAt = 0;
   function keyClick() {
     if (!soundOn) return;
+    var nowMs = Date.now();
+    if (nowMs - lastKeyClickAt < 35) return; /* tez typing par oscillator flood nahi */
+    lastKeyClickAt = nowMs;
     try {
       var ctx = ensureAudioCtx();
       var o = ctx.createOscillator(), g = ctx.createGain();
@@ -738,12 +761,12 @@
           meta.body = D.passageFor(exam.id, i);
           items.push(meta);
         }
-        if (Pdf.hasDevanagari(items[0].body)) { toast('Hindi folder: print one test at a time for correct font.'); return; }
+        if (hasDevanagari(items[0].body)) { toast('Hindi folder: print one test at a time for correct font.'); return; }
         var pages = bundlePages(
           (exam.id === 'bsf-hcm' ? 'BSF & All Forces HCM' : exam.short) + ' ' +
             (lang === 'hi' ? 'Hindi' : 'English') + ' Typing Test',
           'PDF Bundle Series - ' + pdfDate(), lang === 'hi' ? 'Hindi' : 'English', items);
-        Pdf.download(exam.name.replace(/\s+/g, '-') + '-All-Tests.pdf', pages);
+        downloadPdf(exam.name.replace(/\s+/g, '-') + '-All-Tests.pdf', pages);
         toast('All tests PDF downloaded.');
       }, 50);
     });
@@ -846,7 +869,7 @@
     $all('[data-dlall]').forEach(function (b) { b.addEventListener('click', function () {
       var level = b.getAttribute('data-dlall');
       var diff = level.charAt(0).toUpperCase() + level.slice(1);
-      Pdf.download('Daily-' + date + '-' + level + '.pdf', bundlePages(
+      downloadPdf('Daily-' + date + '-' + level + '.pdf', bundlePages(
         dailyExam.short + ' Daily ' + diff + ' English Typing Test',
         'PDF Bundle Series - ' + pdfDate(date), 'English',
         data[level].map(function (p, idx) {
@@ -1078,11 +1101,12 @@
     bindHighlightToggle(function (on) {
       var wrap = $('#typingWrap');
       if (wrap) wrap.classList.toggle('highlight-off', !on);
+      if (typeof resetRenderState === 'function') resetRenderState();
       render();
       focusInput();
     });
     bindAutoScrollToggle(function (on) {
-      if (on) render();
+      if (on) { if (typeof resetRenderState === 'function') resetRenderState(); render(); }
       focusInput();
     });
     bindBackspaceToggle(r.backspaceDefault, r.backspace, function (eff) {
@@ -1123,65 +1147,105 @@
     });
 
     function elapsedMin() { return startAt ? (Date.now() - startAt) / 60000 : 0; }
+
+    /* ---- Butter-smooth typing render (perf v1.8.20, Dawar: bilkul lag nahi) ----
+       Pehle har keystroke par SAARA passage (350-550 words) re-render hota
+       tha + smooth-scroll har key par. Ab sirf changed word(s) ki class
+       badalti hai, caret ek hi element hai, auto-scroll sirf line badalne
+       par, aur render requestAnimationFrame mein batch hota hai. */
+    var caretEl = null, prevCurrent = -1, prevStates = [], lastScrollLine = -1;
+    var raceFill = $('#raceProgressFill'), timerEl = $('#typingTimer');
+    var pageTextNode = null, pagePlaceholder = null, lastPageLen = -1;
+    if (typedBoxEl) {
+      pagePlaceholder = document.createElement('span');
+      pagePlaceholder.className = 'typed-placeholder';
+      pagePlaceholder.textContent = 'Start typing…';
+      pageTextNode = document.createTextNode('');
+      caretEl = document.createElement('span');
+      caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
+      typedBoxEl.appendChild(pagePlaceholder);
+      typedBoxEl.appendChild(pageTextNode);
+      typedBoxEl.appendChild(caretEl);
+    } else if (box) {
+      caretEl = document.createElement('span');
+      caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
+      if (wordEls[0]) box.insertBefore(caretEl, wordEls[0]);
+    }
+    function wordState(i, current, typedWords) {
+      if (i < current) return typedWords[i] === expected[i] ? 'correct' : 'wrong';
+      if (i === current) return 'current';
+      return '';
+    }
     function render() {
       var typed = input.value;
-      var typedWords = typed.length ? typed.split(' ') : [''];
-      var current = typedWords.length - 1;
       if (mode === 'screen' && box) {
-        wordEls.forEach(function (el, i) {
-          el.classList.remove('current', 'correct', 'wrong');
-          if (i < current) el.classList.add(typedWords[i] === expected[i] ? 'correct' : 'wrong');
-          else if (i === current) el.classList.add('current');
-        });
-        // Visible blinking caret at the current word, so the student
-        // always has a clear reference point (also with highlight OFF).
-        var caret = box.querySelector('.typing-caret');
-        if (!caret) {
-          caret = document.createElement('span');
-          caret.className = 'typing-caret';
-          caret.setAttribute('aria-hidden', 'true');
-        }
-        var cur = wordEls[Math.min(current, wordEls.length - 1)];
-        if (cur) box.insertBefore(caret, cur);
-        /* Auto Scroll ON: passage scrolls inside its own box so the
-           current line stays comfortably visible. OFF: passage stays
-           where the student left it (manual scroll only). */
-        if (cur && autoScrollOn()) {
-          var target = cur.offsetTop - box.clientHeight / 3;
-          if (Math.abs(box.scrollTop - target) > 4) {
-            try { box.scrollTo({ top: Math.max(0, target), behavior: 'smooth' }); }
-            catch (e) { box.scrollTop = Math.max(0, target); }
+        var typedWords = typed.length ? typed.split(' ') : [''];
+        var current = Math.min(typedWords.length - 1, wordEls.length - 1);
+        /* Sirf wahi range update karo jo badli hai (aam taur par 1-2 words;
+           backspace/paste par badi range bhi sahi handle hoti hai). */
+        var lo = Math.min(prevCurrent < 0 ? 0 : prevCurrent, current);
+        var hi = Math.max(prevCurrent, current);
+        if (prevCurrent < 0) { lo = 0; hi = current; }
+        for (var i = lo; i <= hi && i < wordEls.length; i++) {
+          var st = wordState(i, typedWords.length - 1, typedWords);
+          if (prevStates[i] !== st) {
+            prevStates[i] = st;
+            wordEls[i].className = 'word' + (st ? ' ' + st : '');
           }
         }
+        if (current !== prevCurrent) {
+          var cur = wordEls[current];
+          if (cur && caretEl && caretEl.nextSibling !== cur) box.insertBefore(caretEl, cur);
+          /* Auto Scroll: sirf jab current word nayi line par jaye —
+             har key par smooth-scroll hi sabse bada jank tha. */
+          if (cur && autoScrollOn()) {
+            var line = cur.offsetTop;
+            if (line !== lastScrollLine) {
+              lastScrollLine = line;
+              var target = Math.max(0, line - box.clientHeight / 3);
+              if (Math.abs(box.scrollTop - target) > 4) box.scrollTop = target;
+            }
+          }
+          prevCurrent = current;
+        }
       } else if (typedBoxEl) {
-        // Typed text + blinking caret at the exact typing position.
-        typedBoxEl.innerHTML = '<span class="page-mode-note">📄 Page-to-Screen — type from your printed page</span>' +
-          (typed
-            ? esc(typed)
-            : '<span class="typed-placeholder">Start typing…</span>') +
-          '<span class="typing-caret" aria-hidden="true"></span>';
-        typedBoxEl.scrollTop = typedBoxEl.scrollHeight;
+        /* Page mode: innerHTML re-render ki jagah ek text node update. */
+        if (typed.length !== lastPageLen) {
+          lastPageLen = typed.length;
+          pageTextNode.data = typed;
+          pagePlaceholder.style.display = typed ? 'none' : '';
+          typedBoxEl.scrollTop = typedBoxEl.scrollHeight;
+        }
       }
       /* Live Room race: progress bar only, no speed/accuracy numbers. */
-      var fill = $('#raceProgressFill');
-      if (fill) {
+      if (raceFill) {
         var doneWords = typed.trim() ? typed.trim().split(/\s+/).length : 0;
-        fill.style.width = Math.min(100, Math.round(doneWords / Math.max(1, expected.length) * 100)) + '%';
+        var pctW = Math.min(100, Math.round(doneWords / Math.max(1, expected.length) * 100));
+        if (raceFill._pct !== pctW) { raceFill._pct = pctW; raceFill.style.width = pctW + '%'; }
       }
+    }
+    function resetRenderState() { prevCurrent = -1; prevStates = []; lastScrollLine = -1; }
+    var renderQueued = false;
+    function queueRender() {
+      if (renderQueued) return; renderQueued = true;
+      requestAnimationFrame(function () { renderQueued = false; render(); });
     }
 
     input.addEventListener('input', function () {
       if (!startAt && input.value.length) { startAt = Date.now(); startTestAudio(); }
-      render();
+      queueRender();
     });
 
-    every(250, function () {
+    var lastTimerText = '';
+    every(500, function () {
       if (finished || !startAt) return;
       var remain = totalSec - (Date.now() - startAt) / 1000;
-      var tEl = $('#typingTimer');
-      if (tEl) {
-        tEl.textContent = fmtTime(remain);
-        tEl.classList.toggle('timer-warn', remain <= 30);
+      if (timerEl) {
+        var txt = fmtTime(remain);
+        if (txt !== lastTimerText) {
+          lastTimerText = txt; timerEl.textContent = txt;
+          timerEl.classList.toggle('timer-warn', remain <= 30);
+        }
       }
       if (remain <= 0) finish(true);
     });
@@ -1484,7 +1548,7 @@
         '', 'Error Breakdown:'
       ].concat(breakdownRows.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
         .concat(['', 'Original Passage:', cfg.text, '', 'Your Typed Text:', data.typed]);
-      Pdf.download('Nova-Typing-Result-' + resultId + '.pdf',
+      downloadPdf('Nova-Typing-Result-' + resultId + '.pdf',
         [{ kind: 'detail', title: 'Typing Test Result - ' + cfg.title,
            subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId + ' | ' + testDate,
            body: lines.join('\n') }]);
@@ -2538,7 +2602,7 @@
     $('#myDetailBtn').addEventListener('click', function () { renderResult(myData); });
     $('#roomPdfBtn').addEventListener('click', function () {
       var sorted = sortedResults();
-      Pdf.download('Live-Room-' + room.code + '-Results.pdf', [{
+      downloadPdf('Live-Room-' + room.code + '-Results.pdf', [{
         kind: 'detail', title: 'Live Room Full Results - ' + exam.name,
         subtitle: room.code + ' | ' + new Date().toLocaleDateString('en-IN'),
         body: sorted.map(function (p, i) {
@@ -3262,16 +3326,24 @@
     return origSave(attempt);
   };
 
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+  /* SW registration + social-link refresh first paint ke baad (idle) —
+     boot par network/CPU ka bojh kam, app turant khulti hai. */
+  function whenIdle(fn) {
+    if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 2500 });
+    else setTimeout(fn, 600);
   }
+  whenIdle(function () {
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+    refreshSocialLinks();
+  });
   /* If the student arrived from an email password-reset link, establish
      the recovery session first, then route (to #/reset-password). */
   /* Festival theme pura din; greeting overlay din mein ek baar,
      app open karte hi (splash ke baad). Preview: ?festival=republic-day */
   if (Fest) { try { todayFestival = Fest.init(); } catch (e) {} }
   renderSocialLinks();       // footer buttons with cached/default links
-  refreshSocialLinks();      // then latest owner-saved links for students
   Store.handleRecoveryRedirect().then(function () {
     navigate();
     if (window.hideNovaSplash) window.hideNovaSplash();

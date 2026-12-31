@@ -315,7 +315,7 @@
     function pick() { return colors[Math.floor(Math.random() * colors.length)]; }
 
     function burst(x, y) {
-      var n = 46, base = pick();
+      var n = 34, base = pick(); /* perf: kam particles, same maza */
       for (var i = 0; i < n; i++) {
         var ang = (Math.PI * 2 * i) / n + rand(-0.06, 0.06);
         var sp = rand(1.6, 5.2);
@@ -375,9 +375,10 @@
           ctx.beginPath(); ctx.ellipse(0, 0, p.size / 2, p.size / 3.4, 0, 0, 6.29);
           ctx.fill(); ctx.restore();
         } else {
-          if (p.shape === 'glow') { ctx.shadowBlur = 14; ctx.shadowColor = p.color; }
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (p.shape === 'snow' ? 0.55 : 1), 0, 6.29);
-          ctx.fill(); ctx.shadowBlur = 0;
+          /* shadowBlur har particle par GPU-heavy hai — glow ke liye
+             bada halka circle hi kaafi hai (perf v1.8.20). */
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (p.shape === 'snow' ? 0.55 : p.shape === 'glow' ? 1.7 : 1), 0, 6.29);
+          ctx.fill();
         }
         return true;
       });

@@ -5,21 +5,63 @@
   var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore;
   /* PDF engine (17KB) lazy-loads on first PDF tap only (perf v1.8.20) —
      boot par har student ko iska weight nahi uthana padta. */
-  var pdfLoading = null;
+  var pdfLoading = null, pdfBusy = false;
   function ensurePdf() {
     if (window.NovaPdf) return Promise.resolve(window.NovaPdf);
     if (!pdfLoading) pdfLoading = new Promise(function (resolve, reject) {
       var sc = document.createElement('script');
-      sc.src = 'js/pdf.js'; sc.async = true;
-      sc.onload = function () { resolve(window.NovaPdf); };
-      sc.onerror = function () { pdfLoading = null; reject(new Error('pdf load failed')); };
+      var ver = (window.NOVA_CONFIG && window.NOVA_CONFIG.version) || '';
+      sc.src = 'js/pdf.js' + (ver ? '?v=' + ver : ''); sc.async = true;
+      var timer = setTimeout(function () {
+        pdfLoading = null; reject(new Error('pdf load timeout'));
+      }, 15000);
+      sc.onload = function () {
+        clearTimeout(timer);
+        if (window.NovaPdf) resolve(window.NovaPdf);
+        else { pdfLoading = null; reject(new Error('pdf load failed')); }
+      };
+      sc.onerror = function () {
+        clearTimeout(timer); pdfLoading = null; reject(new Error('pdf load failed'));
+      };
       document.head.appendChild(sc);
     });
     return pdfLoading;
   }
-  function downloadPdf(name, pages) {
-    ensurePdf().then(function (Pdf) { downloadPdf(name, pages); })
-      .catch(function () { toast('PDF load nahi ho saka — internet check karke dobara try karein.'); });
+  /* PDF download — BUG FIX (v1.8.23): pehle ye function khud ko hi
+     recursively call karta tha (Pdf.download ki jagah downloadPdf),
+     infinite promise loop se poora system hang ho jata tha, download
+     kabhi hoti hi nahi thi. Ab: button Preparing state, chunked async
+     build with progress, double-tap guard, success/error toast. */
+  function downloadPdf(name, pages, btn) {
+    if (pdfBusy) { toast('PDF ban raha hai — ek second rukiye…'); return Promise.reject(new Error('pdf busy')); }
+    pdfBusy = true;
+    var oldHtml = btn ? btn.innerHTML : null;
+    if (btn) {
+      btn.disabled = true; btn.classList.add('pdf-preparing');
+      btn.innerHTML = '⏳ Preparing PDF…';
+    }
+    function restore() {
+      pdfBusy = false;
+      if (btn && btn.isConnected) {
+        btn.disabled = false; btn.classList.remove('pdf-preparing');
+        if (oldHtml != null) btn.innerHTML = oldHtml;
+      }
+    }
+    return ensurePdf().then(function (Pdf) {
+      return Pdf.downloadAsync(name, pages, function (pct) {
+        if (btn && btn.isConnected) btn.innerHTML = '⏳ Preparing PDF… ' + pct + '%';
+      });
+    }).then(function (blob) {
+      restore();
+      toast('✅ PDF downloaded — print karke page-to-screen practice karein.');
+      return blob;
+    }).catch(function (err) {
+      restore();
+      if (!err || err.message !== 'pdf busy') {
+        toast('PDF nahi ban saka — internet check karke dobara try karein.');
+      }
+      throw err;
+    });
   }
   function hasDevanagari(text) { return /[\u0900-\u097F]/.test(text || ''); }
   var Fest = window.NovaFestival || null; /* festival greeting + theme (v1.8.19) */
@@ -274,15 +316,21 @@
     }];
     return pages.concat(items);
   }
-  function downloadPassagePdf(title, subtitle, text, opts) {
+  function downloadPassagePdf(title, subtitle, text, opts, btn) {
     opts = opts || {};
     if (hasDevanagari(text)) { toast('Hindi passage: use Print for correct font.'); printPassage(title, text, opts); return; }
     var page = { kind: 'passage', title: opts.title || title, body: text };
     ['passageId', 'language', 'date', 'examLabel', 'difficulty', 'words', 'characters'].forEach(function (k) {
       if (opts[k] != null) page[k] = opts[k];
     });
-    downloadPdf(title.replace(/[^\w\- ]/g, '').replace(/\s+/g, '-') + '.pdf', [page]);
-    toast('PDF downloaded — print it for page-to-screen practice.');
+    downloadPdf(title.replace(/[^\w\- ]/g, '').replace(/\s+/g, '-') + '.pdf', [page], btn)
+      .catch(function (err) {
+        /* Fallback: PDF fail ho to Print/Save-as-PDF khol do. */
+        if (err && err.message !== 'pdf busy') {
+          toast('Print window khul raha hai — wahan se Save as PDF kar lein.');
+          printPassage(title, text, opts);
+        }
+      });
   }
   /* Browser-print fallback (Hindi/Devanagari) in the same bordered serif
      layout: 3-line header, line character counts, centered footer. */
@@ -556,10 +604,10 @@
   route('home', function () {
     var u = user();
     var tiles = [
-      ['folders', '📁', 'Exam Folders', 'BSF · CRPF · JKSSB · SSC · Extra Tough'],
+      ['folders', '🎯', 'EXAMS', 'BSF · CRPF · JKSSB · SSC · Extra Tough'],
       ['updates', '📢', 'Exam Updates', 'Vacancies · Admit Card · Results'],
       ['live', '🏁', 'Live Room', 'Join or create a race'],
-      ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
+      ['steno', '🎧', 'Steno Studio', 'AI Dictator · Male/Female voice'],
       ['match', '✅', 'Match Code', 'Check your typing'],
       ['speed', '⚡', 'Speed Lab', '15s – 120s tests'],
       ['lessons', '🎓', 'Lessons', 'Beginner to pro'],
@@ -622,7 +670,8 @@
   /* ================= MORE TOOLS ================= */
   route('more', function () {
     var tools = [
-      ['steno', '🎧', 'Steno Studio', 'Dictation 80/100/120'],
+      ['folders', '🎯', 'EXAMS', 'BSF · CRPF · JKSSB · SSC · Extra Tough'],
+      ['steno', '🎧', 'Steno Studio', 'AI Dictator · Male/Female voice'],
       ['match', '✅', 'Match Code', 'Check your typing'],
       ['speed', '⚡', 'Speed Lab', '15s – 120s tests'],
       ['lessons', '🎓', 'Lessons', 'Beginner to pro'],
@@ -645,8 +694,8 @@
 
   /* ================= FOLDERS ================= */
   route('folders', function () {
-    app.innerHTML = '<section class="page"><h1 class="page-title">📁 Exam Folders</h1>' +
-      '<p class="page-sub">Every exam has its own folder with numbered tests. All tests are free and unlocked — no subscription.</p>' +
+    app.innerHTML = '<section class="page"><h1 class="page-title">🎯 EXAMS</h1>' +
+      '<p class="page-sub">Choose your exam — every exam has numbered tests and daily passages. All tests are free and unlocked — no subscription.</p>' +
       '<div class="folder-grid">' + D.EXAMS.map(function (ex) {
         return '<a class="folder-card" href="#/folder/' + ex.id + '">' + emblemHtml(ex, 64) +
           '<span class="folder-name">' + esc(ex.name) + '</span>' +
@@ -705,7 +754,7 @@
             passageId: idx + 1, title: p.title + ' - ' + pdfDate(dailyDate),
             date: pdfDate(dailyDate), examLabel: exam.short,
             difficulty: dailyLevel.charAt(0).toUpperCase() + dailyLevel.slice(1)
-          });
+          }, b);
         });
       });
       $all('[data-fdaily-start]').forEach(function (b) {
@@ -740,7 +789,7 @@
       $all('[data-pdf]').forEach(function (b) {
         b.addEventListener('click', function () {
           var n = +b.getAttribute('data-pdf');
-          downloadPassagePdf(exam.name + ' TEST-' + n, 'Nova Typing · ' + exam.durationMin + ' minutes · Required ' + r.requiredWpm + ' WPM', D.passageFor(exam.id, n), examPdfMeta(exam, n, lang));
+          downloadPassagePdf(exam.name + ' TEST-' + n, 'Nova Typing · ' + exam.durationMin + ' minutes · Required ' + r.requiredWpm + ' WPM', D.passageFor(exam.id, n), examPdfMeta(exam, n, lang), b);
         });
       });
     }
@@ -750,23 +799,30 @@
       renderTests();
       toast('TEST-1 to TEST-' + shownTests + ' shown — all free and unlocked.');
     });
-    $('#printAllBtn').addEventListener('click', function () {
-      toast('Preparing PDF of all tests…');
-      setTimeout(function () {
-        var items = [];
-        for (var i = 1; i <= exam.testCount; i++) {
+    $('#printAllBtn').addEventListener('click', function (e) {
+      var btn = e.currentTarget;
+      if (btn.disabled) return;
+      var oldHtml = btn.innerHTML;
+      btn.disabled = true; btn.classList.add('pdf-preparing');
+      btn.innerHTML = '⏳ Preparing PDF…';
+      var items = [], i = 1;
+      (function chunk() {
+        var end = Math.min(exam.testCount, i + 9);
+        for (; i <= end; i++) {
           var meta = examPdfMeta(exam, i, lang);
           meta.body = D.passageFor(exam.id, i);
           items.push(meta);
         }
-        if (hasDevanagari(items[0].body)) { toast('Hindi folder: print one test at a time for correct font.'); return; }
+        btn.innerHTML = '⏳ Preparing PDF… ' + Math.round(items.length / exam.testCount * 50) + '%';
+        if (i <= exam.testCount) { setTimeout(chunk, 0); return; }
+        btn.disabled = false; btn.classList.remove('pdf-preparing'); btn.innerHTML = oldHtml;
+        if (hasDevanagari(items[0].body)) { toast('Hindi exam: print one test at a time for correct font.'); return; }
         var pages = bundlePages(
           (exam.id === 'bsf-hcm' ? 'BSF & All Forces HCM' : exam.short) + ' ' +
             (lang === 'hi' ? 'Hindi' : 'English') + ' Typing Test',
           'PDF Bundle Series - ' + pdfDate(), lang === 'hi' ? 'Hindi' : 'English', items);
-        downloadPdf(exam.name.replace(/\s+/g, '-') + '-All-Tests.pdf', pages);
-        toast('All tests PDF downloaded.');
-      }, 50);
+        downloadPdf(exam.name.replace(/\s+/g, '-') + '-All-Tests.pdf', pages, btn).catch(function () {});
+      })();
     });
   });
 
@@ -861,7 +917,7 @@
         passageId: +spec[1] + 1, title: p.title + ' - ' + pdfDate(date),
         date: pdfDate(date), examLabel: dailyExam.short,
         difficulty: spec[0].charAt(0).toUpperCase() + spec[0].slice(1)
-      });
+      }, b);
       downloaded[date + '_' + b.getAttribute('data-dl').replace(':', '_')] = 1; Store.LS.set('downloaded', downloaded);
     }); });
     $all('[data-dlall]').forEach(function (b) { b.addEventListener('click', function () {
@@ -873,8 +929,7 @@
         data[level].map(function (p, idx) {
           return { kind: 'passage', passageId: idx + 1, title: p.title + ' - ' + pdfDate(date),
             body: p.text, date: pdfDate(date), examLabel: dailyExam.short, difficulty: diff };
-        })));
-      toast('Downloaded all 4 ' + level + ' passages.');
+        })), b);
     }); });
     $all('[data-start]').forEach(function (b) { b.addEventListener('click', function () {
       var p = passageOf(b.getAttribute('data-start'));
@@ -887,7 +942,7 @@
       downloadPassagePdf(n.title, 'Nova Typing Daily News', n.body, {
         passageId: ni + 1, title: n.title + ' - ' + pdfDate(date),
         date: pdfDate(date), examLabel: 'Daily News', difficulty: 'Medium'
-      });
+      }, b);
     }); });
     $all('[data-news-start]').forEach(function (b) { b.addEventListener('click', function () {
       var n = D.dailyNews(date)[+b.getAttribute('data-news-start')];
@@ -1030,7 +1085,7 @@
     var testNoMatch = /TEST-(\d+)/.exec(cfg.title || '');
     var setupMeta = examPdfMeta(exam, testNoMatch ? +testNoMatch[1] : 1, lang);
     if (!testNoMatch) setupMeta.title = cfg.title;
-    $('#setupPdf').addEventListener('click', function () { downloadPassagePdf(cfg.title, 'Nova Typing · Required ' + r.requiredWpm + ' WPM', cfg.text, setupMeta); });
+    $('#setupPdf').addEventListener('click', function (e) { downloadPassagePdf(cfg.title, 'Nova Typing · Required ' + r.requiredWpm + ' WPM', cfg.text, setupMeta, e.currentTarget); });
     $('#setupPrint').addEventListener('click', function () { printPassage(cfg.title, cfg.text, setupMeta); });
     $('#setupStart').addEventListener('click', function () {
       runTest(cfg, r, mode, { onQuit: function () { setupTest(cfg); } });
@@ -1542,7 +1597,7 @@
       var top = mine.length ? Math.max(1, Math.round(rank / mine.length * 100)) : 100;
       $('#rankOut').textContent = 'Your rank among your ' + mine.length + ' tests: #' + rank + ' · Top ' + top + '% · Net ' + res.netWpm.toFixed(2) + ' WPM';
     });
-    $('#resultPdfBtn').addEventListener('click', function () {
+    $('#resultPdfBtn').addEventListener('click', function (e) {
       var lines = [
         'Status: ' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED'),
         'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + requiredLabel,
@@ -1557,8 +1612,7 @@
       downloadPdf('Nova-Typing-Result-' + resultId + '.pdf',
         [{ kind: 'detail', title: 'Typing Test Result - ' + cfg.title,
            subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId + ' | ' + testDate,
-           body: lines.join('\n') }]);
-      toast('Result PDF downloaded.');
+           body: lines.join('\n') }], e.currentTarget);
     });
     $('#shareBtn').addEventListener('click', function () {
       var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Accuracy ' + displayAccuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
@@ -1629,7 +1683,7 @@
       '<span class="trust-pill">🎯 100% accurate scoring</span>' +
       '<span class="trust-pill">📏 Exact BSF / CRPF rules</span>' +
       '<span class="trust-pill">📊 Detailed result</span>' +
-      '<span class="trust-pill">📁 Exam folders + Daily passages</span>' +
+      '<span class="trust-pill">🎯 EXAMS + Daily passages</span>' +
       '<span class="trust-pill">🏁 Live Room</span>' +
       '</div></div>' +
       '<div class="card card-pad auth-card">' + authNoticeHtml() + '<div class="tabs">' +
@@ -2487,11 +2541,11 @@
       if (cloud) Store.updateRoom(room.code, { passage: v });
       toast('Matter updated for all mates.');
     });
-    $('#downloadRoomPdf').addEventListener('click', function () {
+    $('#downloadRoomPdf').addEventListener('click', function (e) {
       downloadPassagePdf('Live Room ' + room.code + ' Passage', exam.name + ' · ' + room.durationMin + ' minutes', room.passage, {
         passageId: 1, title: 'Live Room ' + room.code + ' Passage',
         date: pdfDate(), examLabel: exam.short, difficulty: 'Live Room'
-      });
+      }, e.currentTarget);
     });
 
     function collectResult(msg) {
@@ -2606,7 +2660,7 @@
       });
     }
     $('#myDetailBtn').addEventListener('click', function () { renderResult(myData); });
-    $('#roomPdfBtn').addEventListener('click', function () {
+    $('#roomPdfBtn').addEventListener('click', function (e) {
       var sorted = sortedResults();
       downloadPdf('Live-Room-' + room.code + '-Results.pdf', [{
         kind: 'detail', title: 'Live Room Full Results - ' + exam.name,
@@ -2614,106 +2668,430 @@
         body: sorted.map(function (p, i) {
           return (i + 1) + '. ' + p.name + ' — Net ' + p.netWpm.toFixed(2) + ' WPM, Gross ' + p.grossWpm.toFixed(2) + ' WPM, Accuracy ' + p.accuracy.toFixed(2) + '%, ' + (p.qualified ? 'Qualified' : 'Not Qualified');
         }).join('\n')
-      }]);
+      }], e.currentTarget);
     });
   }
 
-  /* ================= STENO STUDIO ================= */
-  route('steno', function () {
-    var voices = [];
-    function loadVoices() {
-      voices = (window.speechSynthesis ? speechSynthesis.getVoices() : []).slice().sort(function (a, b) {
-        return voiceScore(b) - voiceScore(a);
-      });
-      var sel = $('#voiceSel');
-      if (sel) sel.innerHTML = voices.map(function (v, i) {
-        return '<option value="' + i + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>';
-      }).join('') || '<option>No voice found on this device</option>';
-    }
-    function voiceScore(v) {
-      var n = (v.name + ' ' + v.lang).toLowerCase(), s = 0;
-      if (/natural|neural|premium|enhanced|wavenet/.test(n)) s += 50;
-      if (/en-in|hi-in/.test(n)) s += 30;
-      if (/india|indian/.test(n)) s += 25;
-      if (/google/.test(n)) s += 15;
-      if (/microsoft/.test(n)) s += 10;
-      if (v.default) s += 5;
-      return s;
-    }
-    app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio</h1>' +
-      '<p class="page-sub">Listen to the dictation in a natural human voice, write shorthand, then type your transcription and check with Match Code.</p>' +
-      '<div class="card card-pad"><div class="field"><label class="label">Dictation</label><select class="select" id="dictSel">' +
-      D.STENO_DICTATIONS.map(function (d, i) { return '<option value="' + i + '">' + esc(d.title) + ' · ' + d.speedWpm + ' WPM · ' + (d.lang === 'hi' ? 'Hindi' : 'English') + '</option>'; }).join('') +
-      '</select></div>' +
-      '<div class="field"><label class="label">Speed</label><div class="row row-wrap" id="speedChips">' +
-      [80, 100, 120].map(function (s) { return '<button class="chip' + (s === 100 ? ' active' : '') + '" data-speed="' + s + '">' + s + ' WPM</button>'; }).join('') + '</div></div>' +
-      '<div class="field"><label class="label">Voice (most natural first)</label><div class="row"><select class="select" id="voiceSel"></select>' +
-      '<button class="btn btn-ghost" id="voicePreview">▶️ Preview</button></div>' +
-      '<p class="muted small">Voice quality depends on your phone/PC voices. Natural/Neural voices sound most human.</p></div>' +
-      '<div class="row row-wrap"><button class="btn btn-primary" id="playBtn">▶️ Play Dictation</button>' +
-      '<button class="btn btn-ghost" id="pauseBtn">⏸️ Pause</button><button class="btn btn-ghost" id="stopBtn">⏹️ Stop</button>' +
-      '<span class="muted" id="dictStatus"></span></div></div>' +
-      '<div class="card card-pad"><h3 class="section-title">✍️ Your Transcription</h3>' +
-      '<textarea class="textarea" id="transcript" rows="8" placeholder="Type the full transcription here with proper formatting, paragraphs and punctuation…"></textarea>' +
-      '<div class="row row-wrap"><button class="btn btn-primary" id="checkTranscript">✅ Check with Match Code</button>' +
-      '<button class="btn btn-ghost" id="showOriginal">Show Original</button></div>' +
-      '<div id="originalBox" class="compare-panel hidden"><p class="compare-text"></p></div></div></section>';
-
-    loadVoices();
-    if (window.speechSynthesis) speechSynthesis.onvoiceschanged = loadVoices;
-    var speed = 100;
-    $all('#speedChips .chip').forEach(function (c) {
-      c.addEventListener('click', function () {
-        $all('#speedChips .chip').forEach(function (x) { x.classList.remove('active'); });
-        c.classList.add('active'); speed = +c.getAttribute('data-speed');
-      });
+  /* ================= STENO STUDIO — AI DICTATOR (v1.8.25) =================
+     Dawar: AI dictator male/female voice; roz different daily matter;
+     upload your own matter. Engine js/steno.js lazy-load (boot halka). */
+  var stenoLoading = null;
+  function ensureSteno() {
+    if (window.NovaSteno) return Promise.resolve(window.NovaSteno);
+    if (!stenoLoading) stenoLoading = new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      var ver = (window.NOVA_CONFIG && window.NOVA_CONFIG.version) || '';
+      sc.src = 'js/steno.js' + (ver ? '?v=' + ver : ''); sc.async = true;
+      var timer = setTimeout(function () { stenoLoading = null; reject(new Error('steno load timeout')); }, 15000);
+      sc.onload = function () {
+        clearTimeout(timer);
+        if (window.NovaSteno) resolve(window.NovaSteno);
+        else { stenoLoading = null; reject(new Error('steno load failed')); }
+      };
+      sc.onerror = function () { clearTimeout(timer); stenoLoading = null; reject(new Error('steno load failed')); };
+      document.head.appendChild(sc);
     });
-    function dictation() { return D.STENO_DICTATIONS[+$('#dictSel').value]; }
-    function speak(text, lang) {
-      if (!window.speechSynthesis) { toast('Speech is not supported on this device.'); return; }
-      speechSynthesis.cancel();
-      // sentence-by-sentence with natural pauses at punctuation
-      var sentences = text.match(/[^.!?।]+[.!?।]*/g) || [text];
-      sentences.forEach(function (sentence) {
-        var u = new SpeechSynthesisUtterance(sentence.trim());
-        var v = voices[+($('#voiceSel').value || 0)];
+    return stenoLoading;
+  }
+
+  route('steno', function () {
+    app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio — AI Dictator</h1>' +
+      '<p class="page-sub">Loading dictator…</p></section>';
+    ensureSteno().then(function (ST) { renderSteno(ST); }).catch(function () {
+      app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio</h1>' +
+        '<div class="card card-pad"><p>Dictator load nahi ho saka — internet check karke dobara try karein.</p>' +
+        '<button class="btn btn-primary" onclick="location.reload()">↻ Dobara Try Karo</button></div></section>';
+    });
+
+    function renderSteno(ST) {
+      var prefs = Store.LS.get('stenoPrefs', {});
+      var speed = prefs.speed || 100;
+      var gender = prefs.gender || 'female';
+      var mode = prefs.mode || 'continuous';
+      var pitch = prefs.pitch || 1;
+      var fine = prefs.fine || 1;
+      var pauseSec = prefs.pauseSec != null ? prefs.pauseSec : 1.2;
+      var voices = [];
+      var phrases = [], phraseIdx = 0, playing = false, paused = false;
+      var dictStartedAt = 0, transcribeTimer = null, transcribeLeft = 0;
+      var history = Store.LS.get('stenoHistory', []);
+      var matter = { source: 'set', daily: null, uploaded: null };
+      var todayStr = Store.todayStr();
+
+      function savePrefs() {
+        Store.LS.set('stenoPrefs', { speed: speed, gender: gender, mode: mode, pitch: pitch, fine: fine, pauseSec: pauseSec, voiceName: selectedVoiceName() });
+      }
+      function dictation() {
+        var custom = ($('#customText') && $('#customText').value.trim()) || '';
+        if (matter.source === 'daily' && matter.daily) return matter.daily;
+        if (matter.source === 'upload' && matter.uploaded) {
+          return { id: 'upload', title: matter.uploaded.title, lang: ST.detectLang(custom || matter.uploaded.text), text: custom || matter.uploaded.text, speedWpm: speed };
+        }
+        if (custom) return { id: 'custom', title: 'My Own Dictation', lang: ST.detectLang(custom), text: custom, speedWpm: speed };
+        return D.STENO_DICTATIONS[+($('#dictSel').value || 0)];
+      }
+      function selectedVoiceName() {
+        var sel = $('#voiceSel');
+        return sel && sel.value ? sel.value : '';
+      }
+      function currentVoice() {
+        var d = dictation();
+        var name = selectedVoiceName();
+        var byName = voices.filter(function (v) { return v.name === name; })[0];
+        if (byName) return byName;
+        return ST.pickVoice(voices, d.lang, gender).voice;
+      }
+
+      function voiceOptionsHtml() {
+        var d = dictation();
+        var groups = ST.groupVoices(voices, d.lang);
+        function opts(list) {
+          return list.map(function (v) {
+            return '<option value="' + esc(v.name) + '">' + esc(v.name) + ' (' + esc(v.lang) + ')' +
+              (/natural|neural/i.test(v.name) ? ' ⭐ Natural' : '') + '</option>';
+          }).join('');
+        }
+        if (!voices.length) return '<option value="">No voice found on this device</option>';
+        return (groups.female.length ? '<optgroup label="👩 Female voices">' + opts(groups.female) + '</optgroup>' : '') +
+          (groups.male.length ? '<optgroup label="👨 Male voices">' + opts(groups.male) + '</optgroup>' : '') +
+          (groups.other.length ? '<optgroup label="🎙️ Other voices">' + opts(groups.other) + '</optgroup>' : '');
+      }
+
+      function loadVoices() {
+        voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+        var sel = $('#voiceSel');
+        if (!sel) return;
+        sel.innerHTML = voiceOptionsHtml();
+        var d = dictation();
+        var saved = prefs.voiceName;
+        var pick = ST.pickVoice(voices, d.lang, gender);
+        var chosen = voices.filter(function (v) { return v.name === saved; })[0] || pick.voice;
+        if (chosen) sel.value = chosen.name;
+        var note = $('#voiceNote');
+        if (note) {
+          note.textContent = !voices.length
+            ? 'Is device par speech voice nahi mili. Chrome browser mein sabse achi natural voices milti hain.'
+            : (pick.fallback && gender !== 'auto'
+              ? 'Is device par ' + gender + ' voice nahi mili — best available voice chuni gayi hai. Chrome mein zyada natural voices milti hain.'
+              : 'Best natural voice auto-selected hai. Voice quality device/browser par depend karti hai — Chrome par sabse insaan-jaisi voices milti hain.');
+        }
+      }
+
+      function historyHtml() {
+        if (!history.length) return '<p class="muted small">Abhi koi steno result save nahi hai. Pehli dictation ke baad yahan history dikhegi.</p>';
+        return history.slice(0, 8).map(function (h) {
+          return '<div class="test-row"><span class="test-num">' + esc(h.title) + '</span>' +
+            '<span class="muted small">' + new Date(h.at).toLocaleDateString('en-IN') + ' · ' + h.wpm + ' WPM · Accuracy ' + h.accuracy + '% · Omissions ' + h.omissions + '</span></div>';
+        }).join('');
+      }
+
+      app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio — AI Dictator</h1>' +
+        '<p class="page-sub">Insaan-jaisi natural voice mein dictation suno, shorthand likho, phir transcription type karke accuracy check karo.</p>' +
+
+        ST.dailyCardHtml(ST.dailyPlan(todayStr), ST.recentDailyPlans(todayStr, 7), esc) +
+
+        '<div class="card card-pad"><h3 class="section-title">🏆 Exam Presets</h3><div class="row row-wrap" id="presetChips">' +
+        ST.PRESETS.map(function (p) {
+          return '<button class="chip" data-preset="' + p.id + '" title="' + esc(p.note) + '">' + esc(p.name) + ' · ' + p.wpm + ' WPM</button>';
+        }).join('') + '</div><p class="muted small">Preset practice speed set karta hai — official speed apni notification se confirm karein.</p></div>' +
+
+        '<div class="card card-pad">' +
+        '<div class="field"><label class="label">Dictation (topic · difficulty)</label><select class="select" id="dictSel">' +
+        D.STENO_DICTATIONS.map(function (d, i) {
+          return '<option value="' + i + '">' + esc(d.title) + ' · ' + esc(d.topic || '') + ' · ' + esc(d.difficulty || '') + ' · ' + (d.lang === 'hi' ? 'Hindi' : 'English') + '</option>';
+        }).join('') + '</select></div>' +
+        '<div class="field"><label class="label">Ya apna matter paste karo (optional)</label>' +
+        '<textarea class="textarea" id="customText" rows="3" placeholder="Apni dictation ka text yahan paste karo — khaali chhoda to upar wali dictation chalegi…"></textarea></div>' +
+        ST.uploadHtml() +
+
+        '<div class="field"><label class="label">Dictation Speed</label><div class="row row-wrap" id="speedChips">' +
+        [60, 80, 100, 120].map(function (s) {
+          return '<button class="chip' + (s === speed ? ' active' : '') + '" data-speed="' + s + '">' + s + ' WPM</button>';
+        }).join('') +
+        '<label class="label">Custom <input type="range" id="speedRange" min="40" max="160" step="5" value="' + speed + '"> <strong id="speedVal">' + speed + ' WPM</strong></label></div></div>' +
+
+        '<div class="field"><label class="label">Voice — Male / Female</label><div class="row row-wrap" id="genderChips">' +
+        [['female', '👩 Female'], ['male', '👨 Male'], ['auto', '🎙️ Best Auto']].map(function (g) {
+          return '<button class="chip' + (g[0] === gender ? ' active' : '') + '" data-gender="' + g[0] + '">' + g[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="row"><select class="select" id="voiceSel"></select>' +
+        '<button class="btn btn-ghost" id="voicePreview">▶️ Preview</button></div>' +
+        '<p class="muted small" id="voiceNote"></p>' +
+        '<div class="row row-wrap">' +
+        '<label class="label">Pitch <input type="range" id="pitchRange" min="0.8" max="1.2" step="0.05" value="' + pitch + '"> <span id="pitchVal">' + pitch + '</span></label>' +
+        '<label class="label">Voice speed fine-tune <input type="range" id="fineRange" min="0.85" max="1.15" step="0.01" value="' + fine + '"> <span id="fineVal">' + fine + 'x</span></label></div></div>' +
+
+        '<div class="field"><label class="label">Dictation Mode</label><div class="row row-wrap" id="modeChips">' +
+        [['continuous', '▶️ Continuous'], ['phrase', '⏸️ Phrase-by-Phrase']].map(function (m) {
+          return '<button class="chip' + (m[0] === mode ? ' active' : '') + '" data-mode="' + m[0] + '">' + m[1] + '</button>';
+        }).join('') +
+        '<label class="label">Phrase pause <input type="range" id="pauseRange" min="0" max="4" step="0.2" value="' + pauseSec + '"> <span id="pauseVal">' + pauseSec + 's</span></label></div></div>' +
+
+        '<div class="row row-wrap"><button class="btn btn-primary" id="playBtn">▶️ Play Dictation</button>' +
+        '<button class="btn btn-ghost" id="pauseBtn">⏸️ Pause</button>' +
+        '<button class="btn btn-ghost" id="repeatBtn">🔁 Repeat Last Phrase</button>' +
+        '<button class="btn btn-ghost" id="stopBtn">⏹️ Stop</button></div>' +
+        '<div class="progress-track" style="margin-top:12px"><div class="progress-fill" id="dictProgress" style="width:0%"></div></div>' +
+        '<p class="muted" id="dictStatus">Ready. Play dabane par 3-second countdown beep ke baad dictation shuru hogi.</p></div>' +
+
+        '<div class="card card-pad"><h3 class="section-title">✍️ Transcription</h3>' +
+        '<div class="row row-wrap"><label class="label">Transcription time ' +
+        '<select class="select" id="transcribeMins">' +
+        [10, 20, 30, 40, 50].map(function (m) { return '<option value="' + m + '"' + (m === 50 ? ' selected' : '') + '>' + m + ' minutes</option>'; }).join('') +
+        '</select></label><button class="btn btn-ghost" id="transcribeStart">⏱️ Start Transcription Timer</button>' +
+        '<strong id="transcribeClock"></strong><span class="muted small" id="transcriptWords">0 words</span></div>' +
+        '<textarea class="textarea" id="transcript" rows="8" placeholder="Type the full transcription here with proper formatting, paragraphs and punctuation…"></textarea>' +
+        '<div class="row row-wrap"><button class="btn btn-primary" id="checkTranscript">✅ Check Accuracy</button>' +
+        '<button class="btn btn-ghost" id="detailResult">📊 Detailed Result (Match Code)</button>' +
+        '<button class="btn btn-ghost" id="showOriginal">Show Original</button></div>' +
+        '<div id="stenoScore"></div>' +
+        '<div id="originalBox" class="compare-panel hidden"><p class="compare-text"></p></div></div>' +
+
+        '<div class="card card-pad"><h3 class="section-title">🗂️ My Steno History</h3><div id="stenoHistory">' + historyHtml() + '</div></div>' +
+        '</section>';
+
+      loadVoices();
+      if (window.speechSynthesis) speechSynthesis.onvoiceschanged = loadVoices;
+      var matterTools = ST.bindMatterTools({
+        $: $, $all: $all, esc: esc, toast: toast, today: todayStr, matter: matter,
+        passageBySeed: D.passageBySeed, dictation: dictation, setSpeed: setSpeed, loadVoices: loadVoices
+      });
+
+      function setSpeed(s) {
+        speed = Math.max(40, Math.min(160, +s || 100));
+        $('#speedRange').value = speed;
+        $('#speedVal').textContent = speed + ' WPM';
+        $all('#speedChips .chip').forEach(function (c) {
+          c.classList.toggle('active', +c.getAttribute('data-speed') === speed);
+        });
+        savePrefs();
+      }
+      $all('#speedChips .chip').forEach(function (c) {
+        c.addEventListener('click', function () { setSpeed(c.getAttribute('data-speed')); });
+      });
+      $('#speedRange').addEventListener('input', function (e) { setSpeed(e.target.value); });
+      $all('#presetChips .chip').forEach(function (c) {
+        c.addEventListener('click', function () {
+          var p = ST.PRESETS.filter(function (x) { return x.id === c.getAttribute('data-preset'); })[0];
+          if (!p) return;
+          $all('#presetChips .chip').forEach(function (x) { x.classList.remove('active'); });
+          c.classList.add('active');
+          setSpeed(p.wpm);
+          $('#transcribeMins').value = String(p.transcriptionMin);
+          toast(p.name + ' preset: ' + p.wpm + ' WPM, transcription ' + p.transcriptionMin + ' min.');
+        });
+      });
+      $all('#genderChips .chip').forEach(function (c) {
+        c.addEventListener('click', function () {
+          gender = c.getAttribute('data-gender');
+          $all('#genderChips .chip').forEach(function (x) { x.classList.toggle('active', x === c); });
+          prefs.voiceName = '';
+          loadVoices(); savePrefs();
+        });
+      });
+      $('#voiceSel').addEventListener('change', savePrefs);
+      $('#dictSel').addEventListener('change', function () {
+        matter.source = 'set';
+        var d = dictation();
+        setSpeed(d.speedWpm || speed);
+        loadVoices(); matterTools.refresh();
+        $('#originalBox').classList.add('hidden');
+      });
+      $('#pitchRange').addEventListener('input', function (e) {
+        pitch = +e.target.value; $('#pitchVal').textContent = pitch; savePrefs();
+      });
+      $('#fineRange').addEventListener('input', function (e) {
+        fine = +e.target.value; $('#fineVal').textContent = fine + 'x'; savePrefs();
+      });
+      $all('#modeChips .chip').forEach(function (c) {
+        c.addEventListener('click', function () {
+          mode = c.getAttribute('data-mode');
+          $all('#modeChips .chip').forEach(function (x) { x.classList.toggle('active', x === c); });
+          savePrefs();
+        });
+      });
+      $('#pauseRange').addEventListener('input', function (e) {
+        pauseSec = +e.target.value; $('#pauseVal').textContent = pauseSec + 's'; savePrefs();
+      });
+
+      function beep(freq, ms) {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          var ctx = beep._ctx || (beep._ctx = new Ctx());
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = freq; o.connect(g); g.connect(ctx.destination);
+          g.gain.value = 0.12; o.start();
+          setTimeout(function () { try { o.stop(); } catch (e) {} }, ms || 160);
+        } catch (e) {}
+      }
+      function setStatus(t) { var el = $('#dictStatus'); if (el) el.textContent = t; }
+      function setProgress() {
+        var el = $('#dictProgress');
+        if (el) el.style.width = (phrases.length ? Math.round(phraseIdx / phrases.length * 100) : 0) + '%';
+      }
+      function speakPhrase(text, onDone) {
+        var d = dictation();
+        var u = new SpeechSynthesisUtterance(text);
+        var v = currentVoice();
         if (v) u.voice = v;
-        u.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-        u.rate = Math.max(0.5, Math.min(2, speed / 150));
-        u.pitch = 1;
+        u.lang = d.lang === 'hi' ? 'hi-IN' : 'en-IN';
+        u.rate = ST.rateForWpm(speed, fine);
+        u.pitch = pitch;
+        u.onend = onDone;
+        u.onerror = onDone;
+        speechSynthesis.speak(u);
+      }
+      function speakNext() {
+        if (!playing || paused) return;
+        if (phraseIdx >= phrases.length) {
+          playing = false; setProgress();
+          beep(880, 220);
+          setStatus('✅ Dictation complete. Ab shorthand se transcription type karo.');
+          return;
+        }
+        setProgress();
+        setStatus('🎧 Playing at ' + speed + ' WPM — phrase ' + (phraseIdx + 1) + ' / ' + phrases.length);
+        speakPhrase(phrases[phraseIdx], function () {
+          if (!playing || paused) return;
+          phraseIdx++;
+          setProgress();
+          var wait = mode === 'phrase' ? pauseSec * 1000 : 250;
+          if (phraseIdx < phrases.length && wait > 0) after(wait, speakNext);
+          else speakNext();
+        });
+      }
+      function startDictation() {
+        if (!window.speechSynthesis) { toast('Speech is not supported on this device. Chrome try karein.'); return; }
+        speechSynthesis.cancel();
+        var d = dictation();
+        phrases = ST.splitPhrases(d.text, mode);
+        phraseIdx = 0; playing = true; paused = false;
+        dictStartedAt = Date.now();
+        var count = 3;
+        setStatus('⏳ Dictation ' + count + ' second mein shuru hogi… shorthand ready rakho.');
+        beep(660, 140);
+        var tick = function () {
+          count--;
+          if (!playing) return;
+          if (count > 0) { setStatus('⏳ Dictation ' + count + ' second mein shuru hogi…'); beep(660, 140); after(1000, tick); }
+          else { beep(990, 220); speakNext(); }
+        };
+        after(1000, tick);
+      }
+      $('#playBtn').addEventListener('click', startDictation);
+      $('#pauseBtn').addEventListener('click', function () {
+        if (!window.speechSynthesis) return;
+        if (paused) {
+          paused = false; playing = true;
+          setStatus('▶️ Resumed — phrase ' + (phraseIdx + 1) + ' / ' + phrases.length);
+          speakNext();
+        } else if (playing) {
+          /* Mobile par speechSynthesis.pause() unreliable hai:
+             cancel karke current phrase se resume karte hain. */
+          paused = true;
+          speechSynthesis.cancel();
+          setStatus('⏸️ Paused at phrase ' + (phraseIdx + 1) + ' / ' + phrases.length + '. Pause dabakar resume karo.');
+        }
+      });
+      $('#repeatBtn').addEventListener('click', function () {
+        if (!window.speechSynthesis || !phrases.length) { toast('Pehle dictation play karo.'); return; }
+        speechSynthesis.cancel();
+        var idx = Math.max(0, Math.min(phraseIdx, phrases.length - 1));
+        var wasPlaying = playing && !paused;
+        playing = false;
+        setStatus('🔁 Repeating phrase ' + (idx + 1) + '…');
+        speakPhrase(phrases[idx], function () {
+          if (wasPlaying) { playing = true; speakNext(); }
+          else setStatus('🔁 Repeat complete.');
+        });
+      });
+      $('#stopBtn').addEventListener('click', function () {
+        playing = false; paused = false;
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        setStatus('⏹️ Stopped.');
+      });
+      $('#voicePreview').addEventListener('click', function () {
+        if (!window.speechSynthesis) { toast('Speech is not supported on this device.'); return; }
+        speechSynthesis.cancel();
+        var d = dictation();
+        var sample = d.lang === 'hi'
+          ? 'नमस्ते। यह नोवा टाइपिंग की आशुलिपि श्रुतलेख है। कृपया ध्यान से लिखिए।'
+          : 'Good morning. This is Nova Typing steno dictation. Please write carefully and keep your outlines clear.';
+        var u = new SpeechSynthesisUtterance(sample);
+        var v = currentVoice();
+        if (v) u.voice = v;
+        u.lang = d.lang === 'hi' ? 'hi-IN' : 'en-IN';
+        u.rate = ST.rateForWpm(speed, fine); u.pitch = pitch;
         speechSynthesis.speak(u);
       });
-      $('#dictStatus').textContent = 'Playing at ' + speed + ' WPM…';
-    }
-    $('#voicePreview').addEventListener('click', function () { speak('Good morning. This is Nova Typing steno dictation. Please write carefully.', 'en'); });
-    $('#playBtn').addEventListener('click', function () { var d = dictation(); speak(d.text, d.lang); });
-    $('#pauseBtn').addEventListener('click', function () {
-      if (!window.speechSynthesis) return;
-      if (speechSynthesis.paused) { speechSynthesis.resume(); $('#dictStatus').textContent = 'Resumed.'; }
-      else { speechSynthesis.pause(); $('#dictStatus').textContent = 'Paused.'; }
-    });
-    $('#stopBtn').addEventListener('click', function () {
-      if (window.speechSynthesis) speechSynthesis.cancel();
-      $('#dictStatus').textContent = 'Stopped.';
-    });
-    $('#showOriginal').addEventListener('click', function () {
-      var box = $('#originalBox');
-      box.classList.toggle('hidden');
-      box.querySelector('p').textContent = dictation().text;
-    });
-    $('#checkTranscript').addEventListener('click', function () {
-      var typed = $('#transcript').value.trim();
-      if (!typed) { toast('Type your transcription first.'); return; }
-      var d = dictation();
-      var words = d.text.trim().split(/\s+/).length;
-      var result = S.analyze(d.text, typed, { durationMin: words / speed, requiredWpm: speed, freeErrorPct: 5, penaltyPerExcess: 10 });
-      renderResult({
-        result: result,
-        cfg: { title: 'Steno Transcription — ' + d.title, exam: { id: 'steno', name: 'Steno Studio' }, text: d.text },
-        rules: { durationMin: +(words / speed).toFixed(1), requiredWpm: speed, penaltyPerExcess: 10 },
-        attempt: { id: Store.uid(), at: Date.now() }, typed: typed, timeTakenSec: Math.round(words / speed * 60)
+
+      $('#transcript').addEventListener('input', function (e) {
+        $('#transcriptWords').textContent = ST.wordsOf(e.target.value).length + ' words';
       });
-    });
+      $('#transcribeStart').addEventListener('click', function () {
+        if (transcribeTimer) { clearInterval(transcribeTimer); transcribeTimer = null; }
+        transcribeLeft = (+$('#transcribeMins').value || 50) * 60;
+        $('#transcribeClock').textContent = '⏱️ ' + fmtTime(transcribeLeft);
+        $('#transcript').focus();
+        transcribeTimer = every(1000, function () {
+          transcribeLeft--;
+          var el = $('#transcribeClock');
+          if (!el) { clearInterval(transcribeTimer); transcribeTimer = null; return; }
+          el.textContent = '⏱️ ' + fmtTime(Math.max(0, transcribeLeft));
+          if (transcribeLeft <= 0) {
+            clearInterval(transcribeTimer); transcribeTimer = null;
+            beep(880, 300);
+            toast('⏱️ Transcription time khatam — ab accuracy check karo.');
+            checkAccuracy();
+          }
+        });
+      });
+
+      function analyzeTranscript() {
+        var typed = $('#transcript').value.trim();
+        if (!typed) { toast('Type your transcription first.'); return null; }
+        var d = dictation();
+        var words = ST.wordsOf(d.text).length;
+        var result = S.analyze(d.text, typed, { durationMin: words / speed, requiredWpm: speed, freeErrorPct: 5, penaltyPerExcess: 10 });
+        return { d: d, typed: typed, words: words, result: result, summary: ST.scoreSummary(result, d.text, typed) };
+      }
+      function checkAccuracy() {
+        var a = analyzeTranscript();
+        if (!a) return;
+        var s = a.summary;
+        $('#stenoScore').innerHTML = '<div class="card card-pad" style="margin-top:12px">' +
+          '<h3 class="section-title">📊 Transcription Score</h3>' +
+          '<div class="row row-wrap">' +
+          statCard('Accuracy', s.accuracy + '%') +
+          statCard('Correct Words', s.correctWords + ' / ' + s.totalWords) +
+          statCard('Omissions', s.omissions) +
+          statCard('Extra Words', s.extra) +
+          statCard('Wrong Words', s.wrong) +
+          statCard('Dictation Speed', speed + ' WPM') +
+          '</div><p class="muted small">Original dekhne ke liye Show Original dabao. Poori mistake detail ke liye Detailed Result.</p></div>';
+        history.unshift({ at: Date.now(), title: a.d.title, wpm: speed, accuracy: s.accuracy, omissions: s.omissions });
+        history = history.slice(0, 50);
+        Store.LS.set('stenoHistory', history);
+        $('#stenoHistory').innerHTML = historyHtml();
+      }
+      $('#checkTranscript').addEventListener('click', checkAccuracy);
+      $('#detailResult').addEventListener('click', function () {
+        var a = analyzeTranscript();
+        if (!a) return;
+        renderResult({
+          result: a.result,
+          cfg: { title: 'Steno Transcription — ' + a.d.title, exam: { id: 'steno', name: 'Steno Studio' }, text: a.d.text },
+          rules: { durationMin: +(a.words / speed).toFixed(1), requiredWpm: speed, penaltyPerExcess: 10 },
+          attempt: { id: Store.uid(), at: Date.now() }, typed: a.typed, timeTakenSec: Math.round(a.words / speed * 60)
+        });
+      });
+      $('#showOriginal').addEventListener('click', function () {
+        var box = $('#originalBox');
+        box.classList.toggle('hidden');
+        box.querySelector('p').textContent = dictation().text;
+      });
+    }
   });
 
   /* ================= MATCH CODE / SPEED LAB / LESSONS / GAMES / HINDI / SELF TEST ================= */
@@ -3294,7 +3672,7 @@
       '<div class="card card-pad"><p><strong>Nova Typing — Type Faster. Qualify Sooner.</strong></p>' +
       '<p>Nova Typing is a free typing practice website for aspirants of BSF HCM, CRPF HCM, CISF, ITBP, SSB, Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams. ' +
       'Many students cannot pay for premium typing websites, so Nova Typing is free for everyone — no subscription, no locked tests.</p>' +
-      '<p><strong>Features:</strong> exam-wise folders with numbered tests, daily passages (Easy/Medium/Hard), page-to-screen print PDFs, live typing rooms, ' +
+      '<p><strong>Features:</strong> EXAMS with numbered tests, daily passages (Easy/Medium/Hard), page-to-screen print PDFs, live typing rooms, ' +
       'steno dictation with natural voice, Match Code detailed result with 9 mistake types, Speed Lab, lessons, Hindi typing and self test.</p>' +
       '<p><strong>BSF HCM formula:</strong> 1 word = 5 key depressions including spaces. English 35 WPM = 10,500 KDPH (1,750 keys in 10 minutes). ' +
       'Hindi 30 WPM = 9,000 KDPH (1,500 keys). Every error = 1 full mistake (no half mistakes). Mistakes up to 5% are free; each excess mistake deducts 10 words.</p>' +

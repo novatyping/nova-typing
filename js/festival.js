@@ -1,5 +1,5 @@
 /*
- * Nova Typing — festival / holiday greeting + theme system (v1.8.19)
+ * Nova Typing — festival / holiday greeting + theme system (v1.8.19, loading-screen greeting v1.8.21)
  * Developer: MrHCM (DAWAR MASOOD)
  *
  * Dawar ka idea: app open karte hi agar aaj New Year hai to
@@ -255,6 +255,26 @@
     return !seenValue;               /* pehle dekh liya to dobara nahi */
   }
 
+  /* Loading screen greeting (v1.8.21): khaas din par greeting app
+     khulte hi loading screen mein aata hai (Happy New Year 🎊 +
+     fireworks peeche). Loading mein dikh gaya = seen, isliye uske
+     baad alag overlay dobara NAHI aata (double greeting nahi).
+     Splash kisi wajah se pehle hi band ho gaya ho to purana overlay
+     fallback hai (din mein ek baar). Preview loading mein bhi dikhta
+     hai aur seen-flag nahi lagata. */
+  function loadingGreeting(festival, date) {
+    if (!festival) return null;
+    return { emoji: festival.emoji,
+      greeting: greetingFor(festival, date) + ' ' + festival.emoji,
+      message: messageFor(festival, date), effect: festival.effect,
+      colors: festival.colors.slice() };
+  }
+  function greetingPlacement(festival, splashPresent, seenValue, isPreview) {
+    if (!festival) return null;
+    if (splashPresent) return 'loading';   /* greeting loading mein hi */
+    return shouldShowGreeting(festival, null, seenValue, isPreview) ? 'overlay' : null;
+  }
+
   /* ?festival=<id|off> preview hook (query string se). */
   function previewFromSearch(search) {
     var m = /[?&]festival=([a-z0-9-]+)/i.exec(String(search || ''));
@@ -337,7 +357,7 @@
 
     var lastLaunch = 0, lastSpawn = 0;
     function frame() {
-      if (stopped) return;
+      if (stopped || (canvas.isConnected === false)) return; /* splash band = canvas band */
       var now = Date.now(), elapsed = now - start;
       ctx.clearRect(0, 0, W, H);
       if (elapsed < DURATION) {
@@ -445,6 +465,36 @@
     return close;
   }
 
+  /* Festival greeting loading screen ke andar: greeting + message +
+     festival rang + peeche particles (fireworks/diya glow/etc.).
+     Splash abhi screen par ho tabhi true; warna false (overlay
+     fallback init sambhalta hai). */
+  function showInSplash(festival, date) {
+    if (!isBrowser || !festival) return false;
+    var splash = document.getElementById('novaSplash');
+    if (!splash || splash.classList.contains('splash-hide')) return false;
+    var info = loadingGreeting(festival, date);
+    splash.classList.add('festival');
+    splash.setAttribute('data-festival', festival.id);
+    splash.style.setProperty('--fest-1', festival.colors[0]);
+    splash.style.setProperty('--fest-2', festival.colors[1]);
+    splash.style.setProperty('--fest-3', festival.colors[2]);
+    var g = document.getElementById('splashGreeting');
+    if (g) g.textContent = info.greeting + ' 🎊';
+    var sub = document.getElementById('splashSub');
+    if (sub) sub.textContent = info.message;
+    var reduced = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && !splash.querySelector('.splash-canvas')) {
+      var canvas = document.createElement('canvas');
+      canvas.className = 'splash-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      splash.insertBefore(canvas, splash.firstChild);
+      try { startParticles(canvas, festival); } catch (e) {}
+    }
+    return true;
+  }
+
   /* App open par ek baar chalao: theme lagao + (agar aaj festival hai
      aur pehle nahi dekha) greeting overlay dikhao.
      opts: { date, search, storage } — tests/preview ke liye. */
@@ -465,15 +515,25 @@
     if (isBrowser) {
       var seen = null;
       try { seen = window.localStorage.getItem(seenKey(festival, date)); } catch (e) {}
-      if (shouldShowGreeting(festival, date, seen, !!preview)) {
-        /* Splash ke baad aaye, isliye chhota delay. */
-        setTimeout(function () {
-          showGreeting(festival, date, function () {
-            if (!preview) {
-              try { window.localStorage.setItem(seenKey(festival, date), '1'); } catch (e) {}
-            }
-          });
-        }, 1050);
+      var splash = document.getElementById('novaSplash');
+      var splashPresent = !!(splash && !splash.classList.contains('splash-hide'));
+      var placement = greetingPlacement(festival, splashPresent, seen, !!preview);
+      if (placement === 'loading' && showInSplash(festival, date)) {
+        /* Loading mein greeting dikh gaya = seen; overlay dobara nahi. */
+        if (!preview) {
+          try { window.localStorage.setItem(seenKey(festival, date), '1'); } catch (e) {}
+        }
+      } else if (placement === 'overlay' || placement === 'loading') {
+        /* Splash pehle band ho gaya (slow JS) — purana overlay, ek baar. */
+        if (shouldShowGreeting(festival, date, seen, !!preview)) {
+          setTimeout(function () {
+            showGreeting(festival, date, function () {
+              if (!preview) {
+                try { window.localStorage.setItem(seenKey(festival, date), '1'); } catch (e) {}
+              }
+            });
+          }, 350);
+        }
       }
     }
     return festival;
@@ -492,6 +552,9 @@
     previewFromSearch: previewFromSearch,
     applyTheme: applyTheme,
     bannerHtml: bannerHtml,
+    loadingGreeting: loadingGreeting,
+    greetingPlacement: greetingPlacement,
+    showInSplash: showInSplash,
     showGreeting: showGreeting,
     init: init
   };

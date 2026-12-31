@@ -1114,3 +1114,17 @@ body.nova-landscape .typed-box{max-height:none}
   body.typing-immersive .container{height:auto}
   html[data-theme] .typing-immersive-wrap{height:auto;max-height:none;background:#fff}
 }
+
+/* Exam Updates hub (v1.8.18): vacancies / admit cards / results */
+.updates-chips{margin:8px 0}
+.updates-list{display:grid;gap:14px;margin:14px 0}
+.update-card{display:grid;gap:8px}
+.update-badge{font-size:1.6rem;line-height:1}
+.update-title{margin:0;font-size:1.12rem;line-height:1.35}
+.update-dates{margin:0}
+.update-count{color:#16a34a;font-weight:800}
+html[data-theme="dark"] .update-count{color:#4ade80}
+.update-closed{color:#dc2626;font-weight:800}
+.update-actions{margin-top:4px}
+.update-actions .btn{flex:1 1 160px;text-align:center}
+.update-expired{opacity:.55;filter:grayscale(.6)}

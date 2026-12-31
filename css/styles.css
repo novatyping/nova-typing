@@ -1379,13 +1379,7 @@ body.nova-landscape .s2s-stage .s2s-typed{max-height:none}
 a.recent-test-row{color:inherit;cursor:pointer}
 a.recent-test-row:active{transform:scale(.99)}
 
-/* v1.8.28 Dawar screenshot fixes (phone, Extra Tough):
-   1) Highlight OFF = bilkul koi highlight nahi, current word bhi nahi.
-      Purani .highlight-off rule ki specificity kam thi, isliye
-      html[data-theme] wali current-word background jeet rahi thi.
-   2) Caret current word ke RIGHT side par.
-   3) Top toggles ~360px par poore dikhein, cut/ellipsis nahi.
-   4) Keyboard open par S2S dono panes Quit/Submit ke upar dikhein. */
+/* v1.8.28 Dawar screenshot fixes: highlight OFF, caret right, toggles fit, S2S keyboard. */
 html[data-theme] .typing-wrap.highlight-off .word.current,
 html[data-theme] .typing-immersive-wrap.highlight-off .word.current{
   background:transparent!important;border-bottom-color:transparent!important;color:#000000!important;
@@ -1440,8 +1434,7 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
 .keyboard-open .s2s-bottom{flex:45 1 0;min-height:60px}
 .keyboard-open .typing-actions .btn{min-height:44px;font-size:.95rem}
 
-/* v1.8.29: purani cached CSS/JS asli wajah thi (cache-bust index/sw mein).
-   Highlight OFF dono modes transparent; caret RIGHT moti neeli; toggles 2x2. */
+/* v1.8.29: purani cached CSS/JS wajah thi; highlight OFF, toggles 2x2. */
 html[data-theme] .typing-wrap.highlight-off .word.current,
 html[data-theme] .typing-immersive-wrap.highlight-off .word.current,
 html[data-theme] .typing-wrap.highlight-off.s2s-off .word.current,
@@ -1465,3 +1458,12 @@ html[data-theme] .typing-wrap.highlight-off.s2s-on .word.current{
   }
   .keyboard-open .typing-toggles .chip{min-height:33px;font-size:.82rem}
 }
+
+/* v1.8.30 Dawar: ek hi cursor — S2S upar nahi, sirf neeche; black patla. */
+.s2s-on .passage-box .typing-caret{display:none!important}
+.typing-wrap .typing-caret,.typing-immersive-wrap .typing-caret,.typing-caret{
+  width:2px;height:1.1em;margin:0 1px;background:#000000!important;
+  opacity:1;border-radius:0;box-shadow:none;vertical-align:-.15em;
+}
+.typing-caret-bottom{margin:0 1px}
+.typed-box .typed-placeholder{margin-left:2px}

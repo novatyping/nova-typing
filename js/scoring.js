@@ -441,6 +441,15 @@
        no free allowance and no extra penalty; qualification also needs
        accuracy >= requiredAccuracy (90%). */
     var netCorrectMode = options.scoringMode === 'net-correct';
+    /* 'error-limit' (SSC CHSL/CGL DEST, DSSSB, KVS): net speed counts
+       correct key depressions (correct word + 1 space each) / 5 / min,
+       and qualification also needs weighted error % <= errorLimitPct.
+       'fixed-allowance' (UPSSSC JA): first N mistakes free, each excess
+       mistake deducts penaltyPerExcess words (wrong word + 5 correct). */
+    var errorLimitMode = options.scoringMode === 'error-limit';
+    var fixedAllowanceMode = options.scoringMode === 'fixed-allowance';
+    var errorLimitPct = options.errorLimitPct == null ? 0 : Number(options.errorLimitPct);
+    var allowedMistakesFixed = options.allowedMistakes == null ? 0 : Number(options.allowedMistakes);
 
     var expected = tokenize(originalText);
     var typed = tokenize(typedText);
@@ -502,11 +511,23 @@
 
     // ---- Allowance, penalty, penalized flags ---------------------------
     var allowanceBasis = basis;
-    var allowedPoints = netCorrectMode ? 0 : Math.floor(allowanceBasis * freeErrorPct / 100);
+    var allowedPoints = (netCorrectMode || errorLimitMode) ? 0
+      : fixedAllowanceMode ? allowedMistakesFixed
+      : Math.floor(allowanceBasis * freeErrorPct / 100);
     var excessPoints = Math.max(0, weightedPoints - allowedPoints);
-    var wordUnitsDeducted = netCorrectMode ? wrongWords : excessPoints * penaltyPerExcess;
+    var wordUnitsDeducted = (netCorrectMode || errorLimitMode) ? wrongWords
+      : excessPoints * penaltyPerExcess;
     var referenceAlignedUnits = allowanceBasis - extraTokens;
+    /* Correct key depressions: each correct word's characters + 1 space. */
+    var correctKeystrokes = 0;
+    entries.forEach(function (entry) {
+      if (entry.category === 'correct' && entry.typed) {
+        correctKeystrokes += entry.typed.length + 1;
+      }
+    });
+    var correctKeyUnits = correctKeystrokes / 5;
     var netWordUnits = netCorrectMode ? correctWords
+      : errorLimitMode ? correctKeyUnits
       : Math.max(0, referenceAlignedUnits - wordUnitsDeducted);
 
     var allowanceLeft = allowedPoints;
@@ -541,11 +562,18 @@
 
     // ---- Qualification --------------------------------------------------
     var requiredUnits = Math.min(
-      expected.length, Math.ceil(requiredWpm * durationMin));
-    var completedUnits = allowanceBasis - fullMistakeExpectedTokens;
-    var qualified = round2(netWpm) >= requiredWpm &&
+      errorLimitMode ? Math.floor(originalText.length / 5) : expected.length,
+      Math.ceil(requiredWpm * durationMin));
+    var completedUnits = errorLimitMode ? Math.floor(correctKeyUnits)
+      : allowanceBasis - fullMistakeExpectedTokens;
+    /* Qualification is decided ONLY on post-penalty net speed:
+       penalty words are subtracted first (netWordUnits above), then
+       netWpm is compared with the required speed. No rounding-up:
+       34.99 WPM does not qualify against a 35 WPM requirement. */
+    var qualified = netWpm >= requiredWpm - 1e-9 &&
                     completedUnits >= requiredUnits &&
-                    (!requiredAccuracy || round2(accuracy) >= requiredAccuracy);
+                    (!requiredAccuracy || accuracy >= requiredAccuracy - 1e-9) &&
+                    (!errorLimitPct || weightedErrorRate <= errorLimitPct + 1e-9);
 
     // ---- Mistake summary (always 9 rows) --------------------------------
     var mistakeSummary = SUMMARY_DEFS.map(function (def) {
@@ -628,6 +656,9 @@
       grossWordUnits: round2(grossWordUnits),
       netWordUnits: round2(netWordUnits),
       wordUnitsDeducted: round2(wordUnitsDeducted),
+      penaltyWords: (netCorrectMode || errorLimitMode) ? 0 : round2(wordUnitsDeducted),
+      correctKeystrokes: correctKeystrokes,
+      errorLimitPct: errorLimitPct,
       grossWpm: round2(grossWpm),
       netWpm: round2(netWpm),
       kdph: round2(kdph),
@@ -651,6 +682,9 @@
         excessMistakes: excessPoints,
         referenceAlignedUnits: referenceAlignedUnits,
         wordUnitsDeducted: round2(wordUnitsDeducted),
+        penaltyWords: (netCorrectMode || errorLimitMode) ? 0 : round2(wordUnitsDeducted),
+        correctKeystrokes: correctKeystrokes,
+        errorLimitPct: errorLimitPct,
         netWordUnits: round2(netWordUnits),
         timeUsedMin: durationMin,
         accuracyDenominator: allowanceBasis,

@@ -180,9 +180,32 @@
       penaltyPerExcess: exam.penaltyPerExcess != null ? exam.penaltyPerExcess : 10,
       requiredAccuracy: exam.requiredAccuracy || 0,
       scoringMode: exam.scoringMode || '',
+      errorLimitPct: exam.errorLimitPct || 0,
+      allowedMistakes: exam.allowedMistakes || 0,
       passageWords: exam.passageWords || 0,
-      meritMarks: exam.meritMarks || 0
+      meritMarks: exam.meritMarks || 0,
+      speedLabel: exam.speedLabel || '',
+      note: exam.note || ''
     };
+  }
+  function analyzeOpts(r, mins, extra) {
+    var o = { cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm,
+      freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess,
+      requiredAccuracy: r.requiredAccuracy, scoringMode: r.scoringMode,
+      errorLimitPct: r.errorLimitPct || 0, allowedMistakes: r.allowedMistakes || 0 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return o;
+  }
+  /* Short practice passages (daily/news) cannot reach the required word
+     units in the full exam duration, so scale the practice duration to
+     the passage: qualification stays possible and honest. */
+  function practiceRules(exam, lang, text) {
+    var r = rulesFor(exam, lang);
+    var units = r.scoringMode === 'error-limit' ? text.length / 5
+      : text.trim().split(/\s+/).length;
+    var fit = Math.floor(units / r.requiredWpm);
+    if (fit >= 1 && fit < r.durationMin) r.durationMin = fit;
+    return r;
   }
   /* AR Typing Platform-style passage PDF metadata (see js/pdf.js):
      bordered serif page, 3-line header, line character counts. */
@@ -595,7 +618,7 @@
         return '<a class="folder-card" href="#/folder/' + ex.id + '">' + emblemHtml(ex, 64) +
           '<span class="folder-name">' + esc(ex.name) + '</span>' +
           '<span class="badge badge-blue">' + esc(ex.short) + '</span>' +
-          '<span class="folder-meta">' + ex.testCount + ' tests · ' + ex.durationMin + ' min · ' + ex.requiredWpmEn + ' WPM</span>' +
+          '<span class="folder-meta">' + ex.testCount + ' tests · ' + ex.durationMin + ' min · ' + (ex.speedLabel || ex.requiredWpmEn + ' WPM') + '</span>' +
           '<span class="badge badge-green lock-free">FREE</span></a>';
       }).join('') + '</div></section>';
   });
@@ -655,7 +678,7 @@
       $all('[data-fdaily-start]').forEach(function (b) {
         b.addEventListener('click', function () {
           var p = list[+b.getAttribute('data-fdaily-start')];
-          setupTest({ title: exam.short + ' Daily ' + p.title + ' (' + dailyDate + ')', exam: exam, text: p.text, lang: lang, coachStep: 2 });
+          setupTest({ title: exam.short + ' Daily ' + p.title + ' (' + dailyDate + ')', exam: exam, text: p.text, lang: lang, coachStep: 2, rules: practiceRules(exam, lang, p.text) });
         });
       });
     }
@@ -673,7 +696,7 @@
 
     function testRow(i) {
       return '<div class="test-row"><span class="test-num">TEST-' + i + '</span>' +
-        '<span class="muted small">' + exam.durationMin + ' min · ' + r.requiredWpm + ' WPM · ' + examDifficulty(exam, i) + '</span><span class="spacer"></span>' +
+        '<span class="muted small">' + exam.durationMin + ' min · ' + (r.speedLabel || r.requiredWpm + ' WPM') + ' - ' + examDifficulty(exam, i) + '</span><span class="spacer"></span>' +
         '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
         '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a></div>';
     }
@@ -714,25 +737,41 @@
     });
   });
 
-  function rulesPanel(exam, lang) {
-    var r = rulesFor(exam, lang);
+  function rulesPanel(exam, lang, override) {
+    var r = override || rulesFor(exam, lang);
     function row(k, v, locked) {
       return '<div class="rule-row"><span>' + esc(k) + '</span><strong>' + esc(v) + (locked ? ' <span class="rule-locked" title="Locked by exam pattern">🔒</span>' : '') + '</strong></div>';
     }
-    return '<div class="card card-pad rules-panel"><h3 class="section-title">📋 Exam Rules</h3>' +
-      row('Duration', exam.durationMin + ' minutes') +
-      row('Required speed', r.requiredWpm + ' WPM (' + (lang === 'hi' ? 'Hindi' : 'English') + ')') +
-      row('Minimum keystrokes', S.keysFor(r.requiredWpm, exam.durationMin).toLocaleString('en-IN') + ' keys (' + S.kdphFor(r.requiredWpm).toLocaleString('en-IN') + ' KDPH)') +
+    var modeRows;
+    if (r.scoringMode === 'net-correct') {
+      modeRows = row('Formula', 'Net speed = correct words / minutes') +
+        (r.requiredAccuracy ? row('Accuracy required', r.requiredAccuracy + '% minimum', true) : '') +
+        (r.errorLimitPct ? row('Mistake limit', 'Not more than ' + r.errorLimitPct + '% mistakes', true) : '') +
+        row('Free mistakes', 'None - every wrong, missing or extra word does not count') +
+        (r.meritMarks ? row('Merit weight', exam.id === 'jkssb-junior-assistant'
+          ? 'Type test = ' + r.meritMarks + ' of 100 marks (written 80 + typing ' + r.meritMarks + ')'
+          : 'Typing test = ' + r.meritMarks + ' merit marks (speed slab)') : '');
+    } else if (r.scoringMode === 'error-limit') {
+      modeRows = row('Formula', 'Net speed = correct key depressions / 5 / minutes') +
+        row('Error limit', 'Weighted errors up to ' + r.errorLimitPct + '% (full = 1, half = 0.5)', true) +
+        row('Free mistakes', 'None - wrong words do not count towards speed');
+    } else if (r.scoringMode === 'fixed-allowance') {
+      modeRows = row('Formula', '5 key depressions = 1 word') +
+        row('Free mistakes', 'First ' + r.allowedMistakes + ' mistakes free, then -' + r.penaltyPerExcess + ' words per excess mistake (wrong word + 5 correct)');
+    } else {
+      modeRows = row('Formula', '5 key depressions = 1 word') +
+        row('Free mistakes', r.freeErrorPct + '% free, then -' + r.penaltyPerExcess + ' words per excess mistake');
+    }
+    return '<div class="card card-pad rules-panel"><h3 class="section-title">Exam Rules</h3>' +
+      row('Duration', r.durationMin + ' minutes') +
+      row('Required speed', (r.speedLabel || r.requiredWpm + ' WPM') + ' (' + (lang === 'hi' ? 'Hindi' : 'English') + ')') +
+      row('Minimum keystrokes', Math.round(S.keysFor(r.requiredWpm, r.durationMin)).toLocaleString('en-IN') + ' keys (' + S.kdphFor(r.requiredWpm).toLocaleString('en-IN') + ' KDPH)') +
       (r.passageWords ? row('Passage', 'About ' + r.passageWords + ' words (English)') : '') +
-      (r.scoringMode === 'net-correct'
-        ? row('Formula', 'Net speed = correct words ÷ minutes') +
-          row('Accuracy required', r.requiredAccuracy + '% minimum', true) +
-          row('Free mistakes', 'None — every wrong, missing or extra word does not count') +
-          (r.meritMarks ? row('Merit weight', 'Type test = ' + r.meritMarks + ' of 100 marks (written 80 + typing ' + r.meritMarks + ')') : '')
-        : row('Formula', '5 key depressions = 1 word') +
-          row('Free mistakes', r.freeErrorPct + '% · then −' + r.penaltyPerExcess + ' words per excess mistake')) +
+      modeRows +
       row('Cascading (strict)', r.cascading ? 'ON' : 'OFF', true) +
       row('Backspace', r.backspace === 'off' ? 'OFF' : r.backspace === 'current' ? 'Current word only' : 'ON', true) +
+      (r.note ? '<p class="muted small">' + esc(r.note) + '</p>' : '') +
+      '<p class="muted small">Practice pattern - always confirm the final rules from your official notification / admit card.</p>' +
       '</div>';
   }
 
@@ -803,7 +842,7 @@
     $all('[data-start]').forEach(function (b) { b.addEventListener('click', function () {
       var p = passageOf(b.getAttribute('data-start'));
       var exam = D.getExam($('#dExam').value);
-      setupTest({ title: 'Daily ' + p.title + ' (' + date + ')', exam: exam, text: p.text, lang: 'en', coachStep: 2 });
+      setupTest({ title: 'Daily ' + p.title + ' (' + date + ')', exam: exam, text: p.text, lang: 'en', coachStep: 2, rules: practiceRules(exam, 'en', p.text) });
     }); });
     $all('[data-news-pdf]').forEach(function (b) { b.addEventListener('click', function () {
       var ni = +b.getAttribute('data-news-pdf');
@@ -815,7 +854,7 @@
     }); });
     $all('[data-news-start]').forEach(function (b) { b.addEventListener('click', function () {
       var n = D.dailyNews(date)[+b.getAttribute('data-news-start')];
-      setupTest({ title: n.title, exam: D.getExam('bsf-hcm'), text: n.body, lang: 'en', coachStep: 2 });
+      setupTest({ title: n.title, exam: D.getExam('bsf-hcm'), text: n.body, lang: 'en', coachStep: 2, rules: practiceRules(D.getExam('bsf-hcm'), 'en', n.body) });
     }); });
   });
 
@@ -831,6 +870,23 @@
     });
   });
 
+  function highlightOn() { return Store.LS.get('wordHighlight', true) !== false; }
+  function highlightBtnHtml() {
+    var on = highlightOn();
+    return '<button class="chip highlight-toggle" id="highlightToggle" aria-pressed="' + on + '" title="Show or hide word highlighting while typing">🖍️ Highlight: ' + (on ? 'ON' : 'OFF') + '</button>';
+  }
+  function bindHighlightToggle(onChange) {
+    var btn = $('#highlightToggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var on = !highlightOn();
+      Store.LS.set('wordHighlight', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = '🖍️ Highlight: ' + (on ? 'ON' : 'OFF');
+      if (onChange) onChange(on);
+    });
+  }
+
   function setupTest(cfg) {
     clearTimers();
     backBtn.classList.remove('hidden');
@@ -838,13 +894,13 @@
     var r = Object.assign(rulesFor(exam, lang), cfg.rules || {});
     var mode = Store.LS.get('typingMode', 'screen');
     app.innerHTML = '<section class="page"><h1 class="page-title">' + esc(cfg.title) + '</h1>' +
-      rulesPanel(exam, lang) +
+      rulesPanel(exam, lang, r) +
       '<div class="card card-pad"><h3 class="section-title">Typing Mode</h3>' +
       '<div class="row row-wrap">' +
       '<button class="chip' + (mode === 'screen' ? ' active' : '') + '" id="modeScreen">🖥️ Screen-to-Screen</button>' +
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
-      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + '</div>' +
+      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + '</div>' +
       '<p class="muted small">🔊 <strong>Test Audio</strong> — 10-minute typing sound plays along with the full test, like candidates typing around you. Keep it ON for real-exam pressure, or turn it OFF. Your choice is remembered.</p>' +
       '<div class="row row-wrap">' +
       '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
@@ -864,6 +920,7 @@
     $('#setupStart').addEventListener('click', function () { runTest(cfg, r, mode); });
     bindLandscape();
     bindTestAudio();
+    bindHighlightToggle();
     window.scrollTo(0, 0);
   }
 
@@ -875,7 +932,7 @@
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = null, finished = false, backspaceCount = 0, lastAnalyze = 0;
 
-    app.innerHTML = '<section class="page typing-wrap" data-landscape-target><div class="row row-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1><span class="spacer"></span>' + testAudioBtnHtml() + landscapeBtnHtml() + '</div>' +
+    app.innerHTML = '<section class="page typing-wrap' + (highlightOn() ? '' : ' highlight-off') + '" id="typingWrap" data-landscape-target><div class="row row-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1><span class="spacer"></span>' + highlightBtnHtml() + testAudioBtnHtml() + landscapeBtnHtml() + '</div>' +
       '<div class="stats-bar">' +
       liveStat('time', 'Time', fmtTime(totalSec)) + liveStat('gross', 'Gross WPM', '0') +
       liveStat('net', 'Net WPM', '0') + liveStat('acc', 'Accuracy', '100%') +
@@ -883,7 +940,7 @@
       '</div>' +
       (mode === 'page'
         ? '<div class="passage-box page-mode" id="passageBox"><p class="center muted">📄 Page-to-Screen mode — passage is on your printed page.<br>Type below; your typed text stays visible.</p></div>' +
-          '<div class="typed-box" id="typedBox"><span class="muted">Start typing…</span></div>'
+          '<div class="typed-box" id="typedBox" title="Click here and start typing"></div>'
         : '<div class="passage-box" id="passageBox" title="Click here and start typing">' +
           expected.map(function (w, i) { return '<span class="word' + (i === 0 ? ' current' : '') + '" data-i="' + i + '">' + esc(w) + '</span>'; }).join(' ') +
           '</div>') +
@@ -895,11 +952,19 @@
 
     bindLandscape();
     bindTestAudio();
+    bindHighlightToggle(function (on) {
+      var wrap = $('#typingWrap');
+      if (wrap) wrap.classList.toggle('highlight-off', !on);
+      render();
+      focusInput();
+    });
     startTestAudio(); // owner's 10-minute file for the whole test (if ON)
     var input = $('#typingInput'), box = $('#passageBox');
     var wordEls = $all('.word', box);
     function focusInput() { input.focus({ preventScroll: true }); }
     box.addEventListener('click', focusInput);
+    var typedBoxEl = $('#typedBox');
+    if (typedBoxEl) typedBoxEl.addEventListener('click', focusInput);
     document.addEventListener('keydown', focusOnce);
     function focusOnce() { if (document.body.contains(input)) focusInput(); }
     focusInput();
@@ -925,11 +990,24 @@
           if (i < current) el.classList.add(typedWords[i] === expected[i] ? 'correct' : 'wrong');
           else if (i === current) el.classList.add('current');
         });
+        // Visible blinking caret at the current word, so the student
+        // always has a clear reference point (also with highlight OFF).
+        var caret = box.querySelector('.typing-caret');
+        if (!caret) {
+          caret = document.createElement('span');
+          caret.className = 'typing-caret';
+          caret.setAttribute('aria-hidden', 'true');
+        }
         var cur = wordEls[Math.min(current, wordEls.length - 1)];
+        if (cur) box.insertBefore(caret, cur);
         if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
       } else {
         var tb = $('#typedBox');
-        tb.textContent = typed || 'Start typing…';
+        // Typed text + blinking caret at the exact typing position.
+        tb.innerHTML = (typed
+          ? esc(typed)
+          : '<span class="typed-placeholder">Start typing…</span>') +
+          '<span class="typing-caret" aria-hidden="true"></span>';
         tb.scrollTop = tb.scrollHeight;
       }
       var mins = Math.max(elapsedMin(), 1 / 600);
@@ -939,7 +1017,7 @@
       setStat('words', typed.trim() ? typed.trim().split(/\s+/).length : 0);
       if (startAt && Date.now() - lastAnalyze > 1000) {
         lastAnalyze = Date.now();
-        var a = S.analyze(cfg.text, typed, { cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm, freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess, requiredAccuracy: r.requiredAccuracy, scoringMode: r.scoringMode });
+        var a = S.analyze(cfg.text, typed, analyzeOpts(r, mins));
         setStat('net', a.netWpm.toFixed(1));
         setStat('acc', a.accuracy.toFixed(1) + '%');
       }
@@ -978,11 +1056,7 @@
       clearTimers();
       stopTestAudio();
       var mins = timeUp ? r.durationMin : Math.max(elapsedMin(), 1 / 60);
-      var result = S.analyze(cfg.text, input.value, {
-        cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm,
-        freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess, backspaceCount: backspaceCount,
-        requiredAccuracy: r.requiredAccuracy, scoringMode: r.scoringMode
-      });
+      var result = S.analyze(cfg.text, input.value, analyzeOpts(r, mins, { backspaceCount: backspaceCount }));
       var attempt = {
         id: Store.uid(), userId: user().id, at: Date.now(),
         examId: cfg.exam.id, testLabel: cfg.title, durationMin: +mins.toFixed(2),
@@ -1021,68 +1095,137 @@
       }).join(' ');
     }
     var sc = res.scoreCalc || {};
+    var penaltyWords = res.penaltyWords != null ? res.penaltyWords : (res.wordUnitsDeducted || 0);
+    var netCorrect = r.scoringMode === 'net-correct';
+    function keyItem(k, v, cls) {
+      return '<div class="info-item' + (cls ? ' ' + cls : '') + '"><span class="info-k">' + esc(k) + '</span><span class="info-v">' + esc(v) + '</span></div>';
+    }
+    function detailCard(title, bodyHtml, open) {
+      return '<details class="card result-detail"' + (open ? ' open' : '') + '><summary>' + esc(title) +
+        '</summary><div class="detail-body">' + bodyHtml + '</div></details>';
+    }
+    var errLimit = r.scoringMode === 'error-limit';
+    var fixedAllow = r.scoringMode === 'fixed-allowance';
+    var delhiMarks = '';
+    if (cfg.exam && cfg.exam.id === 'delhi-police-hcm') {
+      var nw = res.netWpm, hi = nw + 5; // Hindi bands are 5 WPM lower
+      var band = nw < 30 ? 0 : nw < 31 ? 10 : nw <= 35 ? 12 : nw <= 40 ? 15 : nw <= 45 ? 18 : nw <= 50 ? 21 : 25;
+      delhiMarks = '<li>Delhi Police marks slab (English bands): net ' + nw.toFixed(2) + ' WPM = <strong>' + band + ' of 25 marks</strong>' +
+        (band === 0 ? ' (below 30 WPM is disqualified)' : '') + '. Hindi bands are 5 WPM lower.</li>';
+    }
+    var calcSteps = netCorrect
+      ? '<li>Correct words: <strong>' + res.correctWords + '</strong> of ' + res.wordsTyped + ' words typed.</li>' +
+        '<li>Net speed = correct words / minutes = ' + res.correctWords + ' / ' + (+sc.timeUsedMin).toFixed(2) + ' = <strong>' + res.netWpm.toFixed(2) + ' WPM</strong>.</li>' +
+        '<li>Accuracy = correct / typed x 100 = <strong>' + res.accuracy.toFixed(2) + '%</strong>' +
+        (r.errorLimitPct ? '; weighted mistakes = <strong>' + res.weightedErrorRate.toFixed(2) + '%</strong> (limit ' + r.errorLimitPct + '%)' : '') + '.</li>' +
+        delhiMarks +
+        '<li class="calc-final">To qualify: net speed at least ' + r.requiredWpm + ' WPM' +
+        (r.requiredAccuracy ? ' AND accuracy at least ' + r.requiredAccuracy + '%' : '') +
+        (r.errorLimitPct ? ' AND mistakes not more than ' + r.errorLimitPct + '%' : '') +
+        '. Your net speed is ' + res.netWpm.toFixed(2) + ' WPM - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>'
+      : errLimit
+      ? '<li>Correct key depressions: <strong>' + res.correctKeystrokes + '</strong> (correct words + 1 space each).</li>' +
+        '<li>Net speed = correct keys / 5 / minutes = ' + res.correctKeystrokes + ' / 5 / ' + (+sc.timeUsedMin).toFixed(2) + ' = <strong>' + res.netWpm.toFixed(2) + ' WPM</strong>.</li>' +
+        '<li>Mistake points: <strong>' + res.weightedPoints + '</strong> (full ' + res.fullMistakes + ' x 1 + half ' + res.halfMistakes + ' x 0.5) = <strong>' + res.weightedErrorRate.toFixed(2) + '%</strong> weighted errors.</li>' +
+        '<li class="calc-final">To qualify: net speed at least ' + r.requiredWpm + ' WPM AND weighted errors not more than ' + r.errorLimitPct + '%. ' +
+        'Your net speed is ' + res.netWpm.toFixed(2) + ' WPM with ' + res.weightedErrorRate.toFixed(2) + '% errors - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>'
+      : '<li>Words reached in the passage: <strong>' + sc.allowanceBasis + '</strong> word units in ' + (+sc.timeUsedMin).toFixed(2) + ' minutes.</li>' +
+        '<li>Mistake points: <strong>' + res.weightedPoints + '</strong> (full mistakes ' + res.fullMistakes + ' x 1 + half mistakes ' + res.halfMistakes + ' x 0.5).</li>' +
+        (fixedAllow
+          ? '<li>Free mistakes: first <strong>' + res.allowedPoints + '</strong> mistakes are free.</li>'
+          : '<li>Permissible (free) mistakes: ' + r.freeErrorPct + '% of ' + sc.allowanceBasis + ' = <strong>' + res.allowedPoints + '</strong>.</li>') +
+        '<li>Mistakes beyond permissible: ' + res.weightedPoints + ' - ' + res.allowedPoints + ' = <strong>' + res.excessPoints + '</strong>.</li>' +
+        '<li>Penalty: ' + res.excessPoints + ' excess x ' + r.penaltyPerExcess + ' words = <strong>-' + penaltyWords + ' penalty words</strong>.</li>' +
+        '<li>Net word units: ' + sc.referenceAlignedUnits + ' - ' + penaltyWords + ' = <strong>' + res.netWordUnits + '</strong>.</li>' +
+        '<li>Net speed = ' + res.netWordUnits + ' / ' + (+sc.timeUsedMin).toFixed(2) + ' minutes = <strong>' + res.netWpm.toFixed(2) + ' WPM</strong>.</li>' +
+        '<li class="calc-final">Required speed: ' + r.requiredWpm + ' WPM. After subtracting penalty words, your net speed is ' +
+        res.netWpm.toFixed(2) + ' WPM - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>';
+
     app.innerHTML = '<section class="page">' +
+      /* (a) Status banner + big net speed */
       '<div class="result-banner ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
       '<span class="badge ' + (res.qualified ? 'badge-green' : 'badge-red') + '">' + (res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED') + '</span>' +
-      '<h1 class="page-title">Test Results</h1><p class="page-sub">' + esc(cfg.title) + '</p>' +
+      '<p class="result-net">' + res.netWpm.toFixed(2) + ' <small>Net WPM</small></p>' +
+      '<p class="result-sub">Required ' + r.requiredWpm + ' WPM · ' + esc(cfg.title) + '</p>' +
       '<p><strong>Passage progress:</strong> ' + res.completedUnits + ' of ' + res.requiredUnits + ' required word units (' + pct + '%)</p>' +
       '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
 
-      '<div class="card card-pad"><h3 class="section-title">Test Information</h3><div class="info-grid">' +
-      info('Exam Title', cfg.exam.name) + info('Passage Title', cfg.title) +
-      info('Test Date', new Date(data.attempt.at).toLocaleDateString('en-IN')) + info('Result ID', resultId) +
-      info('Time Duration', r.durationMin + ' minutes') + info('Time Taken', fmtTime(data.timeTakenSec)) +
+      /* (b) Key numbers */
+      '<div class="card card-pad"><h3 class="section-title">Your Result</h3><div class="key-grid">' +
+      keyItem('Net Speed', res.netWpm.toFixed(2) + ' WPM') +
+      keyItem('Gross Speed', res.grossWpm.toFixed(2) + ' WPM') +
+      keyItem('Required Speed', r.requiredWpm + ' WPM') +
+      keyItem('Accuracy', res.accuracy.toFixed(2) + '%') +
+      keyItem('Mistakes', res.weightedPoints + ' points') +
+      (netCorrect
+        ? keyItem('Correct Words', res.correctWords + ' / ' + res.wordsTyped) +
+          (r.requiredAccuracy ? keyItem('Accuracy Required', r.requiredAccuracy + '%') : '') +
+          (r.errorLimitPct ? keyItem('Mistake Limit', r.errorLimitPct + '%') : '')
+        : errLimit
+        ? keyItem('Correct Keys', res.correctKeystrokes) +
+          keyItem('Error %', res.weightedErrorRate.toFixed(2) + '% / ' + r.errorLimitPct + '%')
+        : keyItem('Permissible Mistakes', res.allowedPoints) +
+          keyItem('Beyond Permissible', res.excessPoints) +
+          keyItem('Penalty Words', '−' + penaltyWords, penaltyWords > 0 ? 'penalty-item' : '')) +
+      keyItem('Words Typed', res.wordsTyped) +
+      keyItem('KDPH', Math.round(res.kdph).toLocaleString('en-IN')) +
       '</div></div>' +
 
-      '<div class="card card-pad"><h3 class="section-title">Keystroke Analysis</h3><div class="info-grid">' +
-      info('Total Keystrokes Given', res.totalKeystrokesGiven) + info('Keystrokes Typed', res.keystrokesTyped) +
-      info('Words Typed', res.wordsTyped) + info('Correct Words', res.correctWords) +
-      info('Full Mistakes', res.fullMistakes) + info('Half Mistakes', res.halfMistakes) +
-      info('Allowed Mistake Points', res.allowedPoints) + info('Admissible Mistakes', Math.max(0, res.allowedPoints - res.weightedPoints)) +
-      info('Wrong Words', res.wrongWords) + info('Backspace Count', res.backspaceCount || 0) +
-      info('KDPH', Math.round(res.kdph).toLocaleString('en-IN')) + info('Unattempted Words', res.unattemptedWords || 0) +
-      '</div></div>' +
+      /* (c) Score calculation, plain steps */
+      '<div class="card card-pad"><h3 class="section-title">How Your Score Was Calculated</h3>' +
+      '<ol class="calc-steps">' + calcSteps + '</ol>' +
+      (netCorrect
+        ? '<p class="muted small">' + (cfg.exam && cfg.exam.id === 'jkssb-junior-assistant'
+            ? 'JKSSB pattern: every wrong, missing or extra word simply does not count - there is no free allowance and no extra penalty. In the real selection the type test carries ' + (r.meritMarks || 20) + ' of 100 merit marks, in proportion to net speed.'
+            : 'Every wrong, missing or extra word simply does not count towards net speed - there is no free allowance and no extra penalty.') + '</p>'
+        : errLimit
+        ? '<p class="muted small">Net speed counts only correct key depressions. Qualification also needs weighted errors within ' + r.errorLimitPct + '% (full mistake = 1, half mistake = 0.5).</p>'
+        : fixedAllow
+        ? '<p class="muted small">First ' + r.allowedMistakes + ' mistakes are free. Every mistake beyond that removes the wrong word plus 5 correct words, and qualification is decided only after those penalty words are subtracted.</p>'
+        : '<p class="muted small">Mistakes up to ' + r.freeErrorPct + '% are free. Every mistake point beyond the permissible limit deducts ' + r.penaltyPerExcess + ' words, and qualification is decided only after those penalty words are subtracted.</p>') +
+      '</div>' +
 
-      '<div class="card card-pad"><h3 class="section-title">Speed &amp; Status</h3><div class="info-grid">' +
-      info('Gross Speed', Math.round(res.grossWpm) + ' WPM') + info('Net Speed', res.netWpm.toFixed(2) + ' WPM') +
-      info('Required Speed', r.requiredWpm + ' WPM') + info('Accuracy', res.accuracy.toFixed(2) + '%') +
-      info('Status', res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') +
-      '</div></div>' +
+      /* (d) Detail, collapsed sensibly */
+      detailCard('Detailed Comparison',
+        '<div class="legend">' +
+        '<span class="legend-item"><span class="swatch tok-correct"></span>Correct</span>' +
+        '<span class="legend-item"><span class="swatch tok-incorrect"></span>Incorrect</span>' +
+        '<span class="legend-item"><span class="swatch tok-extra"></span>Extra</span>' +
+        '<span class="legend-item"><span class="swatch tok-missing"></span>Missing</span>' +
+        '<span class="legend-item"><span class="swatch tok-punct"></span>Half mistake (punctuation / capital)</span></div>' +
+        '<h4>Original Passage</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.originalTokens, true) + '</p></div>' +
+        '<h4>Your Typed Text</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.typedTokens, false) + '</p></div>') +
 
-      '<div class="card card-pad"><h3 class="section-title">Detailed Comparison</h3>' +
-      '<div class="legend">' +
-      '<span class="legend-item"><span class="swatch tok-correct"></span>Correct</span>' +
-      '<span class="legend-item"><span class="swatch tok-incorrect"></span>Incorrect</span>' +
-      '<span class="legend-item"><span class="swatch tok-extra"></span>Extra</span>' +
-      '<span class="legend-item"><span class="swatch tok-missing"></span>Missing</span>' +
-      '<span class="legend-item"><span class="swatch tok-punct"></span>Half mistake (punctuation / capital)</span></div>' +
-      '<h4>Original Passage</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.originalTokens, true) + '</p></div>' +
-      '<h4>Your Typed Text</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.typedTokens, false) + '</p></div></div>' +
+      detailCard('Mistake Summary',
+        '<p class="muted small">Mistakes within the free allowance did not reduce your score. Penalized mistakes are the ones beyond the permissible limit.</p>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Mistake type</th><th>Occurrences</th><th>Penalized</th><th>Not penalized</th><th>Mistake points</th></tr></thead><tbody>' +
+        res.mistakeSummary.map(function (m) {
+          return '<tr><td>' + esc(m.label) + '</td><td>' + m.occurrences + '</td><td>' + m.penalized + '</td><td>' + m.notPenalized + '</td><td>' + m.points + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p><strong>Total mistake points: ' + res.weightedPoints + ' · Permissible: ' + res.allowedPoints +
+        ' · Beyond permissible: ' + res.excessPoints + ' · Penalty: −' + penaltyWords + ' words</strong></p>') +
 
-      '<div class="card card-pad"><h3 class="section-title">Mistake Summary</h3>' +
-      '<p class="muted small">See where you made mistakes and how they affected your score. Mistakes within the free allowance did not reduce your score.</p>' +
-      '<div class="table-wrap"><table class="data-table"><thead><tr><th>Mistake type</th><th>Occurrences</th><th>Penalized</th><th>Not penalized</th><th>Mistake points</th></tr></thead><tbody>' +
-      res.mistakeSummary.map(function (m) {
-        return '<tr><td>' + esc(m.label) + '</td><td>' + m.occurrences + '</td><td>' + m.penalized + '</td><td>' + m.notPenalized + '</td><td>' + m.points + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<p><strong>Total mistake points: ' + res.weightedPoints + ' · Allowed mistakes: ' + res.allowedPoints + ' · Mistakes beyond allowance: ' + res.excessPoints + '</strong></p></div>' +
-
-      '<div class="card card-pad"><h3 class="section-title">Score Calculation</h3><div class="score-list info-grid">' +
-      Object.keys(sc).map(function (k) {
-        var label = k.replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); });
-        return info(label, sc[k]);
-      }).join('') + '</div>' +
-      (r.scoringMode === 'net-correct'
-        ? '<p class="muted small">JKSSB pattern: Net speed = correct words ÷ minutes. Accuracy = correct words ÷ words typed × 100. To qualify you need at least ' + r.requiredWpm + ' WPM net speed AND at least ' + r.requiredAccuracy + '% accuracy. In the real selection the type test carries ' + (r.meritMarks || 20) + ' of 100 merit marks, in proportion to net speed.</p></div>'
-        : '<p class="muted small">Net speed uses deduction for mistakes beyond the free allowance (−' + r.penaltyPerExcess + ' words per excess mistake). Accuracy uses all weighted mistake points: Error rate = weighted mistake points ÷ denominator × 100; Accuracy = 100 − error rate.</p></div>') +
+      detailCard('Test & Keystroke Details',
+        '<div class="info-grid">' +
+        info('Exam Title', cfg.exam.name) + info('Passage Title', cfg.title) +
+        info('Test Date', new Date(data.attempt.at).toLocaleDateString('en-IN')) + info('Result ID', resultId) +
+        info('Time Duration', r.durationMin + ' minutes') + info('Time Taken', fmtTime(data.timeTakenSec)) +
+        info('Total Keystrokes Given', res.totalKeystrokesGiven) + info('Keystrokes Typed', res.keystrokesTyped) +
+        info('Correct Words', res.correctWords) + info('Wrong Words', res.wrongWords) +
+        info('Full Mistakes', res.fullMistakes) + info('Half Mistakes', res.halfMistakes) +
+        info('Backspace Count', res.backspaceCount || 0) + info('Unattempted Words', res.unattemptedWords || 0) +
+        info('Status', res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') +
+        '</div>') +
 
       (res.punctuationDetail && res.punctuationDetail.length ?
-        '<div class="card card-pad"><h3 class="section-title">Punctuation Detail</h3><div class="table-wrap"><table class="data-table">' +
-        '<thead><tr><th>Mark</th><th>Missing</th><th>Added</th><th>Position / order mismatch</th></tr></thead><tbody>' +
-        res.punctuationDetail.map(function (p) {
-          return '<tr><td>' + esc(p.label || p.mark) + '</td><td>' + p.missing + '</td><td>' + p.added + '</td><td>' + p.mismatch + '</td></tr>';
-        }).join('') + '</tbody></table></div></div>' : '') +
+        detailCard('Punctuation Detail',
+          '<div class="table-wrap"><table class="data-table">' +
+          '<thead><tr><th>Mark</th><th>Missing</th><th>Added</th><th>Position / order mismatch</th></tr></thead><tbody>' +
+          res.punctuationDetail.map(function (p) {
+            return '<tr><td>' + esc(p.label || p.mark) + '</td><td>' + p.missing + '</td><td>' + p.added + '</td><td>' + p.mismatch + '</td></tr>';
+          }).join('') + '</tbody></table></div>') : '') +
 
+      /* (e) Actions */
       '<div class="row row-wrap center">' +
       '<button class="btn btn-primary" id="againBtn">↺ Take Test Again</button>' +
       '<a class="btn btn-ghost" href="#/folders">Back to Practice</a>' +
@@ -1106,7 +1249,7 @@
         'Accuracy: ' + res.accuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph),
         'Words Typed: ' + res.wordsTyped + '   Correct: ' + res.correctWords + '   Wrong: ' + res.wrongWords,
         'Full Mistakes: ' + res.fullMistakes + '   Half Mistakes: ' + res.halfMistakes + '   Total Points: ' + res.weightedPoints,
-        'Allowed: ' + res.allowedPoints + '   Beyond Allowance: ' + res.excessPoints,
+        'Permissible: ' + res.allowedPoints + '   Beyond Permissible: ' + res.excessPoints + '   Penalty Words: -' + (res.penaltyWords != null ? res.penaltyWords : res.wordUnitsDeducted),
         '', 'Mistake Summary:'
       ].concat(res.mistakeSummary.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
         .concat(['', 'Original Passage:', cfg.text, '', 'Your Typed Text:', data.typed]);
@@ -2608,7 +2751,7 @@
       b.addEventListener('click', function () {
         var p = D.HINDI_PASSAGES[+b.getAttribute('data-hi-start')];
         var exam = D.getExam('bsf-hcm-hindi') || D.getExam('bsf-hcm');
-        setupTest({ title: 'Hindi — ' + p.title, exam: exam, text: p.text, lang: 'hi', coachStep: 2 });
+        setupTest({ title: 'Hindi - ' + p.title, exam: exam, text: p.text, lang: 'hi', coachStep: 2, rules: practiceRules(exam, 'hi', p.text) });
       });
     });
     $all('[data-hi-print]').forEach(function (b) {

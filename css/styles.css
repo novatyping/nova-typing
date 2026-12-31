@@ -1378,3 +1378,64 @@ body.nova-landscape .s2s-stage .s2s-typed{max-height:none}
 /* Recent test tap = analysis (v1.8.27) */
 a.recent-test-row{color:inherit;cursor:pointer}
 a.recent-test-row:active{transform:scale(.99)}
+
+/* v1.8.28 Dawar screenshot fixes (phone, Extra Tough):
+   1) Highlight OFF = bilkul koi highlight nahi, current word bhi nahi.
+      Purani .highlight-off rule ki specificity kam thi, isliye
+      html[data-theme] wali current-word background jeet rahi thi.
+   2) Caret current word ke RIGHT side par.
+   3) Top toggles ~360px par poore dikhein, cut/ellipsis nahi.
+   4) Keyboard open par S2S dono panes Quit/Submit ke upar dikhein. */
+html[data-theme] .typing-wrap.highlight-off .word.current,
+html[data-theme] .typing-immersive-wrap.highlight-off .word.current{
+  background:transparent!important;border-bottom-color:transparent!important;color:#000000!important;
+}
+html[data-theme] .typing-wrap.highlight-off .word.correct,
+html[data-theme] .typing-wrap.highlight-off .word.wrong,
+html[data-theme] .typing-wrap.highlight-off .word.extra,
+html[data-theme] .typing-immersive-wrap.highlight-off .word.correct,
+html[data-theme] .typing-immersive-wrap.highlight-off .word.wrong,
+html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
+  color:#000000!important;text-decoration:none!important;background:transparent!important;
+}
+/* Caret: word ke right edge par clear neeli bar, dono modes mein */
+.typing-caret{width:3px;height:1.2em;margin:0 0 0 2px;background:#2563eb;box-shadow:0 0 0 1px rgba(37,99,235,.25)}
+.typing-caret-bottom{margin:0 0 0 2px}
+/* S2S panes: hamesha dono visible, top 55% bottom 45% available height */
+.typing-stage.s2s-stage{min-height:0}
+.s2s-top{flex:55 1 0;min-height:96px}
+.s2s-bottom{flex:45 1 0;min-height:72px}
+.s2s-off .s2s-top{flex:1 1 auto;min-height:0}
+@media (max-width:640px){
+  .typing-topbar{width:100%;box-sizing:border-box;row-gap:5px}
+  .typing-toggles{
+    order:2;flex:1 1 100%;width:100%;box-sizing:border-box;
+    grid-template-columns:.85fr 1.18fr .9fr 1.12fr;gap:5px;
+  }
+  .typing-toggles .chip{
+    min-height:34px;padding:5px 1px;gap:2px;justify-content:center;
+    font-size:.70rem;letter-spacing:-.02em;
+    overflow:visible;text-overflow:clip;white-space:nowrap;
+  }
+  .typing-tools{order:1;margin-left:auto;gap:4px}
+  .typing-tools .chip{min-height:34px;padding:5px 8px;font-size:.78rem}
+  .font-btn{min-width:34px;min-height:34px;padding:5px 6px}
+  .font-px{min-width:30px;font-size:.72rem}
+  .typing-timer{order:1}
+  .typing-actions{gap:8px}
+  .typing-actions .btn{min-height:48px;font-size:.98rem}
+  .s2s-label{font-size:.72rem;padding:1px 4px 3px}
+  .s2s-divider{margin:4px 2px;height:4px}
+}
+/* Keyboard open (visualViewport chota): sab compact, dono panes visible */
+.keyboard-open{gap:6px;padding-top:6px;padding-bottom:6px}
+.keyboard-open .typing-topbar{row-gap:4px}
+.keyboard-open .typing-toggles .chip{min-height:32px}
+.keyboard-open .typing-tools .chip,.keyboard-open .font-btn{min-height:32px}
+.keyboard-open .s2s-label{font-size:.68rem;padding:0 4px 2px}
+.keyboard-open .s2s-divider{margin:3px 2px;height:3px}
+.keyboard-open .s2s-stage .passage-box,
+.keyboard-open .s2s-stage .s2s-typed{padding:10px 12px;line-height:1.55}
+.keyboard-open .s2s-top{flex:55 1 0;min-height:84px}
+.keyboard-open .s2s-bottom{flex:45 1 0;min-height:60px}
+.keyboard-open .typing-actions .btn{min-height:44px;font-size:.95rem}

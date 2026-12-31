@@ -1088,14 +1088,15 @@
   /* ------------------------------------------------------------------ */
 
   var STENO_DICTATIONS = [
-    { id: 'steno-en-80-1', title: 'English Dictation 80 WPM — Set 1', speedWpm: 80, lang: 'en', text: buildFromBank(MEDIUM, 'steno-en-80-1', 320) },
-    { id: 'steno-en-80-2', title: 'English Dictation 80 WPM — Set 2', speedWpm: 80, lang: 'en', text: buildFromBank(MEDIUM, 'steno-en-80-2', 320) },
-    { id: 'steno-en-100-1', title: 'English Dictation 100 WPM — Set 1', speedWpm: 100, lang: 'en', text: buildFromBank(MEDIUM.concat(HARD), 'steno-en-100-1', 400) },
-    { id: 'steno-en-100-2', title: 'English Dictation 100 WPM — Set 2', speedWpm: 100, lang: 'en', text: buildFromBank(MEDIUM.concat(HARD), 'steno-en-100-2', 400) },
-    { id: 'steno-en-120-1', title: 'English Dictation 120 WPM — Set 1', speedWpm: 120, lang: 'en', text: buildFromBank(HARD, 'steno-en-120-1', 480) },
-    { id: 'steno-en-120-2', title: 'English Dictation 120 WPM — Set 2', speedWpm: 120, lang: 'en', text: buildFromBank(HARD, 'steno-en-120-2', 480) },
-    { id: 'steno-hi-80-1', title: 'हिंदी श्रुतलेख 80 शब्द प्रति मिनट — सेट 1', speedWpm: 80, lang: 'hi', text: buildFromBank(HINDI_BANK, 'steno-hi-80-1', 320) },
-    { id: 'steno-hi-100-1', title: 'हिंदी श्रुतलेख 100 शब्द प्रति मिनट — सेट 1', speedWpm: 100, lang: 'hi', text: buildFromBank(HINDI_BANK, 'steno-hi-100-1', 400) }
+    { id: 'steno-en-60-1', title: 'English Dictation 60 WPM — Beginner Set 1', speedWpm: 60, lang: 'en', topic: 'General', difficulty: 'Easy', text: buildFromBank(EASY.concat(MEDIUM), 'steno-en-60-1', 240) },
+    { id: 'steno-en-80-1', title: 'English Dictation 80 WPM — Set 1', speedWpm: 80, lang: 'en', topic: 'SSC / BSF ASI Steno', difficulty: 'Medium', text: buildFromBank(MEDIUM, 'steno-en-80-1', 320) },
+    { id: 'steno-en-80-2', title: 'English Dictation 80 WPM — Set 2', speedWpm: 80, lang: 'en', topic: 'General', difficulty: 'Medium', text: buildFromBank(MEDIUM, 'steno-en-80-2', 320) },
+    { id: 'steno-en-100-1', title: 'English Dictation 100 WPM — Set 1', speedWpm: 100, lang: 'en', topic: 'SSC Grade C', difficulty: 'Hard', text: buildFromBank(MEDIUM.concat(HARD), 'steno-en-100-1', 400) },
+    { id: 'steno-en-100-2', title: 'English Dictation 100 WPM — Set 2', speedWpm: 100, lang: 'en', topic: 'Governance & Policy', difficulty: 'Hard', text: buildFromBank(MEDIUM.concat(HARD), 'steno-en-100-2', 400) },
+    { id: 'steno-en-120-1', title: 'English Dictation 120 WPM — Set 1', speedWpm: 120, lang: 'en', topic: 'Court Stenographer', difficulty: 'Extra Hard', text: buildFromBank(HARD, 'steno-en-120-1', 480) },
+    { id: 'steno-en-120-2', title: 'English Dictation 120 WPM — Set 2', speedWpm: 120, lang: 'en', topic: 'Court Stenographer', difficulty: 'Extra Hard', text: buildFromBank(HARD, 'steno-en-120-2', 480) },
+    { id: 'steno-hi-80-1', title: 'हिंदी श्रुतलेख 80 शब्द प्रति मिनट — सेट 1', speedWpm: 80, lang: 'hi', topic: 'Hindi Steno', difficulty: 'Medium', text: buildFromBank(HINDI_BANK, 'steno-hi-80-1', 320) },
+    { id: 'steno-hi-100-1', title: 'हिंदी श्रुतलेख 100 शब्द प्रति मिनट — सेट 1', speedWpm: 100, lang: 'hi', topic: 'Hindi Steno', difficulty: 'Hard', text: buildFromBank(HINDI_BANK, 'steno-hi-100-1', 400) }
   ];
 
   /* ------------------------------------------------------------------ */

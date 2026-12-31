@@ -336,25 +336,19 @@
     return renderPassage(pg);
   }
 
-  /* pages: [{kind:'cover'|'index'|'passage'|'detail', ...}] -> Blob */
-  function buildPdf(pages) {
+  /* Assemble rendered page streams into final PDF Blob (text-based,
+     no canvas screenshot — mobile par hang/OOM nahi hota). */
+  function assemblePdf(streams) {
     var objects = [];
     function addObj(content) { objects.push(content); return objects.length; }
-
-    var streams = [];
-    (pages && pages.length ? pages : [{ body: '' }]).forEach(function (pg, i) {
-      renderPage(normalizePage(pg, i)).forEach(function (s) { streams.push(s); });
-    });
     var total = streams.length;
     streams = streams.map(function (s, i) { return border() + s + footer(i + 1, total); });
-
     var contentIds = streams.map(function (stream) {
       return addObj('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
     });
     var fontId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>');
     var fontBoldId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>');
     var pagesId = objects.length + contentIds.length + 1;
-
     var pageIds = contentIds.map(function (cid) {
       return addObj('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + PAGE_W + ' ' + PAGE_H + '] ' +
         '/Contents ' + cid + ' 0 R ' +
@@ -363,7 +357,6 @@
     var pagesObjId = addObj('<< /Type /Pages /Kids [' +
       pageIds.map(function (i) { return i + ' 0 R'; }).join(' ') + '] /Count ' + pageIds.length + ' >>');
     var catalogId = addObj('<< /Type /Catalog /Pages ' + pagesObjId + ' 0 R >>');
-
     var out = '%PDF-1.4\n';
     var offsets = [0];
     objects.forEach(function (content, idx) {
@@ -380,8 +373,38 @@
     return new Blob([out], { type: 'application/pdf' });
   }
 
-  function download(filename, pages) {
-    var blob = buildPdf(pages);
+  /* pages: [{kind:'cover'|'index'|'passage'|'detail', ...}] -> Blob */
+  function buildPdf(pages) {
+    var streams = [];
+    (pages && pages.length ? pages : [{ body: '' }]).forEach(function (pg, i) {
+      renderPage(normalizePage(pg, i)).forEach(function (s) { streams.push(s); });
+    });
+    return assemblePdf(streams);
+  }
+
+  function yieldToUi() {
+    return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+
+  /* Chunked async build: har kuch pages ke baad UI ko saans milti hai,
+     progress milta hai, aur 30s se zyada lage to saaf error — freeze kabhi nahi. */
+  function buildPdfAsync(pages, onProgress) {
+    var list = pages && pages.length ? pages : [{ body: '' }];
+    var streams = [], started = Date.now();
+    function step(i) {
+      if (Date.now() - started > 30000) return Promise.reject(new Error('pdf timeout'));
+      var chunkEnd = Math.min(list.length, i + 4);
+      for (; i < chunkEnd; i++) {
+        renderPage(normalizePage(list[i], i)).forEach(function (s) { streams.push(s); });
+      }
+      if (onProgress) { try { onProgress(Math.round(i / list.length * 100)); } catch (e) {} }
+      if (i >= list.length) return Promise.resolve(assemblePdf(streams));
+      return yieldToUi().then(function () { return step(i); });
+    }
+    return Promise.resolve().then(function () { return step(0); });
+  }
+
+  function saveBlob(filename, blob) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url; a.download = filename;
@@ -390,10 +413,21 @@
     return blob;
   }
 
+  function download(filename, pages) {
+    return saveBlob(filename, buildPdf(pages));
+  }
+
+  function downloadAsync(filename, pages, onProgress) {
+    return buildPdfAsync(pages, onProgress).then(function (blob) {
+      return saveBlob(filename, blob);
+    });
+  }
+
   function hasDevanagari(text) { return /[\u0900-\u097F]/.test(text || ''); }
 
   global.NovaPdf = {
-    buildPdf: buildPdf, download: download, wrap: wrap,
+    buildPdf: buildPdf, buildPdfAsync: buildPdfAsync,
+    download: download, downloadAsync: downloadAsync, wrap: wrap,
     hasDevanagari: hasDevanagari, textWidth: textWidth,
     wrapPassage: wrapPassage, todayLabel: todayLabel
   };

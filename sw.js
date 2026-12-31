@@ -1,4 +1,4 @@
-/* Nova Typing service worker — resilient navigation (v1.8.28).
+/* Nova Typing service worker — resilient navigation + versioned assets (v1.8.29).
    Dawar screenshot: slow network (263 B/s) par
    "This site can't be reached ERR_FAILED .../index.html" aaya.
    Purana cache-first SW: precache adhoora ho to navigation fetch fail
@@ -15,10 +15,11 @@
    - Install precache best-effort (ek file fail = baaki phir bhi cache),
      skipWaiting + clients.claim se safe turant update, purane cache delete.
    audio/test-audio.mp3 (~4.7MB) precache nahi hoti. */
-var CACHE = 'nova-typing-v1.8.28';
+var CACHE = 'nova-typing-v1.8.29';
+var V = '?v=1.8.29'; /* asset version: naya deploy = naye URL, purana cache kabhi nahi chalega */
 var ASSETS = [
-  './', './index.html', './css/styles.css',
-  './js/config.js', './js/data.js', './js/scoring.js', './js/pdf.js', './js/store.js', './js/festival.js', './js/steno.js', './js/app.js',
+  './', './index.html', './css/styles.css' + V,
+  './js/config.js' + V, './js/data.js' + V, './js/scoring.js' + V, './js/pdf.js' + V, './js/store.js' + V, './js/festival.js' + V, './js/steno.js' + V, './js/app.js' + V,
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
 ];
 var NAV_TIMEOUT_MS = 3500;
@@ -74,13 +75,19 @@ function handleNavigation(request) {
 }
 
 function handleStatic(request) {
-  return caches.match(request, { ignoreSearch: true }).then(function (hit) {
+  /* EXACT match pehle (?v= samet): naya version purane cache se kabhi
+     nahi milega — Dawar screenshot ki asli wajah yahi thi
+     (ignoreSearch:true purani CSS/JS de raha tha). Network fail ho
+     tabhi purana cached version fallback (offline safety). */
+  return caches.match(request).then(function (hit) {
     if (hit) return hit;
     return fetch(request).then(function (res) {
       cachePut(request, res.clone());
       return res;
     }).catch(function () {
-      return new Response('', { status: 504, statusText: 'Offline' });
+      return caches.match(request, { ignoreSearch: true }).then(function (old) {
+        return old || new Response('', { status: 504, statusText: 'Offline' });
+      });
     });
   });
 }

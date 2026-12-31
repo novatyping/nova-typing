@@ -61,7 +61,32 @@
 @keyframes splashLoad{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 .splash-dev{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:0;right:0;margin:0;color:#8f9ac4;font-size:.9rem}
 .splash-dev strong{color:#e6eaff}
-@media (prefers-reduced-motion:reduce){#novaSplash{transition:none}.splash-logo,.splash-logo::after,.splash-ring,.splash-shadow,.splash-bar i{animation:none!important}.splash-logo{transform:none}.splash-bar i{width:100%}}
+
+.splash-greet{margin:2px 0 0;font-size:clamp(1.35rem,5.6vw,2rem);font-weight:950;line-height:1.15;min-height:1.15em}
+.splash-greet:empty{display:none}
+.splash-sub{margin:0;max-width:min(520px,88vw);color:#c3cbeb;font-weight:700;font-size:.98rem;line-height:1.45}
+.splash-sub:empty{display:none}
+.splash-keys{display:flex;gap:7px;justify-content:center;margin-top:4px}
+.splash-keys span{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;font-weight:950;font-size:.95rem;color:#e6eaff;background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.28);box-shadow:0 5px 0 rgba(0,0,0,.35);animation:splashKey 1.15s ease-in-out infinite}
+.splash-keys span:nth-child(2){animation-delay:.14s}.splash-keys span:nth-child(3){animation-delay:.28s}.splash-keys span:nth-child(4){animation-delay:.42s}.splash-keys span:nth-child(5){animation-delay:.56s;width:92px}
+@keyframes splashKey{0%,100%{transform:translateY(0) scale(1)}18%{transform:translateY(4px) scale(.94)}36%{transform:translateY(-3px) scale(1.05)}}
+.splash-loadrow{display:flex;align-items:center;gap:10px;margin-top:6px;color:#aeb9e4;font-weight:800;font-size:.92rem}
+.splash-spinner{width:20px;height:20px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#ec4899;border-right-color:#22d3ee;animation:splashSpin .75s linear infinite}
+@keyframes splashSpin{to{transform:rotate(360deg)}}
+.splash-bar{margin-top:2px}
+.splash-bar i{width:100%;transform-origin:left;animation:splashFill 3.2s cubic-bezier(.22,.8,.32,1) forwards}
+@keyframes splashFill{0%{transform:scaleX(.04)}55%{transform:scaleX(.68)}82%{transform:scaleX(.9)}100%{transform:scaleX(.985)}}
+.splash-skip{margin:0;color:#7e8ab8;font-size:.82rem;font-weight:700;opacity:0;transition:opacity .4s ease}
+.splash-skip.show{opacity:1}
+#novaSplash>*{position:relative;z-index:1}
+#novaSplash .splash-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#novaSplash.festival{--fest-1:#f59e0b;--fest-2:#a855f7;--fest-3:#ec4899;background:radial-gradient(900px 520px at 50% -10%,color-mix(in srgb,var(--fest-1) 42%,transparent),transparent 62%),radial-gradient(760px 480px at 88% 112%,color-mix(in srgb,var(--fest-3) 34%,transparent),transparent 62%),linear-gradient(160deg,#0b1130,#070b1e 55%,#12082e)}
+#novaSplash.festival::before{content:"";position:absolute;top:0;left:0;right:0;height:9px;z-index:2;background:linear-gradient(90deg,var(--fest-1) 0 33.3%,var(--fest-2) 33.3% 66.6%,var(--fest-3) 66.6% 100%)}
+#novaSplash.festival .splash-greet{background:linear-gradient(90deg,var(--fest-1),var(--fest-2),var(--fest-3));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 14px rgba(0,0,0,.45))}
+#novaSplash.festival .splash-bar i{background:linear-gradient(90deg,var(--fest-1),var(--fest-2),var(--fest-3))}
+#novaSplash.festival .splash-ring{border-color:var(--fest-1)}
+#novaSplash.festival .splash-ring.r2{border-color:var(--fest-3)}
+@media (prefers-reduced-motion:reduce){#novaSplash{transition:none}.splash-logo,.splash-logo::after,.splash-ring,.splash-shadow,.splash-bar i,.splash-keys span,.splash-spinner{animation:none!important}.splash-logo{transform:none}.splash-bar i{transform:scaleX(1)}}
 </style>
 </head>
 <body>
@@ -73,30 +98,73 @@
   <div class="splash-shadow" aria-hidden="true"></div>
   <h1 class="splash-name">Nova <span class="grad">Typing</span></h1>
   <p class="splash-tag">Type Faster. Qualify Sooner.</p>
+  <p class="splash-greet" id="splashGreeting"></p>
+  <p class="splash-sub" id="splashSub"></p>
+  <div class="splash-keys" aria-hidden="true"><span>N</span><span>O</span><span>V</span><span>A</span><span>SPACE</span></div>
+  <div class="splash-loadrow" aria-hidden="true"><span class="splash-spinner"></span><span id="splashLoadText">Loading Nova Typing…</span><span id="splashPct">0%</span></div>
   <div class="splash-bar" aria-hidden="true"><i></i></div>
+  <p class="splash-skip" id="splashSkip">Tap anywhere to skip</p>
   <p class="splash-dev">Developer: <strong>MrHCM (DAWAR MASOOD)</strong></p>
 </div>
 <script>
 (function(){
-  var start = Date.now(), done = false;
-  window.hideNovaSplash = function(){
+  /* Rich loading screen (v1.8.21, Dawar): app open hone mein 3-4 second
+     le to koi dikkat nahi — tab tak animated loading chalega, khaas din
+     ho to greeting (festival.js ismein Happy New Year 🎊 etc. bharta
+     hai). 1 second baad tap karke skip kar sakte hain. */
+  var MIN_MS = 3200, SKIP_AFTER_MS = 1000, FAILSAFE_MS = 8000;
+  var start = Date.now(), done = false, ready = false;
+  var el = document.getElementById('novaSplash');
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) MIN_MS = 1400; /* animation band, loading bhi chhota */
+  /* Normal din: time-of-day greeting (neutral English). Festival day
+     par festival.js ise festival greeting se badal deta hai. */
+  try {
+    var h = new Date().getHours();
+    var greet = h >= 5 && h < 12 ? 'Good Morning' : h >= 12 && h < 17 ? 'Good Afternoon'
+      : h >= 17 && h < 21 ? 'Good Evening' : 'Good Night';
+    var g = document.getElementById('splashGreeting');
+    if (g) g.textContent = greet + ' 👋';
+  } catch (e) {}
+  /* Loading % — halka interval, sirf text badalta hai. */
+  var pctEl = document.getElementById('splashPct'), pctTimer = null;
+  if (pctEl && !reduced) {
+    pctTimer = setInterval(function(){
+      var p = Math.min(99, Math.floor((Date.now() - start) / MIN_MS * 100));
+      pctEl.textContent = p + '%';
+    }, 120);
+  } else if (pctEl) { pctEl.textContent = ''; }
+  var skipEl = document.getElementById('splashSkip');
+  setTimeout(function(){ if (skipEl && !done) skipEl.classList.add('show'); }, SKIP_AFTER_MS);
+  function finish(){
     if (done) return; done = true;
-    var el = document.getElementById('novaSplash'); if (!el) return;
-    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var wait = reduced ? 0 : Math.max(0, 450 - (Date.now() - start));
-    setTimeout(function(){
-      el.classList.add('splash-hide');
-      setTimeout(function(){ el.remove(); }, reduced ? 0 : 500);
-    }, wait);
+    if (pctTimer) clearInterval(pctTimer);
+    if (pctEl) pctEl.textContent = '100%';
+    if (!el) return;
+    el.classList.add('splash-hide');
+    setTimeout(function(){ el.remove(); }, reduced ? 0 : 500);
+  }
+  window.hideNovaSplash = function(){
+    ready = true; /* app/login peeche tayyar hai */
+    var wait = Math.max(0, MIN_MS - (Date.now() - start));
+    setTimeout(finish, wait); /* kul ~3.2s loading, phir smooth exit */
   };
-  setTimeout(function(){ window.hideNovaSplash(); }, 6000); /* safety: never trap the student */
+  /* Tap to skip (1s ke baad) — student jaldi mein ho to rukna na pade. */
+  if (el) el.addEventListener('click', function(){
+    if (Date.now() - start >= SKIP_AFTER_MS) finish();
+  });
+  /* Failsafe: JS/network error ho jaye to bhi kabhi atke nahi. */
+  setTimeout(finish, FAILSAFE_MS);
+  window.NovaSplash = { minMs: MIN_MS, skipAfterMs: SKIP_AFTER_MS,
+    failsafeMs: FAILSAFE_MS, startedAt: start,
+    isReady: function(){ return ready; }, isDone: function(){ return done; } };
 })();
 </script>
 <header class="app-header">
   <a class="brand" href="#/home" aria-label="Nova Typing home">
     <span class="brand-logo" aria-hidden="true">⌨️</span>
     <span class="brand-name">Nova Typing</span>
-    <span class="brand-version" id="brandVersion">v1.8.20</span>
+    <span class="brand-version" id="brandVersion">v1.8.21</span>
   </a>
   <div class="header-actions">
     <button class="icon-btn" id="themeBtn" title="Eye comfort / theme" aria-label="Toggle theme">🌙</button>

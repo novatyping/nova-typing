@@ -330,6 +330,7 @@
     stopTestAudio();
     if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
     document.body.classList.remove('nova-landscape');
+    document.body.classList.remove('typing-immersive');
     var hash = location.hash.replace(/^#\/?/, '') || 'home';
     var parts = hash.split('/').map(decodeURIComponent);
     var name = parts[0] || 'home';
@@ -416,7 +417,7 @@
     return '<button type="button" class="chip test-audio-btn' + (soundOn ? ' active' : '') +
       '" data-test-audio aria-pressed="' + (soundOn ? 'true' : 'false') +
       '" title="Owner ki 10-minute typing audio test ke saath chalegi">' +
-      (soundOn ? '🔊 Test Audio: ON' : '🔇 Test Audio: OFF') + '</button>';
+      (soundOn ? '🔊 Background Sound: ON' : '🔇 Background Sound: OFF') + '</button>';
   }
   function applySound() {
     soundBtn.textContent = soundOn ? '🔊' : '🔇';
@@ -424,7 +425,7 @@
     Store.LS.set('testAudio', soundOn);
     Store.LS.set('sound', soundOn); // older key, kept in sync
     $all('[data-test-audio]').forEach(function (b) {
-      b.textContent = soundOn ? '🔊 Test Audio: ON' : '🔇 Test Audio: OFF';
+      b.textContent = soundOn ? '🔊 Background Sound: ON' : '🔇 Background Sound: OFF';
       b.classList.toggle('active', !!soundOn);
       b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
     });
@@ -876,7 +877,7 @@
   function highlightOn() { return Store.LS.get('wordHighlight', true) !== false; }
   function highlightBtnHtml() {
     var on = highlightOn();
-    return '<button class="chip highlight-toggle" id="highlightToggle" aria-pressed="' + on + '" title="Show or hide word highlighting while typing">🖍️ Highlight: ' + (on ? 'ON' : 'OFF') + '</button>';
+    return '<button class="chip highlight-toggle" id="highlightToggle" aria-pressed="' + on + '" title="Show or hide word highlighting while typing">🖍️ Highlight Word: ' + (on ? 'ON' : 'OFF') + '</button>';
   }
   function bindHighlightToggle(onChange) {
     var btn = $('#highlightToggle');
@@ -885,7 +886,24 @@
       var on = !highlightOn();
       Store.LS.set('wordHighlight', on);
       btn.setAttribute('aria-pressed', String(on));
-      btn.textContent = '🖍️ Highlight: ' + (on ? 'ON' : 'OFF');
+      btn.textContent = '🖍️ Highlight Word: ' + (on ? 'ON' : 'OFF');
+      if (onChange) onChange(on);
+    });
+  }
+
+  function autoScrollOn() { return Store.LS.get('autoScroll', true) !== false; }
+  function autoScrollBtnHtml() {
+    var on = autoScrollOn();
+    return '<button class="chip autoscroll-toggle" id="autoScrollToggle" aria-pressed="' + on + '" title="Passage auto-scrolls to keep the current word visible (Screen-to-Screen)">↕️ Auto Scroll: ' + (on ? 'ON' : 'OFF') + '</button>';
+  }
+  function bindAutoScrollToggle(onChange) {
+    var btn = $('#autoScrollToggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var on = !autoScrollOn();
+      Store.LS.set('autoScroll', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = '↕️ Auto Scroll: ' + (on ? 'ON' : 'OFF');
       if (onChange) onChange(on);
     });
   }
@@ -903,7 +921,7 @@
       '<button class="chip' + (mode === 'screen' ? ' active' : '') + '" id="modeScreen">🖥️ Screen-to-Screen</button>' +
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
-      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + '</div>' +
+      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() + '</div>' +
       '<p class="muted small">🔊 <strong>Test Audio</strong> — 10-minute typing sound plays along with the full test, like candidates typing around you. Keep it ON for real-exam pressure, or turn it OFF. Your choice is remembered.</p>' +
       '<div class="row row-wrap">' +
       '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
@@ -920,40 +938,52 @@
     if (!testNoMatch) setupMeta.title = cfg.title;
     $('#setupPdf').addEventListener('click', function () { downloadPassagePdf(cfg.title, 'Nova Typing · Required ' + r.requiredWpm + ' WPM', cfg.text, setupMeta); });
     $('#setupPrint').addEventListener('click', function () { printPassage(cfg.title, cfg.text, setupMeta); });
-    $('#setupStart').addEventListener('click', function () { runTest(cfg, r, mode); });
+    $('#setupStart').addEventListener('click', function () {
+      runTest(cfg, r, mode, { onQuit: function () { setupTest(cfg); } });
+    });
     bindLandscape();
     bindTestAudio();
     bindHighlightToggle();
+    bindAutoScrollToggle();
     window.scrollTo(0, 0);
   }
 
   function runTest(cfg, r, mode, opts) {
     opts = opts || {};
     clearTimers();
-    backBtn.classList.remove('hidden');
+    /* Immersive typing screen (Dawar, 31 Dec 2026): the WHOLE screen
+       is for typing. Top bar has ONLY Background Sound, Highlight Word
+       and Auto Scroll toggles (+ small exam name and timer). Below the
+       typing area ONLY Submit Test and Quit Test. NO realtime speed /
+       accuracy / error counters — gross, net, accuracy, penalty etc.
+       appear only on the result page, like the real exam. */
+    backBtn.classList.add('hidden');
+    document.body.classList.add('typing-immersive');
     var expected = cfg.text.trim().split(/\s+/);
     var totalSec = Math.round(r.durationMin * 60);
-    var startAt = null, finished = false, backspaceCount = 0, lastAnalyze = 0;
+    var startAt = null, finished = false, backspaceCount = 0;
 
-    app.innerHTML = '<section class="page typing-wrap' + (highlightOn() ? '' : ' highlight-off') + '" id="typingWrap" data-landscape-target><div class="row row-wrap"><h1 class="page-title">' + esc(cfg.title) + '</h1><span class="spacer"></span>' + highlightBtnHtml() + testAudioBtnHtml() + landscapeBtnHtml() + '</div>' +
-      '<div class="stats-bar">' +
-      liveStat('time', 'Time', fmtTime(totalSec)) + liveStat('gross', 'Gross WPM', '0') +
-      liveStat('net', 'Net WPM', '0') + liveStat('acc', 'Accuracy', '100%') +
-      liveStat('kdph', 'KDPH', '0') + liveStat('words', 'Words', '0') +
+    app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') + '" id="typingWrap" data-landscape-target>' +
+      '<div class="typing-topbar">' +
+      '<span class="typing-title" title="' + esc(cfg.title) + '">' + esc(cfg.title) + '</span>' +
+      '<span class="typing-timer" id="typingTimer" aria-label="Time remaining">' + fmtTime(totalSec) + '</span>' +
+      '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() + '</span>' +
       '</div>' +
+      (opts.race ? '<div class="race-progress" aria-hidden="true"><div class="race-progress-fill" id="raceProgressFill"></div></div>' : '') +
+      '<div class="typing-stage">' +
       (mode === 'page'
-        ? '<div class="passage-box page-mode" id="passageBox"><p class="center muted">📄 Page-to-Screen mode — passage is on your printed page.<br>Type below; your typed text stays visible.</p></div>' +
-          '<div class="typed-box" id="typedBox" title="Click here and start typing"></div>'
+        ? '<div class="typed-box" id="typedBox" title="Click here and start typing">' +
+          '<span class="page-mode-note">📄 Page-to-Screen — type from your printed page</span></div>'
         : '<div class="passage-box" id="passageBox" title="Click here and start typing">' +
           expected.map(function (w, i) { return '<span class="word' + (i === 0 ? ' current' : '') + '" data-i="' + i + '">' + esc(w) + '</span>'; }).join(' ') +
           '</div>') +
+      '</div>' +
       '<textarea class="typing-input" id="typingInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
-      '<div class="row row-wrap"><span class="kbd-hint">Click the passage and type. ' + (r.backspace === 'off' ? 'Backspace OFF 🔒' : '') + (r.cascading ? ' · Cascading strict ON 🔒' : '') + '</span>' +
-      '<span class="spacer"></span>' +
-      '<button class="btn btn-ghost" id="restartBtn">↺ Restart</button>' +
-      '<button class="btn btn-primary" id="submitBtn">Submit Test</button></div></section>';
+      '<div class="typing-actions">' +
+      '<button class="btn btn-ghost typing-quit" id="quitBtn">✕ Quit Test</button>' +
+      '<button class="btn btn-primary typing-submit" id="submitBtn">Submit Test</button>' +
+      '</div></section>';
 
-    bindLandscape();
     bindTestAudio();
     bindHighlightToggle(function (on) {
       var wrap = $('#typingWrap');
@@ -961,15 +991,30 @@
       render();
       focusInput();
     });
+    bindAutoScrollToggle(function (on) {
+      if (on) render();
+      focusInput();
+    });
     startTestAudio(); // owner's 10-minute file for the whole test (if ON)
     var input = $('#typingInput'), box = $('#passageBox');
-    var wordEls = $all('.word', box);
+    var wordEls = box ? $all('.word', box) : [];
     function focusInput() { input.focus({ preventScroll: true }); }
-    box.addEventListener('click', focusInput);
+    if (box) box.addEventListener('click', focusInput);
     var typedBoxEl = $('#typedBox');
     if (typedBoxEl) typedBoxEl.addEventListener('click', focusInput);
     document.addEventListener('keydown', focusOnce);
     function focusOnce() { if (document.body.contains(input)) focusInput(); }
+    /* Full screen where the browser allows it (test start is a tap on
+       most paths); denied/blocked fullscreen never breaks the test —
+       the immersive full-viewport layout already fills the screen. */
+    var wrapEl = $('#typingWrap');
+    try {
+      if (wrapEl && wrapEl.requestFullscreen && !document.fullscreenElement) {
+        var fsp = wrapEl.requestFullscreen();
+        if (fsp && fsp.catch) fsp.catch(function () {});
+        if (fsp && fsp.then) fsp.then(function () { focusInput(); }).catch(function () {});
+      }
+    } catch (e) {}
     focusInput();
 
     input.addEventListener('paste', function (e) { e.preventDefault(); toast('Paste is not allowed in a typing test.'); });
@@ -986,8 +1031,8 @@
     function render() {
       var typed = input.value;
       var typedWords = typed.length ? typed.split(' ') : [''];
-      var current = typed.endsWith(' ') ? typedWords.length - 1 : typedWords.length - 1;
-      if (mode === 'screen') {
+      var current = typedWords.length - 1;
+      if (mode === 'screen' && box) {
         wordEls.forEach(function (el, i) {
           el.classList.remove('current', 'correct', 'wrong');
           if (i < current) el.classList.add(typedWords[i] === expected[i] ? 'correct' : 'wrong');
@@ -1003,31 +1048,31 @@
         }
         var cur = wordEls[Math.min(current, wordEls.length - 1)];
         if (cur) box.insertBefore(caret, cur);
-        if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
-      } else {
-        var tb = $('#typedBox');
+        /* Auto Scroll ON: passage scrolls inside its own box so the
+           current line stays comfortably visible. OFF: passage stays
+           where the student left it (manual scroll only). */
+        if (cur && autoScrollOn()) {
+          var target = cur.offsetTop - box.clientHeight / 3;
+          if (Math.abs(box.scrollTop - target) > 4) {
+            try { box.scrollTo({ top: Math.max(0, target), behavior: 'smooth' }); }
+            catch (e) { box.scrollTop = Math.max(0, target); }
+          }
+        }
+      } else if (typedBoxEl) {
         // Typed text + blinking caret at the exact typing position.
-        tb.innerHTML = (typed
-          ? esc(typed)
-          : '<span class="typed-placeholder">Start typing…</span>') +
+        typedBoxEl.innerHTML = '<span class="page-mode-note">📄 Page-to-Screen — type from your printed page</span>' +
+          (typed
+            ? esc(typed)
+            : '<span class="typed-placeholder">Start typing…</span>') +
           '<span class="typing-caret" aria-hidden="true"></span>';
-        tb.scrollTop = tb.scrollHeight;
+        typedBoxEl.scrollTop = typedBoxEl.scrollHeight;
       }
-      var mins = Math.max(elapsedMin(), 1 / 600);
-      var gross = (typed.length / 5) / mins;
-      setStat('gross', startAt ? gross.toFixed(1) : '0');
-      setStat('kdph', startAt ? Math.round(typed.length * 60 / mins).toLocaleString('en-IN') : '0');
-      setStat('words', typed.trim() ? typed.trim().split(/\s+/).length : 0);
-      if (startAt && Date.now() - lastAnalyze > 1000) {
-        lastAnalyze = Date.now();
-        var a = S.analyze(cfg.text, typed, analyzeOpts(r, mins));
-        setStat('net', a.netWpm.toFixed(1));
-        setStat('acc', a.accuracy.toFixed(1) + '%');
+      /* Live Room race: progress bar only, no speed/accuracy numbers. */
+      var fill = $('#raceProgressFill');
+      if (fill) {
+        var doneWords = typed.trim() ? typed.trim().split(/\s+/).length : 0;
+        fill.style.width = Math.min(100, Math.round(doneWords / Math.max(1, expected.length) * 100)) + '%';
       }
-    }
-    function setStat(k, v) { var el = $('[data-stat="' + k + '"] .v'); if (el) el.textContent = v; }
-    function liveStat(k, label, v) {
-      return '<div class="stat-live" data-stat="' + k + '"><span class="v">' + v + '</span><span class="k">' + label + '</span></div>';
     }
 
     input.addEventListener('input', function () {
@@ -1038,15 +1083,34 @@
     every(250, function () {
       if (finished || !startAt) return;
       var remain = totalSec - (Date.now() - startAt) / 1000;
-      setStat('time', fmtTime(remain));
-      var tEl = $('[data-stat="time"]');
-      if (tEl) tEl.classList.toggle('timer-warn', remain <= 30);
+      var tEl = $('#typingTimer');
+      if (tEl) {
+        tEl.textContent = fmtTime(remain);
+        tEl.classList.toggle('timer-warn', remain <= 30);
+      }
       if (remain <= 0) finish(true);
     });
 
-    $('#restartBtn').addEventListener('click', function () {
+    function leaveTyping() {
       document.removeEventListener('keydown', focusOnce);
-      runTest(cfg, r, mode, opts);
+      clearTimers();
+      stopTestAudio();
+      document.body.classList.remove('typing-immersive');
+      backBtn.classList.remove('hidden');
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          var xp = document.exitFullscreen();
+          if (xp && xp.catch) xp.catch(function () {});
+        }
+      } catch (e) {}
+    }
+
+    $('#quitBtn').addEventListener('click', function () {
+      if (!confirm('Quit this test? Your typing will not be saved.')) { focusInput(); return; }
+      if (finished) return; finished = true;
+      leaveTyping();
+      if (opts.onQuit) opts.onQuit();
+      else setupTest(cfg);
     });
     $('#submitBtn').addEventListener('click', function () {
       if (!input.value.trim()) { toast('Type something first, then submit.'); return; }
@@ -1055,9 +1119,7 @@
 
     function finish(timeUp) {
       if (finished) return; finished = true;
-      document.removeEventListener('keydown', focusOnce);
-      clearTimers();
-      stopTestAudio();
+      leaveTyping();
       var mins = timeUp ? r.durationMin : Math.max(elapsedMin(), 1 / 60);
       var result = S.analyze(cfg.text, input.value, analyzeOpts(r, mins, { backspaceCount: backspaceCount }));
       var attempt = {
@@ -2308,6 +2370,8 @@
       if (room.backspace) r.backspace = room.backspace;
       if (room.targetWpm) r.requiredWpm = room.targetWpm;
       runTest({ title: 'Live Room ' + room.code + ' — ' + (room.title || exam.name), exam: exam, text: room.passage, lang: 'en' }, r, room.pageMode ? 'page' : 'screen', {
+        race: true,
+        onQuit: function () { location.hash = '#/live'; },
         onDone: function (data) {
           var mine = { clientId: myClientId, name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
             qualified: data.result.qualified && (!room.targetAccuracy || data.result.accuracy >= room.targetAccuracy) };
@@ -2525,7 +2589,8 @@
         while (text.split(/\s+/).length < sec * 2) text += ' ' + D.SPEED_TEXTS[Math.floor(Math.random() * D.SPEED_TEXTS.length)].text;
         markCoach(1);
         runTest({ title: 'Speed Lab — ' + sec + 's', exam: { id: 'speed-lab', name: 'Speed Lab' }, text: text, lang: 'en' },
-          { durationMin: sec / 60, requiredWpm: 35, cascading: false, backspace: 'on', freeErrorPct: 5, penaltyPerExcess: 10 }, 'screen');
+          { durationMin: sec / 60, requiredWpm: 35, cascading: false, backspace: 'on', freeErrorPct: 5, penaltyPerExcess: 10 }, 'screen',
+          { onQuit: function () { location.hash = '#/speed'; } });
       });
     });
   });
@@ -2546,7 +2611,8 @@
         var p = b.getAttribute('data-drill').split(':');
         var drill = D.LESSONS[+p[0]].drills[+p[1]];
         runTest({ title: 'Lesson — ' + drill.title, exam: { id: 'lessons', name: 'Lessons' }, text: drill.text, lang: 'en' },
-          { durationMin: 2, requiredWpm: 20, cascading: false, backspace: 'on', freeErrorPct: 100, penaltyPerExcess: 0 }, 'screen');
+          { durationMin: 2, requiredWpm: 20, cascading: false, backspace: 'on', freeErrorPct: 100, penaltyPerExcess: 0 }, 'screen',
+          { onQuit: function () { location.hash = '#/lessons'; } });
       });
     });
     $('#errorWordsBtn').addEventListener('click', function () {
@@ -2554,7 +2620,8 @@
       if (!words.length) { toast('No error words yet — give a test first.'); return; }
       var text = words.concat(words).join(' ');
       runTest({ title: 'My Error Words Practice', exam: { id: 'lessons', name: 'Lessons' }, text: text, lang: 'en' },
-        { durationMin: 2, requiredWpm: 25, cascading: false, backspace: 'on', freeErrorPct: 100, penaltyPerExcess: 0 }, 'screen');
+        { durationMin: 2, requiredWpm: 25, cascading: false, backspace: 'on', freeErrorPct: 100, penaltyPerExcess: 0 }, 'screen',
+        { onQuit: function () { location.hash = '#/lessons'; } });
     });
   });
 

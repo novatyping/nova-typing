@@ -986,7 +986,8 @@ details.result-detail>.detail-body h4{margin:6px 0 0;font-size:.95rem;font-weigh
 
 /* ---------- Immersive typing screen (v1.8.15) ----------
    Dawar: during typing the WHOLE screen is used. Top bar ONLY:
-   Background Sound / Highlight Word / Auto Scroll (+ small exam
+   Background Sound / Highlight Word / Auto Scroll / Backspace
+   (+ small exam
    name and timer). Below ONLY Submit Test + Quit Test. No realtime
    speed/accuracy — all metrics live on the result page only.
    Cozy warm passage colours (not harsh white) in both themes. */
@@ -1034,6 +1035,9 @@ html[data-theme] .typing-immersive-wrap .test-audio-btn.active{
 }
 .autoscroll-toggle{font-weight:850}
 .autoscroll-toggle[aria-pressed="true"]{border-color:var(--caret);color:var(--text)}
+.backspace-toggle{font-weight:850}
+.backspace-toggle[aria-pressed="true"]{border-color:var(--caret);color:var(--text)}
+.backspace-toggle:disabled{opacity:.65;cursor:not-allowed}
 .race-progress{
   flex:0 0 auto;height:8px;border-radius:999px;overflow:hidden;
   background:rgba(143,154,196,.25);border:1px solid var(--border);

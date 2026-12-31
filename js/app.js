@@ -141,18 +141,27 @@
     } else copyShareLink(text + ' ' + url);
   }
 
-  /* Landscape Full Screen for mobile typing: fullscreen + orientation
-     lock where the browser allows it, wide layout + rotate hint as the
-     fallback everywhere else. The same button exits. */
+  /* Landscape layout (v1.8.22 fix, Dawar screenshot): pehle ye button
+     fullscreen + orientation lock karta tha — phone poora
+     landscape fullscreen ho gaya aur phir kuch work nahi kar raha tha
+     (setup heading black screen par unreadable). Ab NO orientation lock,
+     NO forced fullscreen: button sirf wide layout toggle karta hai,
+     candidate phone khud sideways ghumaye to sab buttons/typing normal
+     chalte hain, aur wahi button / Quit / route-change saaf exit karta hai. */
   function landscapeBtnHtml() {
-    return '<button type="button" class="btn btn-ghost btn-sm landscape-btn" data-landscape>📱 Landscape Full Screen</button>' +
-      '<span class="rotate-hint" data-rotate-hint>↻ Rotate your phone sideways for the full wide screen.</span>';
+    return '<button type="button" class="btn btn-ghost btn-sm landscape-btn" data-landscape>📱 Landscape Layout</button>' +
+      '<span class="rotate-hint" data-rotate-hint>↻ Phone sideways ghumao — wide layout ready hai.</span>';
   }
   function exitLandscape() {
     document.body.classList.remove('nova-landscape');
-    $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Full Screen'; });
-    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
-    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Layout'; });
+    /* Safety: agar kisi purane version se fullscreen atka ho to saaf exit. */
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        var xp = document.exitFullscreen();
+        if (xp && xp.catch) xp.catch(function () {});
+      }
+    } catch (e) {}
   }
   function bindLandscape() {
     $all('[data-landscape]').forEach(function (btn) {
@@ -161,29 +170,16 @@
         if (document.body.classList.contains('nova-landscape')) { exitLandscape(); return; }
         document.body.classList.add('nova-landscape');
         btn.textContent = '✕ Exit Landscape';
-        var target = btn.closest('[data-landscape-target]') || btn.closest('section') || document.documentElement;
-        var lock = function () {
-          try {
-            if (screen.orientation && screen.orientation.lock) {
-              var pr = screen.orientation.lock('landscape');
-              if (pr && pr.catch) pr.catch(function () { toast('Rotate your phone sideways for landscape.'); });
-            }
-          } catch (e) { toast('Rotate your phone sideways for landscape.'); }
-        };
-        try {
-          var fs = target.requestFullscreen ? target.requestFullscreen() : null;
-          if (fs && fs.then) fs.then(lock).catch(lock); else lock();
-        } catch (e) { lock(); }
+        toast('Landscape layout ON — phone sideways ghumao. Exit ke liye wahi button dabao.');
         var input = $('.typing-input, .game-input, #gameInput');
-        if (input) setTimeout(function () { input.focus({ preventScroll: true }); }, 350);
+        if (input) setTimeout(function () { input.focus({ preventScroll: true }); }, 150);
       });
     });
   }
   document.addEventListener('fullscreenchange', function () {
-    if (!document.fullscreenElement && document.body.classList.contains('nova-landscape')) {
+    if (!document.fullscreenElement) {
       document.body.classList.remove('nova-landscape');
-      $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Full Screen'; });
-      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+      $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Layout'; });
     }
   });
   function emblemHtml(exam, size) {
@@ -355,7 +351,7 @@
     clearTimers();
     stopTestAudio();
     if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
-    document.body.classList.remove('nova-landscape');
+    exitLandscape();
     document.body.classList.remove('typing-immersive');
     var hash = location.hash.replace(/^#\/?/, '') || 'home';
     var parts = hash.split('/').map(decodeURIComponent);
@@ -442,8 +438,9 @@
   function testAudioBtnHtml() {
     return '<button type="button" class="chip test-audio-btn' + (soundOn ? ' active' : '') +
       '" data-test-audio aria-pressed="' + (soundOn ? 'true' : 'false') +
-      '" title="Owner ki 10-minute typing audio test ke saath chalegi">' +
-      (soundOn ? '🔊 Background Sound: ON' : '🔇 Background Sound: OFF') + '</button>';
+      '" aria-label="Background Sound: ' + (soundOn ? 'ON' : 'OFF') +
+      '" title="Background Sound — owner ki 10-minute typing audio test ke saath chalegi">' +
+      (soundOn ? '🔊 Sound ON' : '🔇 Sound OFF') + '</button>';
   }
   function applySound() {
     soundBtn.textContent = soundOn ? '🔊' : '🔇';
@@ -451,7 +448,8 @@
     Store.LS.set('testAudio', soundOn);
     Store.LS.set('sound', soundOn); // older key, kept in sync
     $all('[data-test-audio]').forEach(function (b) {
-      b.textContent = soundOn ? '🔊 Background Sound: ON' : '🔇 Background Sound: OFF';
+      b.textContent = soundOn ? '🔊 Sound ON' : '🔇 Sound OFF';
+      b.setAttribute('aria-label', 'Background Sound: ' + (soundOn ? 'ON' : 'OFF'));
       b.classList.toggle('active', !!soundOn);
       b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
     });
@@ -912,7 +910,7 @@
   function highlightOn() { return Store.LS.get('wordHighlight', true) !== false; }
   function highlightBtnHtml() {
     var on = highlightOn();
-    return '<button class="chip highlight-toggle" id="highlightToggle" aria-pressed="' + on + '" title="Show or hide word highlighting while typing">🖍️ Highlight Word: ' + (on ? 'ON' : 'OFF') + '</button>';
+    return '<button class="chip highlight-toggle" id="highlightToggle" aria-pressed="' + on + '" aria-label="Highlight Word: ' + (on ? 'ON' : 'OFF') + '" title="Highlight Word — show or hide word highlighting while typing">🖍 Highlight ' + (on ? 'ON' : 'OFF') + '</button>';
   }
   function bindHighlightToggle(onChange) {
     var btn = $('#highlightToggle');
@@ -921,7 +919,8 @@
       var on = !highlightOn();
       Store.LS.set('wordHighlight', on);
       btn.setAttribute('aria-pressed', String(on));
-      btn.textContent = '🖍️ Highlight Word: ' + (on ? 'ON' : 'OFF');
+      btn.textContent = '🖍 Highlight ' + (on ? 'ON' : 'OFF');
+      btn.setAttribute('aria-label', 'Highlight Word: ' + (on ? 'ON' : 'OFF'));
       if (onChange) onChange(on);
     });
   }
@@ -929,7 +928,7 @@
   function autoScrollOn() { return Store.LS.get('autoScroll', true) !== false; }
   function autoScrollBtnHtml() {
     var on = autoScrollOn();
-    return '<button class="chip autoscroll-toggle" id="autoScrollToggle" aria-pressed="' + on + '" title="Passage auto-scrolls to keep the current word visible (Screen-to-Screen)">↕️ Auto Scroll: ' + (on ? 'ON' : 'OFF') + '</button>';
+    return '<button class="chip autoscroll-toggle" id="autoScrollToggle" aria-pressed="' + on + '" aria-label="Auto Scroll: ' + (on ? 'ON' : 'OFF') + '" title="Auto Scroll — passage auto-scrolls to keep the current word visible (Screen-to-Screen)">↕ Scroll ' + (on ? 'ON' : 'OFF') + '</button>';
   }
   function bindAutoScrollToggle(onChange) {
     var btn = $('#autoScrollToggle');
@@ -938,7 +937,8 @@
       var on = !autoScrollOn();
       Store.LS.set('autoScroll', on);
       btn.setAttribute('aria-pressed', String(on));
-      btn.textContent = '↕️ Auto Scroll: ' + (on ? 'ON' : 'OFF');
+      btn.textContent = '↕ Scroll ' + (on ? 'ON' : 'OFF');
+      btn.setAttribute('aria-label', 'Auto Scroll: ' + (on ? 'ON' : 'OFF'));
       if (onChange) onChange(on);
     });
   }
@@ -970,7 +970,7 @@
       ' title="' + (locked
         ? 'Backspace is set by the room host for everyone in this race'
         : 'Turn backspace ON or OFF for your practice. Exam default: ' + backspaceLabel(defaultMode)) +
-      '">⌫ Backspace: ' + (eff === 'current' ? 'Current word' : on ? 'ON' : 'OFF') +
+      '" aria-label="Backspace: ' + backspaceLabel(eff) + '">⌫ Backspace: ' + (eff === 'current' ? 'Current' : on ? 'ON' : 'OFF') +
       (locked ? ' 🔒' : '') + '</button>';
   }
   function bindBackspaceToggle(defaultMode, currentMode, onChange) {
@@ -982,6 +982,7 @@
       Store.LS.set('backspaceChoice', eff);
       btn.setAttribute('aria-pressed', String(eff !== 'off'));
       btn.textContent = '⌫ Backspace: ' + (eff === 'on' ? 'ON' : 'OFF');
+      btn.setAttribute('aria-label', 'Backspace: ' + backspaceLabel(eff));
       if (onChange) onChange(eff);
     });
   }
@@ -1123,17 +1124,11 @@
     if (typedBoxEl) typedBoxEl.addEventListener('click', focusInput);
     document.addEventListener('keydown', focusOnce);
     function focusOnce() { if (document.body.contains(input)) focusInput(); }
-    /* Full screen where the browser allows it (test start is a tap on
-       most paths); denied/blocked fullscreen never breaks the test —
-       the immersive full-viewport layout already fills the screen. */
-    var wrapEl = $('#typingWrap');
-    try {
-      if (wrapEl && wrapEl.requestFullscreen && !document.fullscreenElement) {
-        var fsp = wrapEl.requestFullscreen();
-        if (fsp && fsp.catch) fsp.catch(function () {});
-        if (fsp && fsp.then) fsp.then(function () { focusInput(); }).catch(function () {});
-      }
-    } catch (e) {}
+    /* NO forced fullscreen (v1.8.22, Dawar landscape screenshot): pehle
+       test start par forced fullscreen hota tha jo phone ko trap kar
+       deta tha ("kuch b work nhi kr raha tha"). Immersive 100dvh layout
+       waise hi poori screen bharta hai — portrait/landscape dono mein
+       sab toggles, Quit aur Submit normal chalte hain. */
     focusInput();
 
     input.addEventListener('paste', function (e) { e.preventDefault(); toast('Paste is not allowed in a typing test.'); });
@@ -1225,6 +1220,14 @@
       }
     }
     function resetRenderState() { prevCurrent = -1; prevStates = []; lastScrollLine = -1; }
+    /* Rotate/resize (landscape <-> portrait): caret current word ke left
+       par hi rahe, auto-scroll nayi line ke hisaab se dobara lage. */
+    function onViewportChange() {
+      lastScrollLine = -1;
+      queueRender();
+    }
+    window.addEventListener('orientationchange', onViewportChange);
+    window.addEventListener('resize', onViewportChange);
     var renderQueued = false;
     function queueRender() {
       if (renderQueued) return; renderQueued = true;
@@ -1252,6 +1255,9 @@
 
     function leaveTyping() {
       document.removeEventListener('keydown', focusOnce);
+      window.removeEventListener('orientationchange', onViewportChange);
+      window.removeEventListener('resize', onViewportChange);
+      exitLandscape();
       clearTimers();
       stopTestAudio();
       document.body.classList.remove('typing-immersive');

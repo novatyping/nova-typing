@@ -8,7 +8,7 @@
   var CFG = global.NOVA_CONFIG || {};
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem('nova_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem('nova_' + k, JSON.stringify(v)); } catch (e) {} },
+    set: function (k, v) { try { localStorage.setItem('nova_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
     del: function (k) { try { localStorage.removeItem('nova_' + k); } catch (e) {} }
   };
 
@@ -241,6 +241,24 @@
         });
       } catch (e) {}
     });
+    return out;
+  }
+
+  /* Test-detail retention (v1.8.27, Dawar): full analysis detail sirf
+     aaj ke din ke liye local rehti hai; kal hote hi auto-delete, taaki
+     phone space na bhare. Permanent summary (attempts) + graph bane
+     rehte hain. Cap: max 30 details / ~1.2MB, newest pehle. */
+  var DETAIL_MAX_COUNT = 30, DETAIL_MAX_BYTES = 1200000;
+  function pruneDetailMap(map, today, maxCount, maxBytes) {
+    var list = Object.keys(map || {}).map(function (k) { return map[k]; })
+      .filter(function (d) { return d && d.id && d.day === today; })
+      .sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    var out = {}, bytes = 2;
+    for (var i = 0; i < list.length && i < (maxCount || DETAIL_MAX_COUNT); i++) {
+      var n = JSON.stringify(list[i]).length + list[i].id.length + 4;
+      if (i > 0 && bytes + n > (maxBytes || DETAIL_MAX_BYTES)) break;
+      out[list[i].id] = list[i]; bytes += n;
+    }
     return out;
   }
 
@@ -534,6 +552,35 @@
       if (!sess) return [];
       return all.filter(function (a) { return a.userId === sess.id; });
     },
+
+
+    /* ---------- aaj-ki test detail (analysis) ---------- */
+    pruneTestDetails: function () {
+      var map = LS.get('testDetails', {});
+      var pruned = pruneDetailMap(map, todayStr());
+      if (JSON.stringify(pruned) !== JSON.stringify(map)) LS.set('testDetails', pruned);
+      return pruned;
+    },
+    saveTestDetail: function (detail) {
+      if (!detail || !detail.id) return false;
+      detail.day = detail.day || todayStr(new Date(detail.at || Date.now()));
+      var map = Store.pruneTestDetails();
+      map[detail.id] = detail;
+      map = pruneDetailMap(map, todayStr());
+      if (LS.set('testDetails', map)) return true;
+      /* Quota full: purani details aadhi karo, phir sirf nayi — kabhi crash nahi. */
+      var ids = Object.keys(map).sort(function (a, b) { return (map[b].at || 0) - (map[a].at || 0); });
+      var half = {}; ids.slice(0, Math.max(1, Math.ceil(ids.length / 2))).forEach(function (id) { half[id] = map[id]; });
+      if (LS.set('testDetails', half)) return true;
+      var only = {}; only[detail.id] = detail;
+      return LS.set('testDetails', only);
+    },
+    getTestDetail: function (id) {
+      var d = Store.pruneTestDetails()[id];
+      var sess = currentUser();
+      return (d && sess && d.userId === sess.id) ? d : null;
+    },
+    hasTestDetail: function (id) { return !!Store.getTestDetail(id); },
 
     /* ---------- streak / coach / target ---------- */
     streak: function () { return LS.get('streak', { count: 0, lastDay: '' }); },
@@ -888,7 +935,10 @@
       normalizeSocialLink: normalizeSocialLink,
       normalizeSocialLinks: normalizeSocialLinks,
       defaultSocialLinks: defaultSocialLinks,
-      parseRecoveryParams: parseRecoveryParams
+      parseRecoveryParams: parseRecoveryParams,
+      pruneDetailMap: pruneDetailMap,
+      DETAIL_MAX_COUNT: DETAIL_MAX_COUNT,
+      DETAIL_MAX_BYTES: DETAIL_MAX_BYTES
     };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

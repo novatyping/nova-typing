@@ -27,11 +27,7 @@
     });
     return pdfLoading;
   }
-  /* PDF download — BUG FIX (v1.8.23): pehle ye function khud ko hi
-     recursively call karta tha (Pdf.download ki jagah downloadPdf),
-     infinite promise loop se poora system hang ho jata tha, download
-     kabhi hoti hi nahi thi. Ab: button Preparing state, chunked async
-     build with progress, double-tap guard, success/error toast. */
+  /* PDF download: chunked async + progress + double-tap guard. */
   function downloadPdf(name, pages, btn) {
     if (pdfBusy) { toast('PDF ban raha hai — ek second rukiye…'); return Promise.reject(new Error('pdf busy')); }
     pdfBusy = true;
@@ -104,12 +100,7 @@
     return 'Good Night';
   }
 
-  /* ================= SOCIAL LINKS (YouTube / Telegram / WhatsApp) =====
-     Three separate, clearly labelled brand buttons — never mixed up:
-     YouTube (red) opens YouTube, Telegram (blue) opens Telegram,
-     WhatsApp (green) opens WhatsApp. Links come from the owner-managed
-     settings (Profile → Social Links, owner account only); students
-     fetch the latest links on load. Empty link = "Coming soon". */
+  /* SOCIAL LINKS: owner-managed; empty = Coming soon. */
   var SOCIAL_DEFS = [
     { key: 'youtube', label: 'YouTube', sub: 'Watch lectures',
       icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 8.8v6.4L15.5 12z" fill="#fff"/></svg>' },
@@ -183,13 +174,7 @@
     } else copyShareLink(text + ' ' + url);
   }
 
-  /* Landscape layout (v1.8.22 fix, Dawar screenshot): pehle ye button
-     fullscreen + orientation lock karta tha — phone poora
-     landscape fullscreen ho gaya aur phir kuch work nahi kar raha tha
-     (setup heading black screen par unreadable). Ab NO orientation lock,
-     NO forced fullscreen: button sirf wide layout toggle karta hai,
-     candidate phone khud sideways ghumaye to sab buttons/typing normal
-     chalte hain, aur wahi button / Quit / route-change saaf exit karta hai. */
+  /* Landscape: sirf wide layout toggle, NO orientation lock / forced fullscreen. */
   function landscapeBtnHtml() {
     return '<button type="button" class="btn btn-ghost btn-sm landscape-btn" data-landscape>📱 Landscape Layout</button>' +
       '<span class="rotate-hint" data-rotate-hint>↻ Phone sideways ghumao — wide layout ready hai.</span>';
@@ -404,10 +389,7 @@
     var hash = location.hash.replace(/^#\/?/, '') || 'home';
     var parts = hash.split('/').map(decodeURIComponent);
     var name = parts[0] || 'home';
-    /* Login-first gate: without signup/login the app does not open.
-       Every feature route goes to the login screen; the page the
-       student wanted is remembered and opened right after login.
-       Only the auth screens (login / forgot / reset password) are public. */
+    /* Login-first gate: sirf auth screens public. */
     var publicAuth = ['login', 'forgot-password', 'reset-password'];
     if (!isLoggedIn() && publicAuth.indexOf(name) < 0) {
       try { sessionStorage.setItem('nova_pending_route', hash); } catch (e) {}
@@ -472,15 +454,7 @@
     return audioCtx;
   }
 
-  /* ================= TEST AUDIO (owner's own 10-minute file) ========
-     Owner correction: "But test audio mane jo send ki thii wahi hona
-     chahyea" — the test audio is HIS sent file, not generated ambience.
-     audio/test-audio.mp3 is that exact recording (full 10:13, compressed
-     to 64 kbps for the website, content unchanged). It plays during the
-     test when the toggle is ON, loops if a test runs longer, can be
-     switched on/off mid-test (resumes where it paused), and stops +
-     rewinds on finish / Back / route change. The small key-click sound
-     below stays separate. Preference is remembered. */
+  /* TEST AUDIO: owner's own file audio/test-audio.mp3, toggle remembered. */
   var testAudioEl = null;   // the <audio> element, created on first use
   var testAudioFailed = false;
   function testAudioBtnHtml() {
@@ -998,14 +972,43 @@
     });
   }
 
-  /* Backspace ON/OFF — candidate's own choice (Dawar, 31 Dec 2026).
-     AR Typing Master rules say Backspace Allowed for BSF/CRPF, Nova
-     exam default OFF tha; ab candidate decide karega. Choice
-     localStorage mein persist hoti hai; choice na ho to har exam ka
-     apna default (CAPF OFF, SSC/DSSSB/KVS/Haryana ON, JKSSB/UPSSSC
-     current-word only). ON = full correction (previous words bhi),
-     OFF = bilkul blocked. Live Room race mein host ki setting sab
-     ke liye locked rehti hai (fairness). */
+  /* S2S split (Dawar/TypingBaba): upar matter, neeche typing. */
+  function s2sOn() { return Store.LS.get('s2sLayout', true) !== false; }
+  function s2sBtnHtml() {
+    var on = s2sOn();
+    return '<button class="chip s2s-toggle" id="s2sToggle" aria-pressed="' + on + '" title="Screen-to-Screen: upar matter, neeche typing">⇕ S2S ' + (on ? 'ON' : 'OFF') + '</button>';
+  }
+  function bindS2sToggle(onChange) {
+    var btn = $('#s2sToggle'); if (!btn) return;
+    btn.addEventListener('click', function () {
+      var on = !s2sOn(); Store.LS.set('s2sLayout', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = '⇕ S2S ' + (on ? 'ON' : 'OFF');
+      if (onChange) onChange(on);
+    });
+  }
+  function typingFontPx() {
+    var v = +Store.LS.get('typingFontPx', 20);
+    return (v >= 16 && v <= 30) ? v : 20;
+  }
+  function fontBtnsHtml() {
+    return '<span class="font-tools"><button class="chip font-btn" id="fontMinus" aria-label="Font chota karo">A-</button>' +
+      '<span class="font-px" id="fontPx">' + typingFontPx() + 'px</span>' +
+      '<button class="chip font-btn" id="fontPlus" aria-label="Font bada karo">A+</button></span>';
+  }
+  function bindFontBtns(onChange) {
+    function step(d) {
+      var v = Math.max(16, Math.min(30, typingFontPx() + d));
+      Store.LS.set('typingFontPx', v);
+      var lbl = $('#fontPx'); if (lbl) lbl.textContent = v + 'px';
+      if (onChange) onChange(v);
+    }
+    var m = $('#fontMinus'), pl = $('#fontPlus');
+    if (m) m.addEventListener('click', function () { step(-2); });
+    if (pl) pl.addEventListener('click', function () { step(2); });
+  }
+
+  /* Backspace ON/OFF: candidate choice, persisted; exam default warna; Live Room host-locked. */
   function backspaceLabel(v) {
     return v === 'off' ? 'OFF' : v === 'current' ? 'Current word only' : 'ON';
   }
@@ -1064,7 +1067,8 @@
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
       '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
-      backspaceBtnHtml(r.backspaceDefault, false, r.backspace) + '</div>' +
+      backspaceBtnHtml(r.backspaceDefault, false, r.backspace) + s2sBtnHtml() + fontBtnsHtml() + '</div>' +
+      '<p class="muted small">⇕ <strong>S2S (Screen-to-Screen)</strong> — upar matter dikhega, neeche aapki typing hogi, bilkul exam jaisa. A-/A+ se font chota-bada karo.</p>' +
       '<p class="muted small" id="backspaceNote">⌫ <strong>Backspace</strong> — exam default is ' +
       backspaceLabel(r.backspaceDefault) + '; ON/OFF is your practice choice (candidate par depend karega) and is remembered. ' +
       'Your choice does not change the official exam rule — confirm it from your notification / admit card.</p>' +
@@ -1094,6 +1098,8 @@
     bindTestAudio();
     bindHighlightToggle();
     bindAutoScrollToggle();
+    bindS2sToggle();
+    bindFontBtns();
     bindBackspaceToggle(r.backspaceDefault, r.backspace, function (eff) {
       r.backspace = eff;
       r.backspaceExplicit = false;
@@ -1110,13 +1116,7 @@
   function runTest(cfg, r, mode, opts) {
     opts = opts || {};
     clearTimers();
-    /* Immersive typing screen (Dawar, 31 Dec 2026): the WHOLE screen
-       is for typing. Top bar has ONLY Background Sound, Highlight Word,
-       Auto Scroll and Backspace toggles (+ small exam name and timer).
-       Below the
-       typing area ONLY Submit Test and Quit Test. NO realtime speed /
-       accuracy / error counters — gross, net, accuracy, penalty etc.
-       appear only on the result page, like the real exam. */
+    /* Immersive typing: toggles upar, Quit/Submit neeche, NO live stats. */
     backBtn.classList.add('hidden');
     document.body.classList.add('typing-immersive');
     /* Candidate ki persisted Backspace choice lagu karo; Live Room
@@ -1131,21 +1131,28 @@
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = null, finished = false, backspaceCount = 0;
 
-    app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') + '" id="typingWrap" data-landscape-target>' +
+    var s2s = mode === 'screen' && s2sOn();
+    app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') +
+      (mode === 'screen' ? ' s2s-stage' : '') + (s2s ? ' s2s-on' : ' s2s-off') +
+      '" style="--typing-font:' + typingFontPx() + 'px" id="typingWrap" data-landscape-target>' +
       '<div class="typing-topbar">' +
       '<span class="typing-title" title="' + esc(cfg.title) + '">' + esc(cfg.title) + '</span>' +
       '<span class="typing-timer" id="typingTimer" aria-label="Time remaining">' + fmtTime(totalSec) + '</span>' +
       '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
       backspaceBtnHtml(r.backspaceDefault, !!opts.backspaceLocked, r.backspace) + '</span>' +
+      '<span class="typing-tools">' + (mode === 'screen' ? s2sBtnHtml() : '') + fontBtnsHtml() + '</span>' +
       '</div>' +
       (opts.race ? '<div class="race-progress" aria-hidden="true"><div class="race-progress-fill" id="raceProgressFill"></div></div>' : '') +
-      '<div class="typing-stage">' +
+      '<div class="typing-stage' + (mode === 'screen' ? ' s2s-stage' : '') + '">' +
       (mode === 'page'
         ? '<div class="typed-box" id="typedBox" title="Click here and start typing">' +
           '<span class="page-mode-note">📄 Page-to-Screen — type from your printed page</span></div>'
-        : '<div class="passage-box" id="passageBox" title="Click here and start typing">' +
+        : '<div class="s2s-pane s2s-top"><div class="s2s-label">📖 Matter (upar dekho)</div>' +
+          '<div class="passage-box" id="passageBox" title="Click here and start typing">' +
           expected.map(function (w, i) { return '<span class="word' + (i === 0 ? ' current' : '') + '" data-i="' + i + '">' + esc(w) + '</span>'; }).join(' ') +
-          '</div>') +
+          '</div></div><div class="s2s-divider"></div>' +
+          '<div class="s2s-pane s2s-bottom"><div class="s2s-label">⌨️ Yahan Type Karo</div>' +
+          '<div class="typed-box s2s-typed" id="typedBox" title="Click here and start typing"></div></div>') +
       '</div>' +
       '<textarea class="typing-input" id="typingInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
       '<div class="typing-actions">' +
@@ -1170,6 +1177,16 @@
       r.backspaceExplicit = false;
       focusInput();
     });
+    bindS2sToggle(function (on) {
+      var wrap = $('#typingWrap');
+      if (wrap) { wrap.classList.toggle('s2s-on', on); wrap.classList.toggle('s2s-off', !on); }
+      resetRenderState(); render(); focusInput();
+    });
+    bindFontBtns(function (px) {
+      var wrap = $('#typingWrap');
+      if (wrap) wrap.style.setProperty('--typing-font', px + 'px');
+      resetRenderState(); render(); focusInput();
+    });
     startTestAudio(); // owner's 10-minute file for the whole test (if ON)
     var input = $('#typingInput'), box = $('#passageBox');
     var wordEls = box ? $all('.word', box) : [];
@@ -1179,47 +1196,59 @@
     if (typedBoxEl) typedBoxEl.addEventListener('click', focusInput);
     document.addEventListener('keydown', focusOnce);
     function focusOnce() { if (document.body.contains(input)) focusInput(); }
-    /* NO forced fullscreen (v1.8.22, Dawar landscape screenshot): pehle
-       test start par forced fullscreen hota tha jo phone ko trap kar
-       deta tha ("kuch b work nhi kr raha tha"). Immersive 100dvh layout
-       waise hi poori screen bharta hai — portrait/landscape dono mein
-       sab toggles, Quit aur Submit normal chalte hain. */
+    /* NO forced fullscreen — immersive layout hi kaafi hai. */
     focusInput();
+    function onVisualViewport() {
+      var vv = window.visualViewport, wrap = $('#typingWrap');
+      if (vv && wrap) wrap.style.height = vv.height + 'px';
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onVisualViewport);
+      onVisualViewport();
+    }
 
     input.addEventListener('paste', function (e) { e.preventDefault(); toast('Paste is not allowed in a typing test.'); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Backspace') {
-        backspaceCount++;
         if (r.backspace === 'off') { e.preventDefault(); return; }
         if (r.backspace === 'current' && (input.value.endsWith(' ') || input.value === '')) { e.preventDefault(); return; }
+        if (input.value.length) backspaceCount++; /* sirf asal delete count */
       }
       if (e.key && e.key.length === 1) keyClick();
     });
 
     function elapsedMin() { return startAt ? (Date.now() - startAt) / 60000 : 0; }
 
-    /* ---- Butter-smooth typing render (perf v1.8.20, Dawar: bilkul lag nahi) ----
-       Pehle har keystroke par SAARA passage (350-550 words) re-render hota
-       tha + smooth-scroll har key par. Ab sirf changed word(s) ki class
-       badalti hai, caret ek hi element hai, auto-scroll sirf line badalne
-       par, aur render requestAnimationFrame mein batch hota hai. */
+    /* Smooth render: sirf changed word, scroll line par, rAF batch. */
     var caretEl = null, prevCurrent = -1, prevStates = [], lastScrollLine = -1;
     var raceFill = $('#raceProgressFill'), timerEl = $('#typingTimer');
-    var pageTextNode = null, pagePlaceholder = null, lastPageLen = -1;
+    var pageTextNode = null, pagePlaceholder = null;
     if (typedBoxEl) {
       pagePlaceholder = document.createElement('span');
       pagePlaceholder.className = 'typed-placeholder';
       pagePlaceholder.textContent = 'Start typing…';
       pageTextNode = document.createTextNode('');
-      caretEl = document.createElement('span');
-      caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
+      var bottomCaret = document.createElement('span');
+      bottomCaret.className = mode === 'screen' ? 'typing-caret typing-caret-bottom' : 'typing-caret';
+      bottomCaret.setAttribute('aria-hidden', 'true');
       typedBoxEl.appendChild(pagePlaceholder);
       typedBoxEl.appendChild(pageTextNode);
-      typedBoxEl.appendChild(caretEl);
-    } else if (box) {
+      typedBoxEl.appendChild(bottomCaret);
+    }
+    if (box) {
       caretEl = document.createElement('span');
       caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
       if (wordEls[0]) box.insertBefore(caretEl, wordEls[0]);
+    }
+    function syncTypedPane(typed) {
+      if (!typedBoxEl || !pageTextNode) return;
+      var prev = pageTextNode.data;
+      if (typed === prev) return;
+      if (typed.indexOf(prev) === 0) pageTextNode.appendData(typed.slice(prev.length));
+      else if (prev.indexOf(typed) === 0) pageTextNode.deleteData(typed.length, prev.length - typed.length);
+      else pageTextNode.data = typed; /* resync: duplicate nahi */
+      if (pagePlaceholder) pagePlaceholder.style.display = typed ? 'none' : '';
+      typedBoxEl.scrollTop = typedBoxEl.scrollHeight;
     }
     function wordState(i, current, typedWords) {
       if (i < current) return typedWords[i] === expected[i] ? 'correct' : 'wrong';
@@ -1258,14 +1287,9 @@
           }
           prevCurrent = current;
         }
+        syncTypedPane(typed); /* S2S neeche wala hissa */
       } else if (typedBoxEl) {
-        /* Page mode: innerHTML re-render ki jagah ek text node update. */
-        if (typed.length !== lastPageLen) {
-          lastPageLen = typed.length;
-          pageTextNode.data = typed;
-          pagePlaceholder.style.display = typed ? 'none' : '';
-          typedBoxEl.scrollTop = typedBoxEl.scrollHeight;
-        }
+        syncTypedPane(typed); /* S2S neeche wala hissa */
       }
       /* Live Room race: progress bar only, no speed/accuracy numbers. */
       if (raceFill) {
@@ -1312,6 +1336,8 @@
       document.removeEventListener('keydown', focusOnce);
       window.removeEventListener('orientationchange', onViewportChange);
       window.removeEventListener('resize', onViewportChange);
+      var vv = window.visualViewport;
+      if (vv) vv.removeEventListener('resize', onVisualViewport);
       exitLandscape();
       clearTimers();
       stopTestAudio();
@@ -1348,8 +1374,21 @@
         netWpm: result.netWpm, grossWpm: result.grossWpm, accuracy: result.accuracy,
         kdph: result.kdph, qualified: result.qualified, weightedPoints: result.weightedPoints
       };
-      lastResult = { result: result, cfg: cfg, rules: r, attempt: attempt, typed: input.value, timeTakenSec: Math.round(mins * 60) };
-      if (!opts.noSave) Store.saveAttempt(attempt);
+      var settings = { backspace: r.backspace, backspaceDefault: r.backspaceDefault,
+        highlight: highlightOn(), sound: !!soundOn, scroll: autoScrollOn(),
+        s2s: mode === 'screen' && s2sOn(), mode: mode, fontPx: typingFontPx() };
+      lastResult = { result: result, cfg: cfg, rules: r, attempt: attempt, typed: input.value,
+        timeTakenSec: Math.round(mins * 60), settings: settings };
+      if (!opts.noSave) {
+        Store.saveAttempt(attempt);
+        /* Full analysis detail sirf aaj ke liye (space saving, Dawar):
+           kal auto-delete; summary + graph hamesha rehte hain. */
+        try { Store.saveTestDetail({ id: attempt.id, userId: attempt.userId, at: attempt.at,
+          day: Store.todayStr(new Date(attempt.at)), examId: cfg.exam.id,
+          examName: cfg.exam.name, title: cfg.title, lang: cfg.lang || 'en',
+          text: String(cfg.text || '').slice(0, 30000), typed: String(input.value || '').slice(0, 30000),
+          rules: r, settings: settings, mins: mins, backspaceCount: backspaceCount }); } catch (e) {}
+      }
       if (cfg.coachStep) markCoach(cfg.coachStep);
       lastTestConfig = cfg;
       if (opts.onDone) opts.onDone(lastResult);
@@ -1380,13 +1419,7 @@
     var timeTakenSec = data.timeTakenSec != null ? data.timeTakenSec : Math.round((sc.timeUsedMin || r.durationMin || 0) * 60);
     var requiredLabel = r.speedLabel || (r.requiredWpm + ' WPM');
 
-    /* Display accuracy = weighted error rate method (RWA-style):
-       100 - (mistake points / words reached x 100). It can never show
-       100% when mistakes exist (the old correct/typed display could,
-       e.g. omitted words or double spaces). Qualification logic in the
-       scoring engine is unchanged; where an exam qualifies on
-       correct/typed accuracy (JKSSB), that figure is shown separately
-       in the calculation table as "Qualifying Accuracy". */
+    /* Display accuracy: weighted (kabhi false 100% nahi). */
     var displayAccuracy = res.weightedAccuracy != null ? res.weightedAccuracy
       : Math.max(0, 100 - (res.weightedErrorRate || 0));
     if (res.weightedPoints > 0 && displayAccuracy >= 100) displayAccuracy = 99.99;
@@ -1515,6 +1548,9 @@
       : '<p class="result-perfect">🎉 No mistakes — perfect typing!</p>';
 
     app.innerHTML = '<section class="page result-page">' +
+      (data.analysis ? '<p class="muted small"><a href="#/profile">← Back to Profile</a> · ' +
+        '📊 Test Analysis — ye full detail sirf aaj ke liye save hai, kal auto-delete ho jayegi ' +
+        '(summary aur graph hamesha rahenge).</p>' : '') +
 
       /* 1 — Hero: verdict + huge net speed, nothing competing */
       '<div class="result-hero ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
@@ -1567,6 +1603,23 @@
             return '<tr><td>' + esc(p.label || p.mark) + '</td><td>' + p.missing + '</td><td>' + p.added + '</td><td>' + p.mismatch + '</td></tr>';
           }).join('') + '</tbody></table></div>') : '') +
 
+      (function () {
+        var seen = {}, mw = [];
+        (res.typedTokens || []).forEach(function (t) {
+          if (t.category && t.category !== 'correct' && !t.unattempted && (t.expected || t.text)) {
+            var k = (t.expected || '—') + '|' + (t.text || '—') + '|' + t.category;
+            if (!seen[k]) { seen[k] = 1; mw.push(t); }
+          }
+        });
+        return mw.length ? detailCard('Mistake Words (' + mw.length + ')',
+          '<div class="table-wrap result-table-wrap"><table class="result-table">' +
+          '<thead><tr><th>Expected</th><th>You typed</th><th>Type</th><th>Points</th></tr></thead><tbody>' +
+          mw.slice(0, 100).map(function (t) {
+            return '<tr><td>' + esc(t.expected || '—') + '</td><td>' + esc(t.text || '—') +
+              '</td><td>' + esc(t.category) + '</td><td>' + pts(t.points || 0) + '</td></tr>';
+          }).join('') + '</tbody></table></div>') : '';
+      })() +
+
       detailCard('Test Details',
         '<div class="table-wrap result-table-wrap"><table class="result-table calc-table"><tbody>' +
         calcRow('Passage', cfg.title, '') +
@@ -1578,6 +1631,12 @@
             : 'Exam default')) +
         calcRow('Backspace Count', num(res.backspaceCount || 0), '') +
         calcRow('Unattempted Words', num(res.unattemptedWords || 0), '') +
+        (data.settings ? calcRow('Settings Used',
+          'Highlight ' + (data.settings.highlight ? 'ON' : 'OFF') + ' · Sound ' +
+          (data.settings.sound ? 'ON' : 'OFF') + ' · Scroll ' + (data.settings.scroll ? 'ON' : 'OFF') +
+          ' · ' + (data.settings.mode === 'page' ? 'Page-to-Screen' : data.settings.s2s ? 'S2S (upar matter, neeche typing)' : 'Single screen') +
+          ' · Font ' + data.settings.fontPx + 'px', '') : '') +
+        calcRow('Date & Time', new Date((data.attempt && data.attempt.at) || Date.now()).toLocaleString('en-IN'), '') +
         '</tbody></table></div>') +
 
       /* 6 — Actions */
@@ -1871,7 +1930,58 @@
       pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#ec4899"><title>' + p[2] + ' WPM</title></circle>'; }).join('') +
       '<text x="' + pad + '" y="16" fill="currentColor" font-size="12">' + esc(label) + ' (max ' + Math.round(max) + ')</text></svg></div>';
   }
+  /* Recent test row (Profile + Analytics): tap = usi test ka analysis.
+     Detail sirf aaj ki; purane par summary-only note. */
+  function recentTestRow(a) {
+    var hasDetail = Store.hasTestDetail(a.id);
+    var isToday = Store.todayStr(new Date(a.at)) === Store.todayStr();
+    return '<a class="test-row recent-test-row" href="#/analysis/' + esc(a.id) + '">' +
+      '<div><strong>' + esc(a.testLabel) + '</strong><div class="muted small">' +
+      new Date(a.at).toLocaleString('en-IN') + '</div>' +
+      '<div class="muted small">' + (hasDetail
+        ? '🔍 Detail available today — tap karke full analysis dekho'
+        : isToday ? 'Summary only (detail save nahi hui)'
+        : 'Summary only — detail kal auto-delete ho gayi, graph/summary safe hai') + '</div></div>' +
+      '<span class="spacer"></span>' +
+      '<span class="badge ' + (a.qualified ? 'badge-green' : 'badge-red') + '">' +
+      (a.qualified ? 'Qualified' : 'Not Qualified') + '</span>' +
+      '<span class="muted small">Net ' + (+a.netWpm).toFixed(1) + ' · Gross ' + Math.round(a.grossWpm) +
+      ' · Acc ' + (+a.accuracy).toFixed(1) + '% · Mistakes ' + a.weightedPoints + '</span></a>';
+  }
+  route('analysis', function (id) {
+    Store.pruneTestDetails(); /* naya din = purani detail saaf */
+    var attempt = Store.myAttempts().filter(function (a) { return a.id === id; })[0];
+    if (!attempt) { location.hash = '#/profile'; return; }
+    var d = Store.getTestDetail(id);
+    if (!d) {
+      app.innerHTML = '<section class="page"><p class="muted small"><a href="#/profile">← Back to Profile</a></p>' +
+        '<h1 class="page-title">📊 Test Analysis</h1><div class="card card-pad">' +
+        '<h3 class="section-title">' + esc(attempt.testLabel) + '</h3>' +
+        '<p class="muted small">' + new Date(attempt.at).toLocaleString('en-IN') + '</p>' +
+        '<div class="stat-grid">' + statCard('Net WPM', (+attempt.netWpm).toFixed(2)) +
+        statCard('Gross WPM', Math.round(attempt.grossWpm)) +
+        statCard('Accuracy', (+attempt.accuracy).toFixed(1) + '%') +
+        statCard('Mistakes', attempt.weightedPoints + ' points') + '</div>' +
+        '<p><span class="badge ' + (attempt.qualified ? 'badge-green' : 'badge-red') + '">' +
+        (attempt.qualified ? '✓ Qualified' : '✗ Not Qualified') + '</span></p>' +
+        '<p class="muted">Is test ki full detail (passage, typed text, mistake words) sirf usi din ' +
+        'ke liye save rehti hai taaki phone ki space na bhare — woh auto-delete ho chuki hai. ' +
+        'Ye summary aur aapka speed graph hamesha safe rehte hain.</p>' +
+        '<div class="row row-wrap"><a class="btn btn-primary" href="#/folders">Practice Again</a>' +
+        '<a class="btn btn-ghost" href="#/analytics">📊 My Results &amp; Analytics</a></div></div></section>';
+      window.scrollTo(0, 0); return;
+    }
+    var exam = D.getExam(d.examId) || { id: d.examId, name: d.examName || d.title };
+    var result = S.analyze(d.text, d.typed,
+      analyzeOpts(d.rules, d.mins, { backspaceCount: d.backspaceCount || 0 }));
+    renderResult({ result: result, analysis: true, settings: d.settings,
+      cfg: { title: d.title, exam: exam, text: d.text, lang: d.lang },
+      rules: d.rules, attempt: attempt, typed: d.typed,
+      timeTakenSec: Math.round(d.mins * 60) });
+  });
+
   function renderProfile(u) {
+    Store.pruneTestDetails();
     var mine = Store.myAttempts();
     var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
     var avgAcc = mine.length ? mine.reduce(function (s, a) { return s + a.accuracy; }, 0) / mine.length : 0;
@@ -1906,6 +2016,13 @@
       '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
       graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
       '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
+      '<h2 class="section-title">🕘 Recent Tests</h2>' +
+      '<p class="muted small">Kisi test par tap karo — usi din ka full analysis khulega ' +
+      '(mistake words, passage vs typed, score calculation, PDF). Full detail sirf aaj ke liye ' +
+      'rehti hai, kal auto-delete ho jati hai taaki space na bhare; summary aur graph hamesha rehte hain.</p>' +
+      (mine.length ? '<div class="test-list">' +
+        mine.slice(-10).reverse().map(recentTestRow).join('') + '</div>'
+        : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
 
       /* Owner Site Traffic: live students, logins, signups, tests. */
       (isOwner()
@@ -2136,6 +2253,7 @@
   /* ================= ANALYTICS / HISTORY ================= */
   route('analytics', function () {
     markCoach(3);
+    Store.pruneTestDetails();
     var mine = Store.myAttempts().slice().reverse();
     var last20 = Store.myAttempts().slice(-20);
     var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
@@ -2159,22 +2277,11 @@
           '<div class="progress-track"><div class="progress-fill" style="width:' + Math.min(100, avg / 60 * 100) + '%"></div></div>';
       }).join('') : '<p class="muted">No tests yet.</p>') + '</div>' +
       '<h2 class="section-title">Recent Tests</h2>' +
-      (mine.length ? '<div class="test-list">' + mine.slice(0, 30).map(function (a) {
-        return '<div class="test-row"><div><strong>' + esc(a.testLabel) + '</strong><div class="muted small">' +
-          new Date(a.at).toLocaleString('en-IN') + '</div></div><span class="spacer"></span>' +
-          '<span class="badge ' + (a.qualified ? 'badge-green' : 'badge-red') + '">' + (a.qualified ? 'Qualified' : 'Not Qualified') + '</span>' +
-          '<span class="muted small">Net ' + a.netWpm.toFixed(1) + ' · Gross ' + Math.round(a.grossWpm) + ' · Acc ' + a.accuracy.toFixed(1) + '% · Mistakes ' + a.weightedPoints + '</span></div>';
-      }).join('') + '</div>' : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
+      (mine.length ? '<div class="test-list">' + mine.slice(0, 30).map(recentTestRow).join('') + '</div>' : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
       '</section>';
   });
 
-  /* ================= LIVE ROOM =================
-     v1.8.1 fix: room row in Supabase is the source of truth. Host enters
-     the waiting room ONLY after the insert is confirmed (a failed insert
-     used to be swallowed, so guests always got "wrong code"). Share link
-     carries the code (#/live/NOVA-123456) and survives the login gate via
-     the pending-route memory. Participants/results sync through
-     room_participants + polling, broadcast is the instant layer. */
+  /* LIVE ROOM: Supabase room row = source of truth; share link #/live/CODE. */
   function roomShareLink(code) {
     return location.origin + location.pathname + '#/live/' + code;
   }
@@ -3176,10 +3283,7 @@
     });
   });
 
-  /* ================= NOVA WORD BLASTER =================
-     Falling words: type a word correctly to blast it before it lands.
-     Easy/Normal/Hard, levels, BOSS words (2 hits), gold/life/freeze
-     power words, combo multiplier, particles and WebAudio sound. */
+  /* NOVA WORD BLASTER game. */
   route('games', function () {
     var DIFFS = {
       easy:   { label: 'Easy',   spawnMs: 2100, speed: 34, lives: 5, maxLen: 6,  minLen: 3 },
@@ -3489,11 +3593,7 @@
   });
 
 
-  /* ================= EXAM UPDATES HUB (v1.8.18) =================
-     Dawar: Updates mein daily passages hata do — exam folders mein
-     unique passages waise hi aate hain. Ab Updates = new vacancies,
-     admit card download aur results (Defence, SSC, Railway, State,
-     Central), Apply Now button official site par redirect karta hai. */
+  /* EXAM UPDATES HUB: vacancy/admit/result, Apply Now official site. */
   function updateDaysLeft(dateStr, todayStr) {
     if (!dateStr) return null;
     var end = new Date(dateStr + 'T00:00:00');
@@ -3727,6 +3827,7 @@
   /* Festival theme pura din; greeting overlay din mein ek baar,
      app open karte hi (splash ke baad). Preview: ?festival=republic-day */
   if (Fest) { try { todayFestival = Fest.init(); } catch (e) {} }
+  try { Store.pruneTestDetails(); } catch (e) {} /* purane din ki detail auto-delete */
   renderSocialLinks();       // footer buttons with cached/default links
   Store.handleRecoveryRedirect().then(function () {
     navigate();

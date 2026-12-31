@@ -1076,7 +1076,7 @@
     render();
   }
 
-  /* ================= DETAILED RESULT (RWA-style) ================= */
+  /* ================= RESULT (clean: hero, 4 stats, calc table) ================= */
   function tokClass(cat) {
     return { correct: 'tok-correct', incorrect: 'tok-incorrect', extra: 'tok-extra', missing: 'tok-missing',
       punctuation: 'tok-punct', capitalization: 'tok-punct', singularPlural: 'tok-punct',
@@ -1086,158 +1086,222 @@
     clearTimers();
     backBtn.classList.remove('hidden');
     var res = data.result, cfg = data.cfg, r = data.rules;
+    var sc = res.scoreCalc || {};
     var pct = res.requiredUnits ? Math.min(100, Math.round(res.completedUnits / res.requiredUnits * 100)) : 100;
-    var resultId = 'NV-' + data.attempt.id.slice(-6).toUpperCase();
-    function info(k, v) { return '<div class="info-item"><span class="info-k">' + esc(k) + '</span><span class="info-v">' + esc(v) + '</span></div>'; }
+    var resultId = 'NV-' + String((data.attempt && data.attempt.id) || '').slice(-6).toUpperCase();
+    var examName = (cfg.exam && cfg.exam.name) || cfg.title;
+    var testDate = new Date((data.attempt && data.attempt.at) || Date.now()).toLocaleDateString('en-IN');
+    var penaltyWords = res.penaltyWords != null ? res.penaltyWords : (res.wordUnitsDeducted || 0);
+    var netCorrect = r.scoringMode === 'net-correct';
+    var errLimit = r.scoringMode === 'error-limit';
+    var fixedAllow = r.scoringMode === 'fixed-allowance';
+    var timeTakenSec = data.timeTakenSec != null ? data.timeTakenSec : Math.round((sc.timeUsedMin || r.durationMin || 0) * 60);
+    var requiredLabel = r.speedLabel || (r.requiredWpm + ' WPM');
+
+    /* Display accuracy = weighted error rate method (RWA-style):
+       100 - (mistake points / words reached x 100). It can never show
+       100% when mistakes exist (the old correct/typed display could,
+       e.g. omitted words or double spaces). Qualification logic in the
+       scoring engine is unchanged; where an exam qualifies on
+       correct/typed accuracy (JKSSB), that figure is shown separately
+       in the calculation table as "Qualifying Accuracy". */
+    var displayAccuracy = res.weightedAccuracy != null ? res.weightedAccuracy
+      : Math.max(0, 100 - (res.weightedErrorRate || 0));
+    if (res.weightedPoints > 0 && displayAccuracy >= 100) displayAccuracy = 99.99;
+
+    function num(x) { return (+x).toLocaleString('en-IN'); }
+    function pts(x) { return (+x) % 1 === 0 ? String(+x) : (+x).toFixed(1); }
+    function summaryCount(type) {
+      var row = (res.mistakeSummary || []).filter(function (m) { return m.type === type; })[0];
+      return row ? row.occurrences : 0;
+    }
+    function mistakeCaption() {
+      return r.fullMistakesOnly
+        ? 'Every error = 1 full mistake'
+        : 'Full ' + res.fullMistakes + ' × 1 + Half ' + res.halfMistakes + ' × 0.5';
+    }
     function compareHtml(tokens, isOriginal) {
-      return tokens.map(function (t) {
-        var cls = t.unattempted ? 'tok-unattempted' : tokClass(t.category);
-        var tip = t.category + (t.points ? ' · ' + t.points + ' mistake point' + (t.points > 1 ? 's' : '') : '') +
+      return tokens.map(function (t, idx) {
+        var unattempted = t.unattempted ||
+          (isOriginal && t.category === 'missing' && sc.allowanceBasis != null && idx >= sc.allowanceBasis);
+        var cls = unattempted ? 'tok-unattempted' : tokClass(t.category);
+        var tip = unattempted ? 'unattempted' : t.category +
+          (t.points ? ' · ' + t.points + ' mistake point' + (t.points > 1 ? 's' : '') : '') +
           (t.expected && !isOriginal ? ' · Expected: ' + t.expected : '');
         return '<span class="' + cls + '" title="' + esc(tip) + '">' + esc(t.text) + '</span>';
       }).join(' ');
     }
-    var sc = res.scoreCalc || {};
-    var penaltyWords = res.penaltyWords != null ? res.penaltyWords : (res.wordUnitsDeducted || 0);
-    var netCorrect = r.scoringMode === 'net-correct';
-    function keyItem(k, v, cls) {
-      return '<div class="info-item' + (cls ? ' ' + cls : '') + '"><span class="info-k">' + esc(k) + '</span><span class="info-v">' + esc(v) + '</span></div>';
-    }
-    function detailCard(title, bodyHtml, open) {
-      return '<details class="card result-detail"' + (open ? ' open' : '') + '><summary>' + esc(title) +
+    function detailCard(title, bodyHtml) {
+      return '<details class="card result-detail"><summary>' + esc(title) +
         '</summary><div class="detail-body">' + bodyHtml + '</div></details>';
     }
-    var errLimit = r.scoringMode === 'error-limit';
-    var fixedAllow = r.scoringMode === 'fixed-allowance';
-    var delhiMarks = '';
-    if (cfg.exam && cfg.exam.id === 'delhi-police-hcm') {
-      var nw = res.netWpm, hi = nw + 5; // Hindi bands are 5 WPM lower
-      var band = nw < 30 ? 0 : nw < 31 ? 10 : nw <= 35 ? 12 : nw <= 40 ? 15 : nw <= 45 ? 18 : nw <= 50 ? 21 : 25;
-      delhiMarks = '<li>Delhi Police marks slab (English bands): net ' + nw.toFixed(2) + ' WPM = <strong>' + band + ' of 25 marks</strong>' +
-        (band === 0 ? ' (below 30 WPM is disqualified)' : '') + '. Hindi bands are 5 WPM lower.</li>';
+    function statCard(label, value, unit, caption) {
+      return '<div class="rstat"><span class="rstat-label">' + esc(label) + '</span>' +
+        '<span class="rstat-value">' + esc(value) + (unit ? ' <small>' + esc(unit) + '</small>' : '') + '</span>' +
+        '<span class="rstat-caption">' + esc(caption) + '</span></div>';
     }
-    var calcSteps = netCorrect
-      ? '<li>Correct words: <strong>' + res.correctWords + '</strong> of ' + res.wordsTyped + ' words typed.</li>' +
-        '<li>Net speed = correct words / minutes = ' + res.correctWords + ' / ' + (+sc.timeUsedMin).toFixed(2) + ' = <strong>' + res.netWpm.toFixed(2) + ' WPM</strong>.</li>' +
-        '<li>Accuracy = correct / typed x 100 = <strong>' + res.accuracy.toFixed(2) + '%</strong>' +
-        (r.errorLimitPct ? '; weighted mistakes = <strong>' + res.weightedErrorRate.toFixed(2) + '%</strong> (limit ' + r.errorLimitPct + '%)' : '') + '.</li>' +
-        delhiMarks +
-        '<li class="calc-final">To qualify: net speed at least ' + r.requiredWpm + ' WPM' +
-        (r.requiredAccuracy ? ' AND accuracy at least ' + r.requiredAccuracy + '%' : '') +
-        (r.errorLimitPct ? ' AND mistakes not more than ' + r.errorLimitPct + '%' : '') +
-        '. Your net speed is ' + res.netWpm.toFixed(2) + ' WPM - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>'
+    /* One calculation row: label (+ tiny formula caption) left, value right. */
+    function calcRow(label, value, caption, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td><span class="calc-label">' + esc(label) + '</span>' +
+        (caption ? '<span class="calc-caption">' + esc(caption) + '</span>' : '') +
+        '</td><td class="calc-value">' + esc(value) + '</td></tr>';
+    }
+
+    /* ---------- Score calculation rows (mode-appropriate, no repeats) ---------- */
+    var rows = '';
+    rows += calcRow('Words Typed', num(res.wordsTyped),
+      netCorrect ? '' : res.correctWords + ' correct · ' + res.wrongWords + ' wrong');
+    rows += calcRow('Keystrokes Typed', num(res.keystrokesTyped), '');
+    rows += calcRow('Gross Word Units', pts(res.grossWordUnits), 'Keystrokes ÷ 5');
+
+    if (netCorrect) {
+      rows += calcRow('Correct Words', num(res.correctWords), '');
+      rows += calcRow('Wrong Words Typed', num(res.wrongWords), '');
+      if (summaryCount('missing') > 0) rows += calcRow('Missing Words', num(summaryCount('missing')), '');
+      rows += calcRow('Total Mistakes', pts(res.weightedPoints) + ' points', mistakeCaption());
+      if (r.requiredAccuracy) {
+        rows += calcRow('Qualifying Accuracy', res.accuracy.toFixed(2) + '%',
+          'Correct ÷ typed × 100 · required ' + r.requiredAccuracy + '%');
+      }
+      if (r.errorLimitPct) {
+        rows += calcRow('Error %', res.weightedErrorRate.toFixed(2) + '%',
+          'Mistake points ÷ words reached × 100 · limit ' + r.errorLimitPct + '%',
+          res.weightedErrorRate > r.errorLimitPct ? 'calc-bad' : '');
+      }
+      if (cfg.exam && cfg.exam.id === 'delhi-police-hcm') {
+        var base = cfg.lang === 'hi' ? 25 : 30, nw = res.netWpm;
+        var band = nw < base ? 0 : nw < base + 1 ? 10 : nw <= base + 5 ? 12
+          : nw <= base + 10 ? 15 : nw <= base + 15 ? 18 : nw <= base + 20 ? 21 : 25;
+        rows += calcRow('Merit Marks (Typing)', band + ' / 25',
+          'Delhi Police marks slab · below ' + base + ' WPM is disqualified');
+      }
+      rows += calcRow('Net Words', pts(res.netWordUnits), 'Only correct words count');
+    } else if (errLimit) {
+      rows += calcRow('Correct Keystrokes', num(res.correctKeystrokes), 'Correct words + 1 space each');
+      rows += calcRow('Total Mistakes', pts(res.weightedPoints) + ' points', mistakeCaption());
+      rows += calcRow('Error %', res.weightedErrorRate.toFixed(2) + '%',
+        'Mistake points ÷ words reached × 100',
+        res.weightedErrorRate > r.errorLimitPct ? 'calc-bad' : '');
+      rows += calcRow('Error Limit', r.errorLimitPct + '%', 'Weighted errors must stay within this');
+      rows += calcRow('Net Word Units', pts(res.netWordUnits), 'Correct keystrokes ÷ 5');
+    } else {
+      rows += calcRow('Words Reached', num(sc.allowanceBasis), 'Passage words attempted');
+      if (summaryCount('extra') > 0) rows += calcRow('Extra Words', num(summaryCount('extra')), 'Typed words not in the passage');
+      rows += calcRow('Total Mistakes', pts(res.weightedPoints) + ' points', mistakeCaption());
+      rows += calcRow('Permissible Mistakes', pts(res.allowedPoints),
+        fixedAllow ? 'First ' + r.allowedMistakes + ' mistakes are free'
+          : r.freeErrorPct + '% of words reached — free, no penalty');
+      rows += calcRow('Beyond Permissible', pts(res.excessPoints), 'Total mistakes − permissible');
+      rows += calcRow('Penalty Words Deducted', '−' + pts(penaltyWords),
+        'Beyond permissible × ' + r.penaltyPerExcess + ' words',
+        penaltyWords > 0 ? 'calc-bad' : '');
+      rows += calcRow('Net Words', pts(res.netWordUnits), 'Words reached − extra words − penalty');
+    }
+
+    rows += calcRow('Time Taken', fmtTime(timeTakenSec), r.durationMin + ' minute test');
+    rows += calcRow('Net Speed', res.netWpm.toFixed(2) + ' WPM',
+      netCorrect ? 'Correct words ÷ minutes'
+        : errLimit ? 'Correct keystrokes ÷ 5 ÷ minutes' : 'Net words ÷ minutes');
+    rows += calcRow('KDPH', num(Math.round(res.kdph)), 'Key depressions per hour');
+    rows += calcRow('Required Speed', requiredLabel, '');
+    rows += calcRow('Verdict', res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED', '',
+      res.qualified ? 'calc-verdict-ok' : 'calc-verdict-bad');
+
+    var calcNote = netCorrect
+      ? (cfg.exam && cfg.exam.id === 'jkssb-junior-assistant'
+          ? 'Every wrong, missing or extra word simply does not count — no free allowance, no extra penalty. In the real selection the type test carries ' + (r.meritMarks || 20) + ' of 100 merit marks, in proportion to net speed.'
+          : 'Every wrong, missing or extra word simply does not count towards net speed — no free allowance, no extra penalty.')
       : errLimit
-      ? '<li>Correct key depressions: <strong>' + res.correctKeystrokes + '</strong> (correct words + 1 space each).</li>' +
-        '<li>Net speed = correct keys / 5 / minutes = ' + res.correctKeystrokes + ' / 5 / ' + (+sc.timeUsedMin).toFixed(2) + ' = <strong>' + res.netWpm.toFixed(2) + ' WPM</strong>.</li>' +
-        '<li>Mistake points: <strong>' + res.weightedPoints + '</strong> (full ' + res.fullMistakes + ' x 1 + half ' + res.halfMistakes + ' x 0.5) = <strong>' + res.weightedErrorRate.toFixed(2) + '%</strong> weighted errors.</li>' +
-        '<li class="calc-final">To qualify: net speed at least ' + r.requiredWpm + ' WPM AND weighted errors not more than ' + r.errorLimitPct + '%. ' +
-        'Your net speed is ' + res.netWpm.toFixed(2) + ' WPM with ' + res.weightedErrorRate.toFixed(2) + '% errors - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>'
-      : '<li>Words reached in the passage: <strong>' + sc.allowanceBasis + '</strong> word units in ' + (+sc.timeUsedMin).toFixed(2) + ' minutes.</li>' +
-        (r.fullMistakesOnly
-          ? '<li>Mistakes: <strong>' + res.weightedPoints + '</strong> (every error = 1 full mistake, no half mistakes).</li>'
-          : '<li>Mistake points: <strong>' + res.weightedPoints + '</strong> (full mistakes ' + res.fullMistakes + ' x 1 + half mistakes ' + res.halfMistakes + ' x 0.5).</li>') +
-        (fixedAllow
-          ? '<li>Free mistakes: first <strong>' + res.allowedPoints + '</strong> mistakes are free.</li>'
-          : '<li>Permissible (free) mistakes: ' + r.freeErrorPct + '% of ' + sc.allowanceBasis + ' = <strong>' + res.allowedPoints + '</strong>.</li>') +
-        '<li>Mistakes beyond permissible: ' + res.weightedPoints + ' - ' + res.allowedPoints + ' = <strong>' + res.excessPoints + '</strong>.</li>' +
-        '<li>Penalty: ' + res.excessPoints + ' excess x ' + r.penaltyPerExcess + ' words = <strong>-' + penaltyWords + ' penalty words</strong>.</li>' +
-        '<li>Net word units: ' + sc.referenceAlignedUnits + ' - ' + penaltyWords + ' = <strong>' + res.netWordUnits + '</strong>.</li>' +
-        '<li>Net speed = ' + res.netWordUnits + ' / ' + (+sc.timeUsedMin).toFixed(2) + ' minutes = <strong>' + res.netWpm.toFixed(2) + ' WPM</strong>.</li>' +
-        '<li class="calc-final">Required speed: ' + r.requiredWpm + ' WPM. After subtracting penalty words, your net speed is ' +
-        res.netWpm.toFixed(2) + ' WPM - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>';
+      ? 'Net speed counts only correct key depressions, and weighted errors must stay within the error limit.'
+      : fixedAllow
+      ? 'Qualification is decided only after penalty words are subtracted from your net speed.'
+      : (r.fullMistakesOnly ? 'Every error = 1 full mistake (no half mistakes). ' : '') +
+        'Qualification is decided only after penalty words are subtracted from your net speed.';
 
-    app.innerHTML = '<section class="page">' +
-      /* (a) Status banner + big net speed */
-      '<div class="result-banner ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
-      '<span class="badge ' + (res.qualified ? 'badge-green' : 'badge-red') + '">' + (res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED') + '</span>' +
-      '<p class="result-net">' + res.netWpm.toFixed(2) + ' <small>Net WPM</small></p>' +
-      '<p class="result-sub">Required ' + r.requiredWpm + ' WPM · ' + esc(cfg.title) + '</p>' +
-      '<p><strong>Passage progress:</strong> ' + res.completedUnits + ' of ' + res.requiredUnits + ' required word units (' + pct + '%)</p>' +
-      '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
+    /* ---------- Error breakdown (only categories that occurred) ---------- */
+    var breakdownRows = (res.mistakeSummary || []).filter(function (m) { return m.occurrences > 0; });
+    var breakdownHtml = breakdownRows.length
+      ? '<div class="table-wrap result-table-wrap"><table class="result-table">' +
+        '<thead><tr><th>Mistake type</th><th>Count</th><th>Points</th></tr></thead><tbody>' +
+        breakdownRows.map(function (m) {
+          return '<tr><td>' + esc(m.label) + '</td><td>' + m.occurrences + '</td><td>' + pts(m.points) + '</td></tr>';
+        }).join('') +
+        '<tr class="result-table-total"><td>Total</td><td>' +
+        breakdownRows.reduce(function (s, m) { return s + m.occurrences; }, 0) +
+        '</td><td>' + pts(res.weightedPoints) + '</td></tr>' +
+        '</tbody></table></div>'
+      : '<p class="result-perfect">🎉 No mistakes — perfect typing!</p>';
 
-      /* (b) Key numbers */
-      '<div class="card card-pad"><h3 class="section-title">Your Result</h3><div class="key-grid">' +
-      keyItem('Net Speed', res.netWpm.toFixed(2) + ' WPM') +
-      keyItem('Gross Speed', res.grossWpm.toFixed(2) + ' WPM') +
-      keyItem('Required Speed', r.requiredWpm + ' WPM') +
-      keyItem('Accuracy', res.accuracy.toFixed(2) + '%') +
-      keyItem('Mistakes', res.weightedPoints + ' points') +
-      (netCorrect
-        ? keyItem('Correct Words', res.correctWords + ' / ' + res.wordsTyped) +
-          (r.requiredAccuracy ? keyItem('Accuracy Required', r.requiredAccuracy + '%') : '') +
-          (r.errorLimitPct ? keyItem('Mistake Limit', r.errorLimitPct + '%') : '')
-        : errLimit
-        ? keyItem('Correct Keys', res.correctKeystrokes) +
-          keyItem('Error %', res.weightedErrorRate.toFixed(2) + '% / ' + r.errorLimitPct + '%')
-        : keyItem('Permissible Mistakes', res.allowedPoints) +
-          keyItem('Beyond Permissible', res.excessPoints) +
-          keyItem('Penalty Words', '−' + penaltyWords, penaltyWords > 0 ? 'penalty-item' : '')) +
-      keyItem('Words Typed', res.wordsTyped) +
-      keyItem('KDPH', Math.round(res.kdph).toLocaleString('en-IN')) +
-      '</div></div>' +
+    app.innerHTML = '<section class="page result-page">' +
 
-      /* (c) Score calculation, plain steps */
-      '<div class="card card-pad"><h3 class="section-title">How Your Score Was Calculated</h3>' +
-      '<ol class="calc-steps">' + calcSteps + '</ol>' +
-      (netCorrect
-        ? '<p class="muted small">' + (cfg.exam && cfg.exam.id === 'jkssb-junior-assistant'
-            ? 'JKSSB pattern: every wrong, missing or extra word simply does not count - there is no free allowance and no extra penalty. In the real selection the type test carries ' + (r.meritMarks || 20) + ' of 100 merit marks, in proportion to net speed.'
-            : 'Every wrong, missing or extra word simply does not count towards net speed - there is no free allowance and no extra penalty.') + '</p>'
-        : errLimit
-        ? '<p class="muted small">Net speed counts only correct key depressions. Qualification also needs weighted errors within ' + r.errorLimitPct + '% (full mistake = 1, half mistake = 0.5).</p>'
-        : fixedAllow
-        ? '<p class="muted small">First ' + r.allowedMistakes + ' mistakes are free. Every mistake beyond that removes the wrong word plus 5 correct words, and qualification is decided only after those penalty words are subtracted.</p>'
-        : '<p class="muted small">' + (r.fullMistakesOnly ? 'Every error = 1 full mistake (no half mistakes). ' : '') + 'Mistakes up to ' + r.freeErrorPct + '% are free. Every mistake point beyond the permissible limit deducts ' + r.penaltyPerExcess + ' words, and qualification is decided only after those penalty words are subtracted.</p>') +
+      /* 1 — Hero: verdict + huge net speed, nothing competing */
+      '<div class="result-hero ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
+      '<span class="badge result-hero-badge">' + (res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED') + '</span>' +
+      '<p class="result-hero-net">' + res.netWpm.toFixed(2) + '<small>Net WPM</small></p>' +
+      '<p class="result-hero-sub">Required ' + esc(requiredLabel) + ' · ' + esc(examName) + ' · ' + esc(testDate) + '</p>' +
+      '<div class="progress-track result-hero-progress"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+      '<p class="result-hero-progress-label">Passage progress: ' + res.completedUnits + ' of ' +
+      res.requiredUnits + ' required word units (' + pct + '%)</p></div>' +
+
+      /* 2 — Exactly four big stat cards */
+      '<div class="result-stats">' +
+      statCard('Net WPM', res.netWpm.toFixed(2), '',
+        netCorrect ? 'Correct words ÷ minutes'
+          : errLimit ? 'Correct keys ÷ 5 ÷ minutes' : 'Net words ÷ minutes') +
+      statCard('Gross WPM', res.grossWpm.toFixed(2), '', 'Keystrokes ÷ 5 ÷ minutes') +
+      statCard('Accuracy', displayAccuracy.toFixed(2), '%', '100 − (mistakes ÷ words reached × 100)') +
+      statCard('Total Mistakes', pts(res.weightedPoints), 'points', mistakeCaption()) +
       '</div>' +
 
-      /* (d) Detail, collapsed sensibly */
+      /* 3 — One clean score-calculation table */
+      '<div class="card card-pad result-card"><h3 class="result-card-title">Score Calculation</h3>' +
+      '<div class="table-wrap result-table-wrap"><table class="result-table calc-table"><tbody>' +
+      rows + '</tbody></table></div>' +
+      '<p class="muted small result-note">' + esc(calcNote) + '</p></div>' +
+
+      /* 4 — Error breakdown */
+      '<div class="card card-pad result-card"><h3 class="result-card-title">Error Breakdown</h3>' +
+      breakdownHtml + '</div>' +
+
+      /* 5 — Detailed comparison, collapsed, complete legend */
       detailCard('Detailed Comparison',
         '<div class="legend">' +
         '<span class="legend-item"><span class="swatch tok-correct"></span>Correct</span>' +
-        '<span class="legend-item"><span class="swatch tok-incorrect"></span>Incorrect</span>' +
+        '<span class="legend-item"><span class="swatch tok-incorrect"></span>Incorrect / spelling</span>' +
         '<span class="legend-item"><span class="swatch tok-extra"></span>Extra</span>' +
         '<span class="legend-item"><span class="swatch tok-missing"></span>Missing</span>' +
-        '<span class="legend-item"><span class="swatch tok-punct"></span>' + (r.fullMistakesOnly ? 'Punctuation / capital error (1 full mistake)' : 'Half mistake (punctuation / capital)') + '</span></div>' +
+        '<span class="legend-item"><span class="swatch tok-punct"></span>' +
+        (r.fullMistakesOnly ? 'Punctuation / capital / spacing (1 full mistake)'
+          : 'Half mistake (punctuation / capital / spacing)') + '</span>' +
+        '<span class="legend-item"><span class="swatch tok-unattempted"></span>Unattempted</span></div>' +
         '<h4>Original Passage</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.originalTokens, true) + '</p></div>' +
         '<h4>Your Typed Text</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.typedTokens, false) + '</p></div>') +
 
-      detailCard('Mistake Summary',
-        '<p class="muted small">Mistakes within the free allowance did not reduce your score. Penalized mistakes are the ones beyond the permissible limit.</p>' +
-        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Mistake type</th><th>Occurrences</th><th>Penalized</th><th>Not penalized</th><th>Mistake points</th></tr></thead><tbody>' +
-        res.mistakeSummary.map(function (m) {
-          return '<tr><td>' + esc(m.label) + '</td><td>' + m.occurrences + '</td><td>' + m.penalized + '</td><td>' + m.notPenalized + '</td><td>' + m.points + '</td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<p><strong>Total mistake points: ' + res.weightedPoints + ' · Permissible: ' + res.allowedPoints +
-        ' · Beyond permissible: ' + res.excessPoints + ' · Penalty: −' + penaltyWords + ' words</strong></p>') +
-
-      detailCard('Test & Keystroke Details',
-        '<div class="info-grid">' +
-        info('Exam Title', cfg.exam.name) + info('Passage Title', cfg.title) +
-        info('Test Date', new Date(data.attempt.at).toLocaleDateString('en-IN')) + info('Result ID', resultId) +
-        info('Time Duration', r.durationMin + ' minutes') + info('Time Taken', fmtTime(data.timeTakenSec)) +
-        info('Total Keystrokes Given', res.totalKeystrokesGiven) + info('Keystrokes Typed', res.keystrokesTyped) +
-        info('Correct Words', res.correctWords) + info('Wrong Words', res.wrongWords) +
-        info('Full Mistakes', res.fullMistakes) + (r.fullMistakesOnly ? info('Mistake Counting', 'Every error = 1 (no half)') : info('Half Mistakes', res.halfMistakes)) +
-        info('Backspace Count', res.backspaceCount || 0) + info('Unattempted Words', res.unattemptedWords || 0) +
-        info('Status', res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') +
-        '</div>') +
-
       (res.punctuationDetail && res.punctuationDetail.length ?
         detailCard('Punctuation Detail',
-          '<div class="table-wrap"><table class="data-table">' +
+          '<div class="table-wrap result-table-wrap"><table class="result-table">' +
           '<thead><tr><th>Mark</th><th>Missing</th><th>Added</th><th>Position / order mismatch</th></tr></thead><tbody>' +
           res.punctuationDetail.map(function (p) {
             return '<tr><td>' + esc(p.label || p.mark) + '</td><td>' + p.missing + '</td><td>' + p.added + '</td><td>' + p.mismatch + '</td></tr>';
           }).join('') + '</tbody></table></div>') : '') +
 
-      /* (e) Actions */
-      '<div class="row row-wrap center">' +
+      detailCard('Test Details',
+        '<div class="table-wrap result-table-wrap"><table class="result-table calc-table"><tbody>' +
+        calcRow('Passage', cfg.title, '') +
+        calcRow('Result ID', resultId, '') +
+        calcRow('Test Duration', r.durationMin + ' minutes', '') +
+        calcRow('Backspace Count', num(res.backspaceCount || 0), '') +
+        calcRow('Unattempted Words', num(res.unattemptedWords || 0), '') +
+        '</tbody></table></div>') +
+
+      /* 6 — Actions */
+      '<div class="row row-wrap center result-actions">' +
       '<button class="btn btn-primary" id="againBtn">↺ Take Test Again</button>' +
       '<a class="btn btn-ghost" href="#/folders">Back to Practice</a>' +
-      '<a class="btn btn-ghost" href="#/analytics">View Analytics</a>' +
-      '<button class="btn btn-ghost" id="rankBtn">🏆 Check My Rank</button>' +
       '<button class="btn btn-ghost" id="resultPdfBtn">⬇️ Result PDF</button>' +
       '<button class="btn btn-ghost" id="shareBtn">📤 Share Result</button>' +
+      '<a class="btn btn-ghost" href="#/analytics">View Analytics</a>' +
+      '<button class="btn btn-ghost" id="rankBtn">🏆 Check My Rank</button>' +
       '</div><p class="center muted" id="rankOut"></p></section>';
 
     $('#againBtn').addEventListener('click', function () { setupTest(cfg); });
@@ -1250,23 +1314,22 @@
     $('#resultPdfBtn').addEventListener('click', function () {
       var lines = [
         'Status: ' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED'),
-        'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + r.requiredWpm + ' WPM',
-        'Accuracy: ' + res.accuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph),
+        'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + requiredLabel,
+        'Accuracy: ' + displayAccuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph),
         'Words Typed: ' + res.wordsTyped + '   Correct: ' + res.correctWords + '   Wrong: ' + res.wrongWords,
         'Full Mistakes: ' + res.fullMistakes + (r.fullMistakesOnly ? '   (Every error = 1 full mistake, no half mistakes)' : '   Half Mistakes: ' + res.halfMistakes) + '   Total Points: ' + res.weightedPoints,
-        'Permissible: ' + res.allowedPoints + '   Beyond Permissible: ' + res.excessPoints + '   Penalty Words: -' + (res.penaltyWords != null ? res.penaltyWords : res.wordUnitsDeducted),
-        '', 'Mistake Summary:'
-      ].concat(res.mistakeSummary.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
+        'Permissible: ' + res.allowedPoints + '   Beyond Permissible: ' + res.excessPoints + '   Penalty Words: -' + penaltyWords,
+        '', 'Error Breakdown:'
+      ].concat(breakdownRows.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
         .concat(['', 'Original Passage:', cfg.text, '', 'Your Typed Text:', data.typed]);
       Pdf.download('Nova-Typing-Result-' + resultId + '.pdf',
         [{ kind: 'detail', title: 'Typing Test Result - ' + cfg.title,
-           subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId +
-             ' | ' + new Date(data.attempt.at).toLocaleDateString('en-IN'),
+           subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId + ' | ' + testDate,
            body: lines.join('\n') }]);
       toast('Result PDF downloaded.');
     });
     $('#shareBtn').addEventListener('click', function () {
-      var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Accuracy ' + res.accuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
+      var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Accuracy ' + displayAccuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
       if (navigator.share) navigator.share({ title: 'Nova Typing Result', text: text }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Result copied — share it anywhere.'); });
     });

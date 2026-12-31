@@ -175,7 +175,12 @@
       durationMin: exam.durationMin,
       requiredWpm: lang === 'hi' ? exam.requiredWpmHi : exam.requiredWpmEn,
       cascading: !!exam.cascading,
-      backspace: exam.backspace || 'off',
+      /* Exam default stays as configured (CAPF OFF, SSC ON, JKSSB
+         current-word...). Candidate ki Backspace ON/OFF choice
+         (persisted) practice ke liye override karti hai — Dawar:
+         "candidate par depend karega". Choice na ho to exam default. */
+      backspaceDefault: exam.backspace || 'off',
+      backspace: effectiveBackspace(exam.backspace || 'off'),
       freeErrorPct: exam.freeErrorPct != null ? exam.freeErrorPct : 5,
       penaltyPerExcess: exam.penaltyPerExcess != null ? exam.penaltyPerExcess : 10,
       requiredAccuracy: exam.requiredAccuracy || 0,
@@ -572,7 +577,7 @@
       '<span class="spacer"></span><a class="btn btn-primary" href="#/daily">Practice today</a></div>' +
       '<div class="progress-track"><div class="progress-fill" style="width:' + (coach.length / 3 * 100) + '%"></div></div>' +
       coachStep(1, coach, 'Warm-up — Speed Lab or a short drill', '1–3 minutes to wake up the fingers before the main set', '#/speed', 'Start Warm-up') +
-      coachStep(2, coach, 'Main exam set — one full 10-minute test', 'BSF HCM pattern, Page-to-Screen, backspace OFF — like the real exam', '#/folder/bsf-hcm', 'Start Main Test') +
+      coachStep(2, coach, 'Main exam set — one full 10-minute test', 'BSF HCM pattern, Page-to-Screen, backspace OFF by default — you can turn it ON', '#/folder/bsf-hcm', 'Start Main Test') +
       coachStep(3, coach, 'Review — read your detailed result', 'See mistake types and fix your weakest words', '#/analytics', 'Review Result') +
       '</div>';
   }
@@ -773,9 +778,12 @@
       (r.passageWords ? row('Passage', 'About ' + r.passageWords + ' words (English)') : '') +
       modeRows +
       row('Cascading (strict)', r.cascading ? 'ON' : 'OFF', true) +
-      row('Backspace', r.backspace === 'off' ? 'OFF' : r.backspace === 'current' ? 'Current word only' : 'ON', true) +
+      row('Backspace', backspaceLabel(r.backspace) +
+        (r.backspace !== (r.backspaceDefault || r.backspace)
+          ? ' (your practice choice; exam default: ' + backspaceLabel(r.backspaceDefault) + ')'
+          : ' (exam default — you can change it below)')) +
       (r.note ? '<p class="muted small">' + esc(r.note) + '</p>' : '') +
-      '<p class="muted small">Practice pattern - always confirm the final rules from your official notification / admit card.</p>' +
+      '<p class="muted small">Backspace ON/OFF is your practice choice; it does not change the official exam rule. Practice pattern - always confirm the final rules from your official notification / admit card.</p>' +
       '</div>';
   }
 
@@ -908,11 +916,62 @@
     });
   }
 
+  /* Backspace ON/OFF — candidate's own choice (Dawar, 31 Dec 2026).
+     AR Typing Master rules say Backspace Allowed for BSF/CRPF, Nova
+     exam default OFF tha; ab candidate decide karega. Choice
+     localStorage mein persist hoti hai; choice na ho to har exam ka
+     apna default (CAPF OFF, SSC/DSSSB/KVS/Haryana ON, JKSSB/UPSSSC
+     current-word only). ON = full correction (previous words bhi),
+     OFF = bilkul blocked. Live Room race mein host ki setting sab
+     ke liye locked rehti hai (fairness). */
+  function backspaceLabel(v) {
+    return v === 'off' ? 'OFF' : v === 'current' ? 'Current word only' : 'ON';
+  }
+  function backspaceChoice() {
+    var c = Store.LS.get('backspaceChoice', null);
+    return (c === 'on' || c === 'off') ? c : null;
+  }
+  function effectiveBackspace(defaultMode) {
+    return backspaceChoice() || defaultMode || 'off';
+  }
+  function backspaceBtnHtml(defaultMode, locked, currentMode) {
+    var eff = locked ? (currentMode || defaultMode || 'off')
+      : (currentMode || effectiveBackspace(defaultMode));
+    var on = eff !== 'off';
+    return '<button class="chip backspace-toggle" id="backspaceToggle" aria-pressed="' + on + '"' +
+      (locked ? ' disabled' : '') +
+      ' title="' + (locked
+        ? 'Backspace is set by the room host for everyone in this race'
+        : 'Turn backspace ON or OFF for your practice. Exam default: ' + backspaceLabel(defaultMode)) +
+      '">⌫ Backspace: ' + (eff === 'current' ? 'Current word' : on ? 'ON' : 'OFF') +
+      (locked ? ' 🔒' : '') + '</button>';
+  }
+  function bindBackspaceToggle(defaultMode, currentMode, onChange) {
+    var btn = $('#backspaceToggle');
+    if (!btn || btn.disabled) return;
+    var eff = currentMode || effectiveBackspace(defaultMode);
+    btn.addEventListener('click', function () {
+      eff = eff === 'off' ? 'on' : 'off';
+      Store.LS.set('backspaceChoice', eff);
+      btn.setAttribute('aria-pressed', String(eff !== 'off'));
+      btn.textContent = '⌫ Backspace: ' + (eff === 'on' ? 'ON' : 'OFF');
+      if (onChange) onChange(eff);
+    });
+  }
+
   function setupTest(cfg) {
     clearTimers();
     backBtn.classList.remove('hidden');
     var exam = cfg.exam, lang = cfg.lang || 'en';
     var r = Object.assign(rulesFor(exam, lang), cfg.rules || {});
+    /* Backspace: exam default vs candidate choice. Self Test form ki
+       explicit choice pehle respect hoti hai; setup toggle dabate hi
+       candidate ki nayi choice lagu + persist ho jati hai. */
+    r.backspaceDefault = (cfg.rules && cfg.rules.backspaceDefault) ||
+      (cfg.rules && cfg.rules.backspaceExplicit && cfg.rules.backspace) ||
+      exam.backspace || 'off';
+    r.backspace = (cfg.rules && cfg.rules.backspaceExplicit)
+      ? r.backspaceDefault : effectiveBackspace(r.backspaceDefault);
     var mode = Store.LS.get('typingMode', 'screen');
     app.innerHTML = '<section class="page"><h1 class="page-title">' + esc(cfg.title) + '</h1>' +
       rulesPanel(exam, lang, r) +
@@ -921,14 +980,21 @@
       '<button class="chip' + (mode === 'screen' ? ' active' : '') + '" id="modeScreen">🖥️ Screen-to-Screen</button>' +
       '<button class="chip' + (mode === 'page' ? ' active' : '') + '" id="modePage">📄 Page-to-Screen (print first)</button></div>' +
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
-      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() + '</div>' +
+      '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
+      backspaceBtnHtml(r.backspaceDefault, false, r.backspace) + '</div>' +
+      '<p class="muted small" id="backspaceNote">⌫ <strong>Backspace</strong> — exam default is ' +
+      backspaceLabel(r.backspaceDefault) + '; ON/OFF is your practice choice (candidate par depend karega) and is remembered. ' +
+      'Your choice does not change the official exam rule — confirm it from your notification / admit card.</p>' +
       '<p class="muted small">🔊 <strong>Test Audio</strong> — 10-minute typing sound plays along with the full test, like candidates typing around you. Keep it ON for real-exam pressure, or turn it OFF. Your choice is remembered.</p>' +
       '<div class="row row-wrap">' +
       '<button class="btn btn-ghost" id="setupPdf">⬇️ Download Passage PDF</button>' +
       '<button class="btn btn-ghost" id="setupPrint">🖨️ Print Passage</button>' +
       '<span class="spacer"></span>' +
       '<button class="btn btn-primary" id="setupStart">▶️ Start Test (' + r.durationMin + ' min)</button></div>' +
-      '<p class="kbd-hint">Timer starts on your first keystroke. ' + (r.backspace === 'off' ? 'Backspace is OFF in this exam pattern.' : r.backspace === 'current' ? 'Backspace works in current word only.' : '') + '</p>' +
+      '<p class="kbd-hint" id="setupHint">Timer starts on your first keystroke. ' +
+      (r.backspace === 'off' ? 'Backspace is OFF for this test (your choice / exam default).'
+        : r.backspace === 'current' ? 'Backspace works in current word only (exam default).'
+        : 'Backspace is ON for this test — full correction allowed.') + '</p>' +
       '</div></section>';
     function setMode(m) { mode = m; Store.LS.set('typingMode', m); setupTest(cfg); }
     $('#modeScreen').addEventListener('click', function () { setMode('screen'); });
@@ -945,6 +1011,16 @@
     bindTestAudio();
     bindHighlightToggle();
     bindAutoScrollToggle();
+    bindBackspaceToggle(r.backspaceDefault, r.backspace, function (eff) {
+      r.backspace = eff;
+      r.backspaceExplicit = false;
+      if (cfg.rules) { cfg.rules.backspace = eff; cfg.rules.backspaceExplicit = false; }
+      var hint = $('#setupHint');
+      if (hint) hint.textContent = 'Timer starts on your first keystroke. Backspace is ' +
+        eff.toUpperCase() + ' for this test (your practice choice; exam default: ' +
+        backspaceLabel(r.backspaceDefault) + ').';
+      toast('Backspace ' + eff.toUpperCase() + ' — your choice is remembered.');
+    });
     window.scrollTo(0, 0);
   }
 
@@ -952,13 +1028,22 @@
     opts = opts || {};
     clearTimers();
     /* Immersive typing screen (Dawar, 31 Dec 2026): the WHOLE screen
-       is for typing. Top bar has ONLY Background Sound, Highlight Word
-       and Auto Scroll toggles (+ small exam name and timer). Below the
+       is for typing. Top bar has ONLY Background Sound, Highlight Word,
+       Auto Scroll and Backspace toggles (+ small exam name and timer).
+       Below the
        typing area ONLY Submit Test and Quit Test. NO realtime speed /
        accuracy / error counters — gross, net, accuracy, penalty etc.
        appear only on the result page, like the real exam. */
     backBtn.classList.add('hidden');
     document.body.classList.add('typing-immersive');
+    /* Candidate ki persisted Backspace choice lagu karo; Live Room
+       race mein host ki setting locked (opts.backspaceLocked), Self
+       Test ki explicit choice bhi respect hoti hai. Toggle test ke
+       beech mein bhi badla ja sakta hai — turant lagu hota hai. */
+    r.backspaceDefault = r.backspaceDefault || r.backspace || 'off';
+    if (!opts.backspaceLocked && !r.backspaceExplicit) {
+      r.backspace = effectiveBackspace(r.backspaceDefault);
+    }
     var expected = cfg.text.trim().split(/\s+/);
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = null, finished = false, backspaceCount = 0;
@@ -967,7 +1052,8 @@
       '<div class="typing-topbar">' +
       '<span class="typing-title" title="' + esc(cfg.title) + '">' + esc(cfg.title) + '</span>' +
       '<span class="typing-timer" id="typingTimer" aria-label="Time remaining">' + fmtTime(totalSec) + '</span>' +
-      '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() + '</span>' +
+      '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
+      backspaceBtnHtml(r.backspaceDefault, !!opts.backspaceLocked, r.backspace) + '</span>' +
       '</div>' +
       (opts.race ? '<div class="race-progress" aria-hidden="true"><div class="race-progress-fill" id="raceProgressFill"></div></div>' : '') +
       '<div class="typing-stage">' +
@@ -993,6 +1079,11 @@
     });
     bindAutoScrollToggle(function (on) {
       if (on) render();
+      focusInput();
+    });
+    bindBackspaceToggle(r.backspaceDefault, r.backspace, function (eff) {
+      r.backspace = eff;
+      r.backspaceExplicit = false;
       focusInput();
     });
     startTestAudio(); // owner's 10-minute file for the whole test (if ON)
@@ -1352,6 +1443,10 @@
         calcRow('Passage', cfg.title, '') +
         calcRow('Result ID', resultId, '') +
         calcRow('Test Duration', r.durationMin + ' minutes', '') +
+        calcRow('Backspace', backspaceLabel(r.backspace || 'off'),
+          (r.backspaceDefault && r.backspace !== r.backspaceDefault
+            ? 'Your practice choice · exam default: ' + backspaceLabel(r.backspaceDefault)
+            : 'Exam default')) +
         calcRow('Backspace Count', num(res.backspaceCount || 0), '') +
         calcRow('Unattempted Words', num(res.unattemptedWords || 0), '') +
         '</tbody></table></div>') +
@@ -1377,7 +1472,8 @@
       var lines = [
         'Status: ' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED'),
         'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + requiredLabel,
-        'Accuracy: ' + displayAccuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph),
+        'Accuracy: ' + displayAccuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph) +
+        '   Backspace: ' + backspaceLabel(r.backspace || 'off') + ' (count ' + (res.backspaceCount || 0) + ')',
         'Words Typed: ' + res.wordsTyped + '   Correct: ' + res.correctWords + '   Wrong: ' + res.wrongWords,
         'Full Mistakes: ' + res.fullMistakes + (r.fullMistakesOnly ? '   (Every error = 1 full mistake, no half mistakes)' : '   Half Mistakes: ' + res.halfMistakes) + '   Total Points: ' + res.weightedPoints,
         'Permissible: ' + res.allowedPoints + '   Beyond Permissible: ' + res.excessPoints + '   Penalty Words: -' + penaltyWords,
@@ -2012,8 +2108,8 @@
       '<option value="0">0% · Fully Strict</option><option value="3">3% · Tough</option><option value="5" selected>5% · Exam</option><option value="10">10% · Friendly</option></select></div>' +
       '<div class="field"><label class="label">Cascading (CRPF strict counting)</label><select class="select" id="roomCascading">' +
       '<option value="off" selected>OFF — Normal counting (BSF style)</option><option value="on">ON — Cascading Strict (CRPF style)</option></select></div>' +
-      '<div class="field"><label class="label">Backspace</label><select class="select" id="roomBackspace">' +
-      '<option value="off" selected>Disabled (exam)</option><option value="current">Current word only</option><option value="on">Allowed</option></select></div>' +
+      '<div class="field"><label class="label">Backspace (host sets for everyone in the room)</label><select class="select" id="roomBackspace">' +
+      '<option value="off" selected>OFF — Disabled</option><option value="current">Current word only</option><option value="on">ON — Allowed</option></select></div>' +
       '<div class="field"><label class="label">Typing mode</label><select class="select" id="roomPageMode">' +
       '<option value="page" selected>📄 Page-to-Screen (print matter, type from page)</option><option value="screen">🖥️ Screen-to-Screen (passage on screen)</option></select></div>' +
       '<div class="field"><label class="label">Qualifying target (net WPM)</label><input class="input" id="roomTargetWpm" type="number" min="5" max="120" value="35"></div>' +
@@ -2182,7 +2278,9 @@
       '<p class="muted small">' + esc(room.title || exam.name) + ' · ' + room.durationMin + ' minutes · Qualify: ' +
       (room.targetWpm || exam.requiredWpmEn) + ' net WPM' + (room.targetAccuracy ? ' + ' + room.targetAccuracy + '% accuracy' : '') +
       ' · Rebate ' + (room.rebatePct != null ? room.rebatePct : 5) + '% · Cascading ' + ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON' : 'OFF') +
-      ' · Backspace ' + (room.backspace || exam.backspace) + ' · ' + (room.pageMode ? 'Page-to-Screen' : 'Screen-to-Screen') + '</p></div>' +
+      ' · Backspace ' + backspaceLabel(room.backspace || exam.backspace) +
+      ' (host sets backspace for everyone in this room) · ' +
+      (room.pageMode ? 'Page-to-Screen' : 'Screen-to-Screen') + '</p></div>' +
       '<div class="card card-pad"><h3 class="section-title">Participants (<span id="pCount">' + participants.length + '</span>)</h3><div id="pList"></div></div>' +
       '<div class="card card-pad"><h3 class="section-title">💬 Waiting Room Chat</h3><div class="chat-box" id="chatBox"></div>' +
       '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div></div>' +
@@ -2369,8 +2467,9 @@
       if (room.cascading != null) r.cascading = !!room.cascading;
       if (room.backspace) r.backspace = room.backspace;
       if (room.targetWpm) r.requiredWpm = room.targetWpm;
+      r.backspaceDefault = exam.backspace || 'off';
       runTest({ title: 'Live Room ' + room.code + ' — ' + (room.title || exam.name), exam: exam, text: room.passage, lang: 'en' }, r, room.pageMode ? 'page' : 'screen', {
-        race: true,
+        race: true, backspaceLocked: true,
         onQuit: function () { location.hash = '#/live'; },
         onDone: function (data) {
           var mine = { clientId: myClientId, name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
@@ -2931,7 +3030,8 @@
         title: 'Self Test — ' + exam.name, exam: exam, text: text, lang: 'en',
         rules: { durationMin: +$('#stDur').value || 10, requiredWpm: +$('#stWpm').value || 35,
           freeErrorPct: +$('#stFree').value, penaltyPerExcess: +$('#stPenalty').value,
-          cascading: $('#stCascading').checked, backspace: $('#stBackspace').value }
+          cascading: $('#stCascading').checked, backspace: $('#stBackspace').value,
+          backspaceExplicit: true }
       });
     });
   });

@@ -983,3 +983,130 @@ details.result-detail>.detail-body h4{margin:6px 0 0;font-size:.95rem;font-weigh
   table.result-table th,table.result-table td{padding:11px 13px}
   .result-actions .btn{flex:1 1 42%}
 }
+
+/* ---------- Immersive typing screen (v1.8.15) ----------
+   Dawar: during typing the WHOLE screen is used. Top bar ONLY:
+   Background Sound / Highlight Word / Auto Scroll (+ small exam
+   name and timer). Below ONLY Submit Test + Quit Test. No realtime
+   speed/accuracy — all metrics live on the result page only.
+   Cozy warm passage colours (not harsh white) in both themes. */
+body.typing-immersive{overflow:hidden}
+body.typing-immersive .app-header,
+body.typing-immersive .footer,
+body.typing-immersive .notice-bar,
+body.typing-immersive .back-btn{display:none!important}
+body.typing-immersive .container{
+  max-width:none;width:100%;height:100dvh;margin:0;padding:0;
+}
+html[data-theme] .typing-immersive-wrap{
+  display:flex;flex-direction:column;gap:10px;
+  height:100dvh;max-height:100dvh;padding:10px clamp(10px,2.5vw,22px) calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,var(--bg-2),var(--bg));
+  color:var(--text);border:0;border-radius:0;box-shadow:none;
+  animation:none;
+}
+.typing-immersive-wrap:fullscreen{height:100%;max-height:none}
+.typing-topbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;min-height:44px;
+}
+.typing-title{
+  flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:.98rem;font-weight:850;color:var(--text-2);
+}
+.typing-timer{
+  flex:0 0 auto;font-size:1.35rem;font-weight:950;line-height:1;
+  font-variant-numeric:tabular-nums;color:var(--text);
+  padding:7px 14px;border-radius:999px;border:1px solid var(--border);
+  background:var(--surface);
+}
+html[data-theme] .typing-immersive-wrap .timer-warn{color:var(--red)!important}
+.typing-toggles{
+  flex:0 1 auto;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;padding:2px;
+}
+.typing-toggles::-webkit-scrollbar{display:none}
+.typing-toggles .chip{flex:0 0 auto;min-height:40px;padding:8px 13px;font-size:.88rem}
+html[data-theme] .typing-immersive-wrap .test-audio-btn{
+  background:var(--surface);border:1px solid var(--border);color:var(--text-2);
+}
+html[data-theme] .typing-immersive-wrap .test-audio-btn.active{
+  background:var(--grad-cb);border-color:transparent;color:#fff;
+}
+.autoscroll-toggle{font-weight:850}
+.autoscroll-toggle[aria-pressed="true"]{border-color:var(--caret);color:var(--text)}
+.race-progress{
+  flex:0 0 auto;height:8px;border-radius:999px;overflow:hidden;
+  background:rgba(143,154,196,.25);border:1px solid var(--border);
+}
+.race-progress-fill{
+  height:100%;width:0;border-radius:inherit;background:var(--grad-vp);
+  transition:width .35s ease;
+}
+.typing-stage{flex:1 1 auto;min-height:0;display:flex}
+html[data-theme] .typing-immersive-wrap .passage-box,
+html[data-theme] .typing-immersive-wrap .typed-box{
+  flex:1 1 auto;width:100%;height:100%;max-height:none;min-height:0;
+  background:var(--passage-bg);color:var(--passage-text);
+  border:1px solid var(--passage-border,var(--border));
+  border-radius:var(--radius-lg);
+  box-shadow:0 10px 28px rgba(60,45,20,.14),inset 0 1px 0 rgba(255,255,255,.35);
+  font-size:clamp(20px,2.6vw,26px);line-height:1.75;
+  padding:clamp(18px,3.5vw,36px);
+}
+html[data-theme] .typing-immersive-wrap .typed-box{border-style:dashed}
+html[data-theme] .typing-immersive-wrap .word{color:var(--passage-text)}
+html[data-theme] .typing-immersive-wrap .word.current{
+  background:rgba(240,179,94,.22);border-bottom-color:var(--caret);color:var(--passage-text);
+}
+html[data-theme="light"] .typing-immersive-wrap .word.current{background:rgba(217,164,65,.24)}
+html[data-theme] .typing-immersive-wrap .word.correct{color:#7fc98f}
+html[data-theme] .typing-immersive-wrap .word.wrong{color:#e08a7d}
+html[data-theme="light"] .typing-immersive-wrap .word.correct{color:#3d7a44}
+html[data-theme="light"] .typing-immersive-wrap .word.wrong{color:#b04a3a}
+.page-mode-note{
+  display:block;margin-bottom:14px;font-size:.92rem;font-weight:800;
+  color:var(--muted);user-select:none;-webkit-user-select:none;
+}
+.typing-actions{
+  flex:0 0 auto;display:flex;gap:12px;padding-top:2px;
+}
+.typing-actions .btn{flex:1 1 0;min-height:56px;font-size:1.05rem;border-radius:16px}
+.typing-actions .typing-quit{
+  color:#fca5a5;border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08);
+}
+html[data-theme="light"] .typing-actions .typing-quit{color:#b91c1c;background:rgba(239,68,68,.06)}
+.typing-actions .typing-quit:hover{background:rgba(239,68,68,.16)}
+/* Landscape (setup-screen button still available before the test):
+   immersive layout already fills the screen in either orientation. */
+body.nova-landscape .container{padding:0}
+body.nova-landscape .typing-immersive-wrap{min-height:100dvh}
+body.nova-landscape .passage-box,
+body.nova-landscape .typed-box{max-height:none}
+[data-landscape-target]:fullscreen .typing-wrap,
+[data-landscape-target].typing-wrap:fullscreen{background:var(--bg)}
+@media (max-width:640px){
+  .typing-title{display:none}
+  .typing-timer{font-size:1.18rem;padding:6px 11px}
+  .typing-toggles .chip{min-height:38px;padding:7px 10px;font-size:.82rem}
+  html[data-theme] .typing-immersive-wrap .passage-box,
+  html[data-theme] .typing-immersive-wrap .typed-box{
+    font-size:20px;line-height:1.72;padding:18px 16px;
+  }
+  .typing-actions .btn{min-height:54px;font-size:1rem}
+}
+@media (orientation:landscape) and (max-height:520px){
+  html[data-theme] .typing-immersive-wrap{gap:7px;padding-top:7px}
+  .typing-topbar{min-height:38px}
+  .typing-timer{font-size:1.1rem}
+  html[data-theme] .typing-immersive-wrap .passage-box,
+  html[data-theme] .typing-immersive-wrap .typed-box{
+    font-size:clamp(18px,3.4vh,23px);line-height:1.6;padding:14px 20px;
+  }
+  .typing-actions .btn{min-height:48px}
+}
+@media print{
+  .typing-topbar,.typing-actions,.race-progress{display:none!important}
+  body.typing-immersive{overflow:visible}
+  body.typing-immersive .container{height:auto}
+  html[data-theme] .typing-immersive-wrap{height:auto;max-height:none;background:#fff}
+}

@@ -1200,7 +1200,11 @@
     focusInput();
     function onVisualViewport() {
       var vv = window.visualViewport, wrap = $('#typingWrap');
-      if (vv && wrap) wrap.style.height = vv.height + 'px';
+      if (vv && wrap) {
+        wrap.style.height = vv.height + 'px';
+        /* Keyboard open: compact layout taake S2S dono panes dikhein */
+        wrap.classList.toggle('keyboard-open', vv.height < window.innerHeight - 120);
+      }
     }
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', onVisualViewport);
@@ -1238,7 +1242,7 @@
     if (box) {
       caretEl = document.createElement('span');
       caretEl.className = 'typing-caret'; caretEl.setAttribute('aria-hidden', 'true');
-      if (wordEls[0]) box.insertBefore(caretEl, wordEls[0]);
+      if (wordEls[0]) box.insertBefore(caretEl, wordEls[0].nextSibling); /* caret word ke RIGHT side (Dawar) */
     }
     function syncTypedPane(typed) {
       if (!typedBoxEl || !pageTextNode) return;
@@ -1274,7 +1278,7 @@
         }
         if (current !== prevCurrent) {
           var cur = wordEls[current];
-          if (cur && caretEl && caretEl.nextSibling !== cur) box.insertBefore(caretEl, cur);
+          if (cur && caretEl && caretEl.previousSibling !== cur) box.insertBefore(caretEl, cur.nextSibling); /* caret RIGHT side */
           /* Auto Scroll: sirf jab current word nayi line par jaye —
              har key par smooth-scroll hi sabse bada jank tha. */
           if (cur && autoScrollOn()) {
@@ -1299,7 +1303,7 @@
       }
     }
     function resetRenderState() { prevCurrent = -1; prevStates = []; lastScrollLine = -1; }
-    /* Rotate/resize (landscape <-> portrait): caret current word ke left
+    /* Rotate/resize (landscape <-> portrait): caret current word ke right
        par hi rahe, auto-scroll nayi line ke hisaab se dobara lage. */
     function onViewportChange() {
       lastScrollLine = -1;

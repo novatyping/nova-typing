@@ -96,6 +96,7 @@
       tagline: 'Border Security Force typing test — 35 WPM English / 30 WPM Hindi in 10 minutes.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
       cascading: false, backspace: 'off', freeErrorPct: 5, penaltyPerExcess: 10,
+      fullMistakesOnly: true,
       languages: ['en', 'hi'], testCount: 50,
       emblem: { initials: 'BSF', color1: '#b45309', color2: '#78350f', icon: '🛡️' }
     },
@@ -104,6 +105,7 @@
       tagline: 'Central Reserve Police Force typing test with cascading passage.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
       cascading: true, backspace: 'off', freeErrorPct: 5, penaltyPerExcess: 10,
+      fullMistakesOnly: true,
       languages: ['en', 'hi'], testCount: 50,
       emblem: { initials: 'CRPF', color1: '#991b1b', color2: '#450a0a', icon: '⚔️' }
     },
@@ -121,6 +123,7 @@
       tagline: 'Central Industrial Security Force typing practice, exam pattern.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
       cascading: false, backspace: 'off', freeErrorPct: 5, penaltyPerExcess: 10,
+      fullMistakesOnly: true,
       languages: ['en', 'hi'], testCount: 50,
       emblem: { initials: 'CISF', color1: '#1d4ed8', color2: '#172554', icon: '🏭' }
     },
@@ -129,6 +132,7 @@
       tagline: 'Indo-Tibetan Border Police typing test — steady speed, clean accuracy.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
       cascading: false, backspace: 'off', freeErrorPct: 5, penaltyPerExcess: 10,
+      fullMistakesOnly: true,
       languages: ['en', 'hi'], testCount: 50,
       emblem: { initials: 'ITBP', color1: '#0f766e', color2: '#042f2e', icon: '🏔️' }
     },
@@ -137,6 +141,7 @@
       tagline: 'Sashastra Seema Bal typing practice with numbered free tests.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
       cascading: false, backspace: 'off', freeErrorPct: 5, penaltyPerExcess: 10,
+      fullMistakesOnly: true,
       languages: ['en', 'hi'], testCount: 50,
       emblem: { initials: 'SSB', color1: '#15803d', color2: '#052e16', icon: '🌲' }
     },
@@ -215,6 +220,7 @@
       tagline: 'Hindi typing practice for BSF Head Constable Ministerial, 30 WPM.',
       durationMin: 10, requiredWpmEn: 35, requiredWpmHi: 30,
       cascading: false, backspace: 'off', freeErrorPct: 5, penaltyPerExcess: 10,
+      fullMistakesOnly: true,
       languages: ['hi'], testCount: 50,
       emblem: { initials: 'हिं', color1: '#b91c1c', color2: '#7f1d1d', icon: '🇮🇳' }
     },

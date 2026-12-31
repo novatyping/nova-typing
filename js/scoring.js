@@ -13,10 +13,12 @@
  *   (1750 keys in 10 min = 35 WPM gross = 10500 KDPH;
  *    1500 keys in 10 min = 30 WPM gross =  9000 KDPH.)
  *
- * Mistake weights:
+ * Mistake weights (default):
  *   missing / extra / incorrect .................... 1 point each
  *   punctuation / capitalization / spacing /
  *   singular-plural / word order / indentation ..... 0.5 point each
+ * CAPF mode (options.fullMistakesOnly, BSF/CRPF/CISF/ITBP/SSB HCM):
+ *   EVERY error = 1 full mistake, no half mistakes (Dawar, 2026-12-31).
  *
  * Free allowance and penalty:
  *   allowanceBasis = aligned expected tokens reached, i.e. expected tokens
@@ -68,6 +70,14 @@
     indentation: 0.5,
     correct: 0
   };
+
+  /* CAPF: every error is 1 full mistake. */
+  function weightsFor(fullMistakesOnly) {
+    if (!fullMistakesOnly) return WEIGHTS;
+    var w = {};
+    Object.keys(WEIGHTS).forEach(function (k) { w[k] = k === 'correct' ? 0 : 1; });
+    return w;
+  }
 
   var SUMMARY_DEFS = [
     { type: 'missing', label: 'Missing word' },
@@ -148,12 +158,12 @@
     );
   }
 
-  function makeEntry(expected, typed, category, expectedIndex, typedIndex) {
+  function makeEntry(expected, typed, category, expectedIndex, typedIndex, weights) {
     return {
       expected: expected,
       typed: typed,
       category: category,
-      points: WEIGHTS[category] || 0,
+      points: (weights || WEIGHTS)[category] || 0,
       penalized: false,
       unattempted: false,
       _expectedIndex: expectedIndex == null ? null : expectedIndex,
@@ -175,7 +185,8 @@
    * the early alignment wins, leaving the later expected words as the
    * unattempted tail instead of charging them as missing.
    */
-  function alignNonCascading(expected, typed) {
+  function alignNonCascading(expected, typed, weights) {
+    weights = weights || WEIGHTS;
     var n = expected.length;
     var m = typed.length;
     var EPS = 1e-7;
@@ -192,7 +203,7 @@
     for (i = 1; i <= n; i++) {
       for (j = 1; j <= m; j++) {
         var cat = classifyPair(expected[i - 1], typed[j - 1]);
-        var best = cost[i - 1][j - 1] + WEIGHTS[cat] + EPS * i;
+        var best = cost[i - 1][j - 1] + weights[cat] + EPS * i;
         var bestChoice = 'pair';
 
         // Adjacent swapped pair: expected[i-2..i-1] typed in reverse order.
@@ -200,12 +211,12 @@
             expected[i - 2] === typed[j - 1] &&
             expected[i - 1] === typed[j - 2] &&
             expected[i - 2] !== expected[i - 1]) {
-          var swapCost = cost[i - 2][j - 2] + 1 + EPS * i; // 0.5 + 0.5
+          var swapCost = cost[i - 2][j - 2] + weights.wordOrder * 2 + EPS * i; // 0.5+0.5, CAPF 1+1
           if (swapCost < best - 1e-9) { best = swapCost; bestChoice = 'swap'; }
         }
-        var missingCost = cost[i - 1][j] + 1;
+        var missingCost = cost[i - 1][j] + weights.missing;
         if (missingCost < best - 1e-9) { best = missingCost; bestChoice = 'missing'; }
-        var extraCost = cost[i][j - 1] + 1;
+        var extraCost = cost[i][j - 1] + weights.extra;
         if (extraCost < best - 1e-9) { best = extraCost; bestChoice = 'extra'; }
 
         cost[i][j] = best;
@@ -221,17 +232,17 @@
       if (i > 0 && j > 0 && c === 'pair') {
         entries.push(makeEntry(
           expected[i - 1], typed[j - 1],
-          classifyPair(expected[i - 1], typed[j - 1]), i - 1, j - 1));
+          classifyPair(expected[i - 1], typed[j - 1]), i - 1, j - 1, weights));
         i--; j--;
       } else if (i >= 2 && j >= 2 && c === 'swap') {
-        entries.push(makeEntry(expected[i - 1], typed[j - 1], 'wordOrder', i - 1, j - 1));
-        entries.push(makeEntry(expected[i - 2], typed[j - 2], 'wordOrder', i - 2, j - 2));
+        entries.push(makeEntry(expected[i - 1], typed[j - 1], 'wordOrder', i - 1, j - 1, weights));
+        entries.push(makeEntry(expected[i - 2], typed[j - 2], 'wordOrder', i - 2, j - 2, weights));
         i -= 2; j -= 2;
       } else if (i > 0 && (j === 0 || c === 'missing')) {
-        entries.push(makeEntry(expected[i - 1], null, 'missing', i - 1, null));
+        entries.push(makeEntry(expected[i - 1], null, 'missing', i - 1, null, weights));
         i--;
       } else if (j > 0) {
-        entries.push(makeEntry(null, typed[j - 1], 'extra', null, j - 1));
+        entries.push(makeEntry(null, typed[j - 1], 'extra', null, j - 1, weights));
         j--;
       } else {
         break; // unreachable, guards against an infinite loop
@@ -254,7 +265,7 @@
    * the original line with the same index does not is one indentation
    * occurrence (0.5).
    */
-  function spacingAndIndentation(originalText, typedText) {
+  function spacingAndIndentation(originalText, typedText, weights) {
     var pseudos = []; // {entry, insertBeforeTypedIndex}
     var matches = [];
     var re = /\S+/g;
@@ -268,7 +279,7 @@
       if (/^ {2,}$/.test(gap)) {
         for (var s = 0; s < gap.length - 1; s++) {
           pseudos.push({
-            entry: makeEntry(null, ' ', 'spacing', null, null),
+            entry: makeEntry(null, ' ', 'spacing', null, null, weights),
             insertBeforeTypedIndex: k + 1
           });
         }
@@ -285,7 +296,7 @@
         /^ {3,}\S/.test(originalLines[line]);
       if (indent && !originalIndent) {
         pseudos.push({
-          entry: makeEntry(null, indent[1], 'indentation', null, null),
+          entry: makeEntry(null, indent[1], 'indentation', null, null, weights),
           insertBeforeTypedIndex: typedIndexCursor
         });
       }
@@ -338,7 +349,7 @@
    * 'missing' (or 'extra' beyond the passage) but are not counted as
    * typed words and do not appear in `typedTokens`.
    */
-  function alignCascading(expected, typedText) {
+  function alignCascading(expected, typedText, weights) {
     var raw = typedText.replace(/\r\n|\r|\n|\t/g, ' ').replace(/ +$/, '');
     var typedRaw = raw === '' ? [] : raw.split(' ');
     var entries = [];
@@ -349,18 +360,18 @@
       if (i < expected.length && i < typedRaw.length) {
         var t = typedRaw[i];
         if (t === '') {
-          entries.push(makeEntry(expected[i], '', 'missing', i, null));
+          entries.push(makeEntry(expected[i], '', 'missing', i, null, weights));
         } else {
           entries.push(makeEntry(
-            expected[i], t, classifyPair(expected[i], t), i, typedWordIndex++));
+            expected[i], t, classifyPair(expected[i], t), i, typedWordIndex++, weights));
         }
       } else if (i >= expected.length) {
         var extra = typedRaw[i];
         entries.push(makeEntry(
           null, extra, 'extra', null,
-          extra === '' ? null : typedWordIndex++));
+          extra === '' ? null : typedWordIndex++, weights));
       } else {
-        var tail = makeEntry(expected[i], null, 'missing', i, null);
+        var tail = makeEntry(expected[i], null, 'missing', i, null, weights);
         tail.unattempted = true;
         tail.points = 0;
         entries.push(tail);
@@ -427,6 +438,8 @@
     options = options || {};
 
     var cascading = !!options.cascading;
+    var fullMistakesOnly = !!options.fullMistakesOnly; // CAPF: every error = 1
+    var weights = weightsFor(fullMistakesOnly);
     // durationMin is the actual minutes used; fall back to 1 if missing
     // or invalid so speeds never divide by zero.
     var durationMin = Number(options.durationMin);
@@ -458,11 +471,11 @@
     var basis; // aligned expected tokens reached (attempted region size)
 
     if (cascading) {
-      var cascaded = alignCascading(expected, typedText);
+      var cascaded = alignCascading(expected, typedText, weights);
       entries = cascaded.entries;
       basis = Math.min(cascaded.typedRawLength, expected.length);
     } else {
-      entries = alignNonCascading(expected, typed);
+      entries = alignNonCascading(expected, typed, weights);
       var lastAligned = -1;
       entries.forEach(function (entry) {
         if (entry._expectedIndex != null && entry._typedIndex != null &&
@@ -481,7 +494,7 @@
           entry.points = 0;
         }
       });
-      insertPseudos(entries, spacingAndIndentation(originalText, typedText));
+      insertPseudos(entries, spacingAndIndentation(originalText, typedText, weights));
     }
 
     // ---- Tallies -------------------------------------------------------
@@ -650,6 +663,7 @@
       wrongWords: wrongWords,
       fullMistakes: fullMistakes,
       halfMistakes: halfMistakes,
+      fullMistakesOnly: fullMistakesOnly,
       weightedPoints: weightedPoints,
       allowedPoints: allowedPoints,
       excessPoints: excessPoints,

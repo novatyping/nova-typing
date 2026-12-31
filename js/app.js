@@ -182,6 +182,7 @@
       scoringMode: exam.scoringMode || '',
       errorLimitPct: exam.errorLimitPct || 0,
       allowedMistakes: exam.allowedMistakes || 0,
+      fullMistakesOnly: !!exam.fullMistakesOnly,
       passageWords: exam.passageWords || 0,
       meritMarks: exam.meritMarks || 0,
       speedLabel: exam.speedLabel || '',
@@ -192,7 +193,8 @@
     var o = { cascading: r.cascading, durationMin: mins, requiredWpm: r.requiredWpm,
       freeErrorPct: r.freeErrorPct, penaltyPerExcess: r.penaltyPerExcess,
       requiredAccuracy: r.requiredAccuracy, scoringMode: r.scoringMode,
-      errorLimitPct: r.errorLimitPct || 0, allowedMistakes: r.allowedMistakes || 0 };
+      errorLimitPct: r.errorLimitPct || 0, allowedMistakes: r.allowedMistakes || 0,
+      fullMistakesOnly: !!r.fullMistakesOnly };
     if (extra) for (var k in extra) o[k] = extra[k];
     return o;
   }
@@ -606,7 +608,7 @@
       '<div class="grid-tiles">' + tools.map(function (t) {
         return '<a class="tile" href="#/' + t[0] + '"><span class="tile-icon">' + t[1] + '</span><span class="tile-name">' + t[2] + '</span><span class="tile-sub">' + t[3] + '</span></a>';
       }).join('') + '</div>' +
-      '<div class="formula-banner card card-pad center"><strong>BSF HCM Formula:</strong> 1 word = 5 key depressions · English 35 WPM = 10,500 KDPH (1,750 keys / 10 min) · Hindi 30 WPM = 9,000 KDPH · 5% mistakes free, then −10 words per excess mistake</div>' +
+      '<div class="formula-banner card card-pad center"><strong>BSF HCM Formula:</strong> 1 word = 5 key depressions · English 35 WPM = 10,500 KDPH (1,750 keys / 10 min) · Hindi 30 WPM = 9,000 KDPH · 5% mistakes free, then −10 words per excess mistake · Every error = 1 full mistake (no half mistakes)</div>' +
       '</section>';
   });
 
@@ -760,6 +762,7 @@
         row('Free mistakes', 'First ' + r.allowedMistakes + ' mistakes free, then -' + r.penaltyPerExcess + ' words per excess mistake (wrong word + 5 correct)');
     } else {
       modeRows = row('Formula', '5 key depressions = 1 word') +
+        (r.fullMistakesOnly ? row('Mistake counting', 'Every error = 1 full mistake (no half mistakes)', true) : '') +
         row('Free mistakes', r.freeErrorPct + '% free, then -' + r.penaltyPerExcess + ' words per excess mistake');
     }
     return '<div class="card card-pad rules-panel"><h3 class="section-title">Exam Rules</h3>' +
@@ -1130,7 +1133,9 @@
         '<li class="calc-final">To qualify: net speed at least ' + r.requiredWpm + ' WPM AND weighted errors not more than ' + r.errorLimitPct + '%. ' +
         'Your net speed is ' + res.netWpm.toFixed(2) + ' WPM with ' + res.weightedErrorRate.toFixed(2) + '% errors - <strong>' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + '</strong>.</li>'
       : '<li>Words reached in the passage: <strong>' + sc.allowanceBasis + '</strong> word units in ' + (+sc.timeUsedMin).toFixed(2) + ' minutes.</li>' +
-        '<li>Mistake points: <strong>' + res.weightedPoints + '</strong> (full mistakes ' + res.fullMistakes + ' x 1 + half mistakes ' + res.halfMistakes + ' x 0.5).</li>' +
+        (r.fullMistakesOnly
+          ? '<li>Mistakes: <strong>' + res.weightedPoints + '</strong> (every error = 1 full mistake, no half mistakes).</li>'
+          : '<li>Mistake points: <strong>' + res.weightedPoints + '</strong> (full mistakes ' + res.fullMistakes + ' x 1 + half mistakes ' + res.halfMistakes + ' x 0.5).</li>') +
         (fixedAllow
           ? '<li>Free mistakes: first <strong>' + res.allowedPoints + '</strong> mistakes are free.</li>'
           : '<li>Permissible (free) mistakes: ' + r.freeErrorPct + '% of ' + sc.allowanceBasis + ' = <strong>' + res.allowedPoints + '</strong>.</li>') +
@@ -1182,7 +1187,7 @@
         ? '<p class="muted small">Net speed counts only correct key depressions. Qualification also needs weighted errors within ' + r.errorLimitPct + '% (full mistake = 1, half mistake = 0.5).</p>'
         : fixedAllow
         ? '<p class="muted small">First ' + r.allowedMistakes + ' mistakes are free. Every mistake beyond that removes the wrong word plus 5 correct words, and qualification is decided only after those penalty words are subtracted.</p>'
-        : '<p class="muted small">Mistakes up to ' + r.freeErrorPct + '% are free. Every mistake point beyond the permissible limit deducts ' + r.penaltyPerExcess + ' words, and qualification is decided only after those penalty words are subtracted.</p>') +
+        : '<p class="muted small">' + (r.fullMistakesOnly ? 'Every error = 1 full mistake (no half mistakes). ' : '') + 'Mistakes up to ' + r.freeErrorPct + '% are free. Every mistake point beyond the permissible limit deducts ' + r.penaltyPerExcess + ' words, and qualification is decided only after those penalty words are subtracted.</p>') +
       '</div>' +
 
       /* (d) Detail, collapsed sensibly */
@@ -1192,7 +1197,7 @@
         '<span class="legend-item"><span class="swatch tok-incorrect"></span>Incorrect</span>' +
         '<span class="legend-item"><span class="swatch tok-extra"></span>Extra</span>' +
         '<span class="legend-item"><span class="swatch tok-missing"></span>Missing</span>' +
-        '<span class="legend-item"><span class="swatch tok-punct"></span>Half mistake (punctuation / capital)</span></div>' +
+        '<span class="legend-item"><span class="swatch tok-punct"></span>' + (r.fullMistakesOnly ? 'Punctuation / capital error (1 full mistake)' : 'Half mistake (punctuation / capital)') + '</span></div>' +
         '<h4>Original Passage</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.originalTokens, true) + '</p></div>' +
         '<h4>Your Typed Text</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.typedTokens, false) + '</p></div>') +
 
@@ -1212,7 +1217,7 @@
         info('Time Duration', r.durationMin + ' minutes') + info('Time Taken', fmtTime(data.timeTakenSec)) +
         info('Total Keystrokes Given', res.totalKeystrokesGiven) + info('Keystrokes Typed', res.keystrokesTyped) +
         info('Correct Words', res.correctWords) + info('Wrong Words', res.wrongWords) +
-        info('Full Mistakes', res.fullMistakes) + info('Half Mistakes', res.halfMistakes) +
+        info('Full Mistakes', res.fullMistakes) + (r.fullMistakesOnly ? info('Mistake Counting', 'Every error = 1 (no half)') : info('Half Mistakes', res.halfMistakes)) +
         info('Backspace Count', res.backspaceCount || 0) + info('Unattempted Words', res.unattemptedWords || 0) +
         info('Status', res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') +
         '</div>') +
@@ -1248,7 +1253,7 @@
         'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + r.requiredWpm + ' WPM',
         'Accuracy: ' + res.accuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph),
         'Words Typed: ' + res.wordsTyped + '   Correct: ' + res.correctWords + '   Wrong: ' + res.wrongWords,
-        'Full Mistakes: ' + res.fullMistakes + '   Half Mistakes: ' + res.halfMistakes + '   Total Points: ' + res.weightedPoints,
+        'Full Mistakes: ' + res.fullMistakes + (r.fullMistakesOnly ? '   (Every error = 1 full mistake, no half mistakes)' : '   Half Mistakes: ' + res.halfMistakes) + '   Total Points: ' + res.weightedPoints,
         'Permissible: ' + res.allowedPoints + '   Beyond Permissible: ' + res.excessPoints + '   Penalty Words: -' + (res.penaltyWords != null ? res.penaltyWords : res.wordUnitsDeducted),
         '', 'Mistake Summary:'
       ].concat(res.mistakeSummary.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
@@ -2869,7 +2874,7 @@
       '<p><strong>Features:</strong> exam-wise folders with numbered tests, daily passages (Easy/Medium/Hard), page-to-screen print PDFs, live typing rooms, ' +
       'steno dictation with natural voice, Match Code detailed result with 9 mistake types, Speed Lab, lessons, Hindi typing and self test.</p>' +
       '<p><strong>BSF HCM formula:</strong> 1 word = 5 key depressions including spaces. English 35 WPM = 10,500 KDPH (1,750 keys in 10 minutes). ' +
-      'Hindi 30 WPM = 9,000 KDPH (1,500 keys). Mistakes up to 5% are free; each excess mistake deducts 10 words.</p>' +
+      'Hindi 30 WPM = 9,000 KDPH (1,500 keys). Every error = 1 full mistake (no half mistakes). Mistakes up to 5% are free; each excess mistake deducts 10 words.</p>' +
       '<p><strong>Install:</strong> open this website in Chrome and tap “Add to Home screen” / “Install app”.</p>' +
       '<p>Developer: <strong>' + esc(CFG.developer) + '</strong></p>' +
       '<h3 class="section-title">Join Nova Typing</h3>' +

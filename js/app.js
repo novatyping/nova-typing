@@ -267,12 +267,35 @@
        bank the passage was actually built from. */
     return D.difficultyForTest(exam.id, testNo);
   }
+
+  /* Branded matter rows (v1.8.35): left TEST/DAILY badge, middle white
+     strip par BLACK matter name + meta + stable Matter ID, right actions.
+     Title kabhi chhote badge mein nahi ghusega — jumble khatam. */
+  var EXAM_CODES = { 'bsf-hcm': 'BSF', 'crpf-hcm': 'CRPF', 'jkssb-junior-assistant': 'JKSSB',
+    'cisf-hcm': 'CISF', 'itbp-hcm': 'ITBP', 'ssb-hcm': 'SSB', 'delhi-police-hcm': 'DELHI',
+    'ssc-cgl': 'SSC-CGL', 'ssc-chsl': 'SSC-CHSL', 'dsssb': 'DSSSB',
+    'upsssc-junior-assistant': 'UPSSSC', 'kvs-nvs': 'KVS-NVS',
+    'haryana-high-court': 'HARYANA-HC', 'bsf-hcm-hindi': 'BSF-HI', 'extra-tough': 'XT' };
+  function examCode(exam) { return EXAM_CODES[exam && exam.id] || String((exam && exam.short) || 'NOVA').replace(/[^A-Za-z0-9]+/g, '-').toUpperCase(); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function testMatterId(exam, n) { return examCode(exam) + '-T' + pad2(n); }
+  function dailyMatterId(exam, date, level, idx) {
+    return examCode(exam) + '-' + String(date).replace(/-/g, '') + '-' + level.charAt(0).toUpperCase() + (idx + 1);
+  }
+  function matterRow(badge, no, title, meta, id, actions) {
+    return '<div class="test-row matter-row"><span class="test-num test-badge"><small>' + esc(badge) +
+      '</small><strong>' + esc(no) + '</strong></span>' +
+      '<div class="matter-main"><div class="matter-title">' + esc(title) + '</div>' +
+      '<div class="matter-meta"><span class="matter-id">ID: ' + esc(id) + '</span><span>' + esc(meta) + '</span></div></div>' +
+      '<div class="row-actions">' + (actions || '') + '</div></div>';
+  }
+
   function examPdfMeta(exam, testNo, lang) {
     var n = testNo || 1;
     return {
       kind: 'passage',
       passageId: n,
-      title: exam.short + ' ' + (lang === 'hi' ? 'Hindi' : 'English') + ' Typing Test - TEST-' + n,
+      title: exam.short + ' ' + (lang === 'hi' ? 'Hindi' : 'English') + ' Typing Test - TEST ' + n + ' [' + testMatterId(exam, n) + ']',
       language: lang === 'hi' ? 'hi' : 'en',
       date: pdfDate(),
       examLabel: exam.id === 'bsf-hcm' || exam.id === 'bsf-hcm-hindi' ? 'BSF & All' : exam.short,
@@ -713,16 +736,17 @@
     function renderDaily() {
       var list = dailyList();
       $('#folderDailyList').innerHTML = list.map(function (p, idx) {
-        return '<div class="test-row"><span class="test-num">' + esc(p.title) + '</span>' +
-          '<span class="muted small">' + dailyDate + ' · ' + dailyLevel + ' · ' + p.words + ' words</span><span class="spacer"></span>' +
+        return matterRow('DAILY', idx + 1, p.title,
+          dailyDate + ' · ' + dailyLevel.charAt(0).toUpperCase() + dailyLevel.slice(1) + ' · ' + p.words + ' words',
+          dailyMatterId(exam, dailyDate, dailyLevel, idx),
           '<button class="btn btn-sm btn-ghost" data-fdaily-pdf="' + idx + '">PDF</button>' +
-          '<button class="btn btn-sm btn-primary" data-fdaily-start="' + idx + '">Start</button></div>';
+          '<button class="btn btn-sm btn-primary" data-fdaily-start="' + idx + '">Start</button>');
       }).join('');
       $all('[data-fdaily-pdf]').forEach(function (b) {
         b.addEventListener('click', function () {
           var idx = +b.getAttribute('data-fdaily-pdf'), p = list[idx];
           downloadPassagePdf(exam.name + ' Daily ' + dailyDate + ' ' + p.title, 'Nova Typing · ' + dailyDate, p.text, {
-            passageId: idx + 1, title: p.title + ' - ' + pdfDate(dailyDate),
+            passageId: idx + 1, title: p.title + ' - ' + pdfDate(dailyDate) + ' [' + dailyMatterId(exam, dailyDate, dailyLevel, idx) + ']',
             date: pdfDate(dailyDate), examLabel: exam.short,
             difficulty: dailyLevel.charAt(0).toUpperCase() + dailyLevel.slice(1)
           }, b);
@@ -748,10 +772,12 @@
     });
 
     function testRow(i) {
-      return '<div class="test-row"><span class="test-num">TEST-' + i + '</span>' +
-        '<span class="muted small">' + exam.durationMin + ' min · ' + (r.speedLabel || r.requiredWpm + ' WPM') + ' - ' + examDifficulty(exam, i) + ' · ' + esc(D.testTopic(exam.id, i).genre + ': ' + D.testTopic(exam.id, i).title) + '</span><span class="spacer"></span>' +
+      var topic = D.testTopic(exam.id, i);
+      return matterRow('TEST', i, topic.genre + ': ' + topic.title,
+        exam.durationMin + ' min · ' + (r.speedLabel || r.requiredWpm + ' WPM') + ' · ' + examDifficulty(exam, i),
+        testMatterId(exam, i),
         '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
-        '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a></div>';
+        '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a>');
     }
     function renderTests() {
       var rows = '';
@@ -850,10 +876,11 @@
       return '<h3 class="section-title">' + level.charAt(0).toUpperCase() + level.slice(1) + '</h3><div class="test-list">' +
         list.map(function (p, idx) {
           var key = date + '_' + level + '_' + idx;
-          return '<div class="test-row"><span class="test-num">' + esc(p.title) + '</span>' +
-            '<span class="muted small">' + p.words + ' words' + (downloaded[key] ? ' · ✓ downloaded' : '') + '</span><span class="spacer"></span>' +
+          return matterRow('DAILY', idx + 1, p.title,
+            date + ' · ' + level.charAt(0).toUpperCase() + level.slice(1) + ' · ' + p.words + ' words' + (downloaded[key] ? ' · ✓ downloaded' : ''),
+            dailyMatterId(dailyExam, date, level, idx),
             '<button class="btn btn-sm btn-ghost" data-dl="' + level + ':' + idx + '">PDF</button>' +
-            '<button class="btn btn-sm btn-primary" data-start="' + level + ':' + idx + '">Start</button></div>';
+            '<button class="btn btn-sm btn-primary" data-start="' + level + ':' + idx + '">Start</button>');
         }).join('') + '</div>' +
         '<button class="btn btn-ghost" data-dlall="' + level + '">Download All 4 ' + level + ' in One PDF</button>';
     }
@@ -870,9 +897,11 @@
       levelBlock('easy', data.easy) + levelBlock('medium', data.medium) + levelBlock('hard', data.hard) +
       '<h2 class="section-title">📰 Daily News — ' + date + ' (BSF HCM Typing Matter)</h2><div class="test-list">' +
       D.dailyNews(date).map(function (n, i) {
-        return '<div class="test-row"><span class="test-num">' + esc(n.title) + '</span><span class="spacer"></span>' +
+        return matterRow('NEWS', i + 1, n.title,
+          date + ' · BSF HCM matter · ' + n.body.trim().split(/\s+/).length + ' words',
+          'NEWS-' + date.replace(/-/g, '') + '-' + (i + 1),
           '<button class="btn btn-sm btn-ghost" data-news-pdf="' + i + '">PDF</button>' +
-          '<button class="btn btn-sm btn-primary" data-news-start="' + i + '">Start</button></div>';
+          '<button class="btn btn-sm btn-primary" data-news-start="' + i + '">Start</button>');
       }).join('') + '</div></section>';
 
     function goDate(d) { location.hash = '#/daily/' + d + '/' + dailyExam.id; }
@@ -885,7 +914,7 @@
       var spec = b.getAttribute('data-dl').split(':');
       var p = passageOf(b.getAttribute('data-dl'));
       downloadPassagePdf('Daily Passage ' + date + ' ' + p.title, 'Nova Typing · ' + date, p.text, {
-        passageId: +spec[1] + 1, title: p.title + ' - ' + pdfDate(date),
+        passageId: +spec[1] + 1, title: p.title + ' - ' + pdfDate(date) + ' [' + dailyMatterId(dailyExam, date, spec[0], +spec[1]) + ']',
         date: pdfDate(date), examLabel: dailyExam.short,
         difficulty: spec[0].charAt(0).toUpperCase() + spec[0].slice(1)
       }, b);
@@ -898,7 +927,7 @@
         dailyExam.short + ' Daily ' + diff + ' English Typing Test',
         'PDF Bundle Series - ' + pdfDate(date), 'English',
         data[level].map(function (p, idx) {
-          return { kind: 'passage', passageId: idx + 1, title: p.title + ' - ' + pdfDate(date),
+          return { kind: 'passage', passageId: idx + 1, title: p.title + ' - ' + pdfDate(date) + ' [' + dailyMatterId(dailyExam, date, level, idx) + ']',
             body: p.text, date: pdfDate(date), examLabel: dailyExam.short, difficulty: diff };
         })), b);
     }); });
@@ -911,7 +940,7 @@
       var ni = +b.getAttribute('data-news-pdf');
       var n = D.dailyNews(date)[ni];
       downloadPassagePdf(n.title, 'Nova Typing Daily News', n.body, {
-        passageId: ni + 1, title: n.title + ' - ' + pdfDate(date),
+        passageId: ni + 1, title: n.title + ' - ' + pdfDate(date) + ' [NEWS-' + date.replace(/-/g, '') + '-' + (ni + 1) + ']',
         date: pdfDate(date), examLabel: 'Daily News', difficulty: 'Medium'
       }, b);
     }); });
@@ -2950,9 +2979,11 @@
 
       function historyHtml() {
         if (!history.length) return '<p class="muted small">Abhi koi steno result save nahi hai. Pehli dictation ke baad yahan history dikhegi.</p>';
-        return history.slice(0, 8).map(function (h) {
-          return '<div class="test-row"><span class="test-num">' + esc(h.title) + '</span>' +
-            '<span class="muted small">' + new Date(h.at).toLocaleDateString('en-IN') + ' · ' + h.wpm + ' WPM · Accuracy ' + h.accuracy + '% · Omissions ' + h.omissions + '</span></div>';
+        return history.slice(0, 8).map(function (h, hi) {
+          var hd = new Date(h.at);
+          return matterRow('TEST', hi + 1, h.title,
+            hd.toLocaleDateString('en-IN') + ' · ' + h.wpm + ' WPM · Accuracy ' + h.accuracy + '% · Omissions ' + h.omissions,
+            'STENO-' + hd.getFullYear() + pad2(hd.getMonth() + 1) + pad2(hd.getDate()) + '-' + (hi + 1), '');
         }).join('');
       }
 
@@ -3595,9 +3626,11 @@
     app.innerHTML = '<section class="page"><h1 class="page-title">अ Hindi Typing</h1>' +
       '<p class="page-sub">Hindi typing practice (Mangal / Inscript layout on your keyboard). Required speed 30 WPM = 9,000 KDPH.</p>' +
       '<div class="test-list">' + D.HINDI_PASSAGES.map(function (p, i) {
-        return '<div class="test-row"><span class="test-num">' + esc(p.title) + '</span><span class="spacer"></span>' +
+        return matterRow('TEST', i + 1, p.title,
+          'Hindi · 30 WPM · ' + p.text.trim().split(/\s+/).length + ' words',
+          'BSF-HI-T' + pad2(i + 1),
           '<button class="btn btn-sm btn-ghost" data-hi-print="' + i + '">Print</button>' +
-          '<button class="btn btn-sm btn-primary" data-hi-start="' + i + '">Start</button></div>';
+          '<button class="btn btn-sm btn-primary" data-hi-start="' + i + '">Start</button>');
       }).join('') + '</div>' +
       '<div class="card card-pad"><h3 class="section-title">Keyboard Help</h3><p class="muted">Use Hindi (Mangal) Inscript keyboard layout on Windows, or Hindi keyboard on Android. ' +
       'Kruti Dev / Remington GAIL practice: type in your layout and check with Match Code.</p></div></section>';
@@ -3612,7 +3645,7 @@
       b.addEventListener('click', function () {
         var p = D.HINDI_PASSAGES[+b.getAttribute('data-hi-print')];
         printPassage('Hindi — ' + p.title, p.text, {
-          passageId: +b.getAttribute('data-hi-print') + 1, title: p.title,
+          passageId: +b.getAttribute('data-hi-print') + 1, title: p.title + ' [BSF-HI-T' + pad2(+b.getAttribute('data-hi-print') + 1) + ']',
           language: 'hi', date: pdfDate(), examLabel: 'BSF & All', difficulty: 'Medium'
         });
       });

@@ -251,8 +251,31 @@
     return out.sort(function (x, y) { return (x.at || 0) - (y.at || 0); }).slice(-500);
   }
 
+  /* v1.8.40 today analysis + averages. */
+  function todaysAttempts(list, now) {
+    var t = todayStr(now || new Date());
+    return (list || []).filter(function (a) {
+      return a && a.at && todayStr(new Date(a.at)) === t;
+    });
+  }
+  function attemptAverages(list) {
+    var sums = { netWpm: 0, grossWpm: 0, accuracy: 0 };
+    var counts = { netWpm: 0, grossWpm: 0, accuracy: 0 };
+    (list || []).forEach(function (a) {
+      if (!a) return;
+      ['netWpm', 'grossWpm', 'accuracy'].forEach(function (k) {
+        var v = +a[k];
+        if (isFinite(v)) { sums[k] += v; counts[k]++; }
+      });
+    });
+    function avg(k) { return counts[k] ? sums[k] / counts[k] : null; }
+    return { count: (list || []).length, net: avg('netWpm'),
+      gross: avg('grossWpm'), accuracy: avg('accuracy') };
+  }
+
   var Store = {
     LS: LS, hash: hash, uid: uid, todayStr: todayStr,
+    todaysAttempts: todaysAttempts, attemptAverages: attemptAverages,
     ownerEmail: ownerEmail,
     isOwner: isOwner,
     supabaseConfigured: supabaseConfigured,
@@ -907,6 +930,9 @@
       pruneDetailMap: pruneDetailMap,
       mergeAttempts: mergeAttempts,
       cloudRowToAttempt: cloudRowToAttempt,
+      todaysAttempts: todaysAttempts,
+      attemptAverages: attemptAverages,
+      todayStr: todayStr,
       DETAIL_MAX_COUNT: DETAIL_MAX_COUNT,
       DETAIL_MAX_BYTES: DETAIL_MAX_BYTES
     };

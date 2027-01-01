@@ -1668,8 +1668,8 @@
 
     app.innerHTML = '<section class="page result-page">' +
       (data.analysis ? '<p class="muted small"><a href="#/profile">← Back to Profile</a> · ' +
-        '📊 Test Analysis — ye full detail sirf aaj ke liye save hai, kal auto-delete ho jayegi ' +
-        '(summary aur graph hamesha rahenge).</p>' : '') +
+        '📊 Test Analysis — ye full detail sirf aaj raat 12 baje tak hai; uske baad sirf ' +
+        'average net, gross aur accuracy regular rahenge.</p>' : '') +
 
       /* 1 — Hero: verdict + huge net speed, nothing competing */
       '<div class="result-hero ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
@@ -2073,18 +2073,15 @@
       pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#ec4899"><title>' + p[2] + ' WPM</title></circle>'; }).join('') +
       '<text x="' + pad + '" y="16" fill="currentColor" font-size="12">' + esc(label) + ' (max ' + Math.round(max) + ')</text></svg></div>';
   }
-  /* Recent test row (Profile + Analytics): tap = usi test ka analysis.
-     Detail sirf aaj ki; purane par summary-only note. */
+  /* Today's test row: tap = analysis. Sirf aaj ke tests (v1.8.40). */
   function recentTestRow(a) {
     var hasDetail = Store.hasTestDetail(a.id);
-    var isToday = Store.todayStr(new Date(a.at)) === Store.todayStr();
     return '<a class="test-row recent-test-row" href="#/analysis/' + esc(a.id) + '">' +
       '<div><strong>' + esc(a.testLabel) + '</strong><div class="muted small">' +
       new Date(a.at).toLocaleString('en-IN') + '</div>' +
       '<div class="muted small">' + (hasDetail
         ? '🔍 Detail available today — tap karke full analysis dekho'
-        : isToday ? 'Summary only (detail save nahi hui)'
-        : 'Summary only — detail kal auto-delete ho gayi, graph/summary safe hai') + '</div></div>' +
+        : 'Summary only (detail is device par save nahi hui)') + '</div></div>' +
       '<span class="spacer"></span>' +
       '<span class="badge ' + (a.qualified ? 'badge-green' : 'badge-red') + '">' +
       (a.qualified ? 'Qualified' : 'Not Qualified') + '</span>' +
@@ -2093,10 +2090,46 @@
       (a.examAcc != null ? ' · Exam Acc ' + (+a.examAcc).toFixed(1) + '%' : '') +
       ' · Mistakes ' + a.weightedPoints + '</span></a>';
   }
+  /* Teen regular averages: Today + Overall (v1.8.40). */
+  function averagesHtml(mine) {
+    var todayAvg = Store.attemptAverages(Store.todaysAttempts(mine));
+    var allAvg = Store.attemptAverages(mine);
+    function fmt(v, unit) { return v == null ? '—' : v.toFixed(1) + unit; }
+    return '<div class="card card-pad"><h3 class="section-title">📊 Average Net · Gross · Accuracy</h3>' +
+      '<p class="muted small">Today (' + todayAvg.count + ' tests)</p><div class="stat-grid">' +
+      statCard('Avg Net Speed (Today)', fmt(todayAvg.net, ' WPM')) +
+      statCard('Avg Gross Speed (Today)', fmt(todayAvg.gross, ' WPM')) +
+      statCard('Avg Accuracy (Today)', fmt(todayAvg.accuracy, '%')) + '</div>' +
+      '<p class="muted small">Overall — daily + past tests (' + allAvg.count + ' tests)</p><div class="stat-grid">' +
+      statCard('Avg Net Speed (Overall)', fmt(allAvg.net, ' WPM')) +
+      statCard('Avg Gross Speed (Overall)', fmt(allAvg.gross, ' WPM')) +
+      statCard('Avg Accuracy (Overall)', fmt(allAvg.accuracy, '%')) + '</div></div>';
+  }
+  /* Today's Test Analysis: sirf aaj, raat 12 baje tak (v1.8.40). */
+  function todaysAnalysisHtml(mine) {
+    var today = Store.todaysAttempts(mine).slice().reverse();
+    return '<h2 class="section-title">🕘 Today\'s Test Analysis (' + today.length + ')</h2>' +
+      '<p class="muted small">Aaj ke tests ka analysis raat 12 baje tak — tap karo, ' +
+      'full analysis khulega (mistakes, passage vs typed, calculation, PDF). Uske baad ' +
+      'sirf average net, gross aur accuracy regular rahenge.</p>' +
+      (today.length ? '<div class="test-list">' + today.map(recentTestRow).join('') + '</div>'
+        : '<div class="empty-state card card-pad center">Aaj abhi koi test nahi diya. ' +
+          '<a href="#/folders">Start your first test today →</a></div>');
+  }
   route('analysis', function (id) {
     Store.pruneTestDetails(); /* naya din = purani detail saaf */
     var attempt = Store.myAttempts().filter(function (a) { return a.id === id; })[0];
     if (!attempt) { location.hash = '#/profile'; return; }
+    if (Store.todayStr(new Date(attempt.at)) !== Store.todayStr()) {
+      app.innerHTML = '<section class="page"><p class="muted small"><a href="#/profile">← Back to Profile</a></p>' +
+        '<h1 class="page-title">📊 Test Analysis</h1><div class="card card-pad">' +
+        '<p class="muted">Ye test aaj ka nahi hai. Analysis sirf usi din raat 12 baje tak ' +
+        'milta hai — uske baad sirf average net, gross aur accuracy regular rehte hain.</p>' +
+        '<div class="row row-wrap"><a class="btn btn-primary" href="#/folders">Practice Again</a>' +
+        '<a class="btn btn-ghost" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
+        averagesHtml(Store.myAttempts()) + '</section>';
+      window.scrollTo(0, 0); return;
+    }
     var d = Store.getTestDetail(id);
     if (!d) {
       app.innerHTML = '<section class="page"><p class="muted small"><a href="#/profile">← Back to Profile</a></p>' +
@@ -2110,9 +2143,9 @@
         statCard('Mistakes', attempt.weightedPoints + ' points') + '</div>' +
         '<p><span class="badge ' + (attempt.qualified ? 'badge-green' : 'badge-red') + '">' +
         (attempt.qualified ? '✓ Qualified' : '✗ Not Qualified') + '</span></p>' +
-        '<p class="muted">Is test ki full detail (passage, typed text, mistake words) sirf usi din ' +
-        'ke liye save rehti hai taaki phone ki space na bhare — woh auto-delete ho chuki hai. ' +
-        'Ye summary aur aapka speed graph hamesha safe rehte hain.</p>' +
+        '<p class="muted">Is test ki full detail (passage, typed text, mistake words) is device par ' +
+        'save nahi hai (test doosre device par diya gaya hoga). Aaj raat 12 baje tak ye summary ' +
+        'milegi; uske baad sirf average net, gross aur accuracy regular rahenge.</p>' +
         '<div class="row row-wrap"><a class="btn btn-primary" href="#/folders">Practice Again</a>' +
         '<a class="btn btn-ghost" href="#/analytics">📊 My Results &amp; Analytics</a></div></div></section>';
       window.scrollTo(0, 0); return;
@@ -2189,13 +2222,7 @@
       '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
       graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
       '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
-      '<h2 class="section-title">🕘 Recent Tests</h2>' + attemptsSyncHtml() +
-      '<p class="muted small">Kisi test par tap karo — usi din ka full analysis khulega ' +
-      '(mistake words, passage vs typed, score calculation, PDF). Full detail sirf aaj ke liye ' +
-      'rehti hai, kal auto-delete ho jati hai taaki space na bhare; summary aur graph hamesha rehte hain.</p>' +
-      (mine.length ? '<div class="test-list">' +
-        mine.slice(-10).reverse().map(recentTestRow).join('') + '</div>'
-        : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
+      attemptsSyncHtml() + averagesHtml(mine) + todaysAnalysisHtml(mine) +
 
       /* Owner Site Traffic: live students, logins, signups, tests. */
       (isOwner()
@@ -2452,8 +2479,7 @@
         return '<div class="rule-row"><span>' + esc(ex ? ex.name : id) + ' (' + arr.length + ' tests)</span><strong>' + avg.toFixed(1) + ' WPM avg</strong></div>' +
           '<div class="progress-track"><div class="progress-fill" style="width:' + Math.min(100, avg / 60 * 100) + '%"></div></div>';
       }).join('') : '<p class="muted">No tests yet.</p>') + '</div>' +
-      '<h2 class="section-title">Recent Tests</h2>' + attemptsSyncHtml() +
-      (mine.length ? '<div class="test-list">' + mine.slice(0, 30).map(recentTestRow).join('') + '</div>' : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
+      attemptsSyncHtml() + averagesHtml(mine) + todaysAnalysisHtml(mine) +
       '</section>';
     bindAttemptsRetry(function () { if (location.hash.indexOf('analytics') >= 0) routeAnalytics(); });
     if (!attemptsSyncState.loading && !attemptsSyncState.error && !attemptsSyncState.doneAnalytics) {

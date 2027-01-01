@@ -1,4 +1,4 @@
-/* Nova Typing — data module (pure data + deterministic passage generation) */
+/*x*/
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -11,9 +11,9 @@
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
   'use strict';
 
-  /* ------------------------------------------------------------------ */
-  /* Seeded RNG: FNV-1a hash of the seed string -> mulberry32            */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
 
   function hashSeed(str) {
     var h = 0x811c9dc5;
@@ -45,7 +45,7 @@
     return t ? t.split(/\s+/).length : 0;
   }
 
-  /* Shuffle a copy of `arr` with the seeded RNG (Fisher-Yates). */
+/*x*/
   function shuffled(arr, rand) {
     var out = arr.slice();
     for (var i = out.length - 1; i > 0; i--) {
@@ -55,12 +55,12 @@
     return out;
   }
 
-  /* Build a passage from a sentence bank: shuffle deterministically, */
+/*x*/
   function buildFromBank(bank, seedStr, targetWords) {
     return buildFromBankEx(bank, seedStr, targetWords, null).text;
   }
 
-  /* Like buildFromBank, but sentences in `exclude` (object map) are used */
+/*x*/
   function buildFromBankEx(bank, seedStr, targetWords, exclude, prefer) {
     var target = Math.max(10, targetWords || 350);
     var rand = rngFor(seedStr);
@@ -71,7 +71,7 @@
     var guard = 0;
     while (total < target && guard++ < 100) {
       var order = shuffled(bank, rand);
-      /* Fresh sentences first, excluded/already-used ones last. */
+/*x*/
       order.sort(function (a, b) {
         var ea = (exclude && exclude[a]) || used[a] ? 2 : (prefer && prefer[a] ? 0 : 1);
         var eb = (exclude && exclude[b]) || used[b] ? 2 : (prefer && prefer[b] ? 0 : 1);
@@ -81,7 +81,7 @@
         if (order[i] === last) continue;
         if (used[order[i]] && total + wordCount(order[i]) <= target + 40 &&
             bank.length > parts.length + 4) {
-          /* Prefer fresh sentences; reuse only near bank exhaustion. */
+/*x*/
           var freshLeft = bank.some(function (x) { return !used[x] && !(exclude && exclude[x]); });
           if (freshLeft) continue;
         }
@@ -94,10 +94,10 @@
     return { text: parts.join(' '), used: used };
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Exams                                                               */
-  /* emblem badges are original emblem-style designs, not official logos */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
+/*x*/
 
   var EXAMS = [
     {
@@ -250,9 +250,9 @@
     return null;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Sentence banks (original, exam-style)                               */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
 
   var EASY = [
     'India is a large country with many states and many languages.',
@@ -569,15 +569,15 @@
     'नियमित अभ्यास से टंकण गति बढ़ती है और त्रुटियों में निरंतर कमी आती है।'
   ];
 
-  /* ------------------------------------------------------------------ */
-  /* Difficulty expansion (v1.8.16)                                      */
-  /* Dawar found Hard daily passages did not FEEL hard: the old HARD     */
-  /* bank had long abstract sentences but zero numbers, almost no       */
-  /* proper nouns and commas only. These additions make each level      */
-  /* truly graded: Easy = short common words, no numbers; Medium =      */
-  /* normal exam prose; Hard = long complex words + longer sentences +  */
-  /* commas/semicolons/quotes + proper nouns + numbers/dates/percent.   */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
+/*x*/
+/*x*/
+/*x*/
+/*x*/
+/*x*/
+/*x*/
 
   EASY.push(
     'My mother cooks fresh food for us every morning.',
@@ -708,16 +708,14 @@
     'अंततः संस्थागत विश्वसनीयता पारदर्शी प्रक्रियाओं, तर्कसंगत निर्णयों, समयबद्ध शिकायत निवारण तथा भय अथवा पक्षपात रहित स्वतंत्र निगरानी व्यवस्था पर निर्भर करती है।'
   ];
 
-  /* Hindi pools graded by sentence length + vocabulary: existing bank
-     sentences join the pool their length belongs to. */
+/*x*/
   function hindiSentenceWords(s) { return wordCount(s); }
   var HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
   var HINDI_MEDIUM = HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 12 && hindiSentenceWords(s) <= 17; });
   var HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
   if (HINDI_MEDIUM.length < 12) HINDI_MEDIUM = HINDI_BANK.slice();
 
-  /* More pool depth (v1.8.16): four daily passages per level must not
-     repeat sentences within the day, even at JKSSB/Hindi lengths. */
+/*x*/
   EASY.push(
     'The bus came late because of heavy rain in the town.',
     'She keeps her room neat and her books in order.',
@@ -841,7 +839,7 @@
   HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
   HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
 
-  /* Final pool depth for Hindi daily + JKSSB-length Easy (v1.8.16). */
+/*x*/
   EASY.push(
     'The children of our village go to school together every morning.',
     'My grandfather tells us good stories in the evening after dinner.',
@@ -941,9 +939,9 @@
     hindiHard: HINDI_HARD
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Lessons                                                             */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
 
   var LESSONS = [
     {
@@ -1020,9 +1018,9 @@
     }
   ];
 
-  /* ------------------------------------------------------------------ */
-  /* Short speed texts (60-90 words)                                     */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
 
   var SPEED_TEXTS = [
     {
@@ -1059,11 +1057,11 @@
     }
   ];
 
-  /* ------------------------------------------------------------------ */
-  /* Hindi passages (Devanagari, 120-200 words each)                     */
-  /* Assembled deterministically from the Hindi sentence bank so word    */
-  /* counts stay in range; titles are fixed.                             */
-  /* ------------------------------------------------------------------ */
+/*x*/
+/*x*/
+/*x*/
+/*x*/
+/*x*/
 
   var HINDI_PASSAGE_TITLES = [
     'भारत की एकता', 'शिक्षा का महत्व', 'किसान और कृषि', 'पर्यावरण संरक्षण',

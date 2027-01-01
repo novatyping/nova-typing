@@ -2126,6 +2126,33 @@
       timeTakenSec: Math.round(d.mins * 60) });
   });
 
+  var attemptsSyncState = { loading: false, error: '' };
+  function syncAttemptsThen(rerender) {
+    if (attemptsSyncState.loading) return;
+    attemptsSyncState.loading = true;
+    Store.fetchMyAttempts().then(function () {
+      attemptsSyncState.loading = false;
+      if (attemptsSyncState.error) { attemptsSyncState.error = ''; rerender(); }
+      else rerender();
+    }).catch(function (e) {
+      attemptsSyncState.loading = false;
+      attemptsSyncState.error = e.message || 'Results could not load.';
+      rerender();
+    });
+  }
+  function attemptsSyncHtml() {
+    if (attemptsSyncState.error) return '<div class="empty-state card card-pad center">⚠️ ' +
+      esc(attemptsSyncState.error) + ' <button class="btn btn-ghost" id="attemptsRetry">🔄 Retry</button></div>';
+    if (attemptsSyncState.loading) return '<p class="muted small center">Loading your results…</p>';
+    return '';
+  }
+  function bindAttemptsRetry(rerender) {
+    var b = $('#attemptsRetry');
+    if (b) b.addEventListener('click', function () {
+      attemptsSyncState.error = ''; syncAttemptsThen(rerender); rerender();
+    });
+  }
+
   function renderProfile(u) {
     Store.pruneTestDetails();
     var mine = Store.myAttempts();
@@ -2162,7 +2189,7 @@
       '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
       graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
       '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
-      '<h2 class="section-title">🕘 Recent Tests</h2>' +
+      '<h2 class="section-title">🕘 Recent Tests</h2>' + attemptsSyncHtml() +
       '<p class="muted small">Kisi test par tap karo — usi din ka full analysis khulega ' +
       '(mistake words, passage vs typed, score calculation, PDF). Full detail sirf aaj ke liye ' +
       'rehti hai, kal auto-delete ho jati hai taaki space na bhare; summary aur graph hamesha rehte hain.</p>' +
@@ -2210,6 +2237,11 @@
         : '') +
       '</section>';
     renderSocialLinks();
+    bindAttemptsRetry(function () { if (location.hash.indexOf('profile') >= 0) renderProfile(user()); });
+    if (!attemptsSyncState.loading && !attemptsSyncState.error && !attemptsSyncState.doneProfile) {
+      attemptsSyncState.doneProfile = true;
+      syncAttemptsThen(function () { if (location.hash.indexOf('profile') >= 0) renderProfile(user()); });
+    }
     $('#logoutBtn').addEventListener('click', function () {
       Store.logout().then(function () { toast('Logged out. See you soon!'); location.hash = '#/login'; });
     });
@@ -2266,7 +2298,6 @@
             '<div class="info-item"><span>Tests Today</span><strong>' + num(st.testsToday) + '</strong></div>' +
             '</div>' + liveHtml +
             (function () {
-              // Daily traffic: last 7 days (logins / new students / tests)
               function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
               var days = [];
               for (var i = 6; i >= 0; i--) {
@@ -2285,7 +2316,6 @@
                     x.logins + ' logins · ' + x.signups + ' new · ' + x.tests + ' tests</strong></div>' +
                     '<div class="progress-track" style="margin:2px 0 8px"><div class="progress-fill" style="width:' + pct + '%"></div></div>';
                 }).join('');
-              // All students with last-seen
               var seen = {};
               (st.presenceAll || []).forEach(function (x) { seen[String(x.email || '').toLowerCase()] = x; });
               var students = (st.recentUsers && st.recentUsers.length)
@@ -2397,7 +2427,7 @@
   }
 
   /* ================= ANALYTICS / HISTORY ================= */
-  route('analytics', function () {
+  function routeAnalytics() {
     markCoach(3);
     Store.pruneTestDetails();
     var mine = Store.myAttempts().slice().reverse();
@@ -2422,10 +2452,16 @@
         return '<div class="rule-row"><span>' + esc(ex ? ex.name : id) + ' (' + arr.length + ' tests)</span><strong>' + avg.toFixed(1) + ' WPM avg</strong></div>' +
           '<div class="progress-track"><div class="progress-fill" style="width:' + Math.min(100, avg / 60 * 100) + '%"></div></div>';
       }).join('') : '<p class="muted">No tests yet.</p>') + '</div>' +
-      '<h2 class="section-title">Recent Tests</h2>' +
+      '<h2 class="section-title">Recent Tests</h2>' + attemptsSyncHtml() +
       (mine.length ? '<div class="test-list">' + mine.slice(0, 30).map(recentTestRow).join('') + '</div>' : '<div class="empty-state card card-pad center">No tests yet. <a href="#/folders">Start your first test →</a></div>') +
       '</section>';
-  });
+    bindAttemptsRetry(function () { if (location.hash.indexOf('analytics') >= 0) routeAnalytics(); });
+    if (!attemptsSyncState.loading && !attemptsSyncState.error && !attemptsSyncState.doneAnalytics) {
+      attemptsSyncState.doneAnalytics = true;
+      syncAttemptsThen(function () { if (location.hash.indexOf('analytics') >= 0) routeAnalytics(); });
+    }
+  }
+  route('analytics', routeAnalytics);
 
   /* LIVE ROOM: Supabase room row = source of truth; share link #/live/CODE. */
   function roomShareLink(code) {

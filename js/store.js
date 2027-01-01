@@ -69,9 +69,6 @@
       var s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
       s.onload = function () {
-        // detectSessionInUrl off: the app itself handles the password-reset
-        // redirect link (tokens arrive in the URL hash, which is also our
-        // router), then routes to the set-new-password screen.
         try { supa = global.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { detectSessionInUrl: false } }); } catch (e) { supa = null; }
         resolve(supa);
       };
@@ -84,9 +81,6 @@
   /* ---------- session / profile ---------- */
   function currentUser() {
     var u = LS.get('session', null); // {id,name,email,guest,avatar}
-    // Login-first (30 Dec 2026): an old guest session no longer opens the
-    // app. Guest attempts stay stored and are claimed by the first real
-    // account that logs in on this device, so no history is lost.
     return (u && !u.guest && u.id && u.id !== 'guest') ? u : null;
   }
   function claimGuestAttempts(userId) {
@@ -229,6 +223,34 @@
     return out;
   }
 
+  /* Cloud attempts merge (v1.8.38): profile pehle sirf local attempts
+     padhta tha, isliye doosre device (computer) par diye test phone
+     profile mein nahi dikhte the — cloud insert hota tha, fetch kabhi
+     nahi. Ab cloud rows local mein merge/cache hoti hain, dedupe
+     cloudId ya (label+net+mistakes+~2min time) se. */
+  function cloudRowToAttempt(r, userId) {
+    return { id: 'cloud-' + r.id, cloudId: r.id, userId: userId,
+      at: Date.parse(r.created_at) || Date.now(), examId: r.exam_id || '',
+      testLabel: r.test_label || 'Typing Test', durationMin: 0,
+      netWpm: +r.net_wpm || 0, grossWpm: +r.gross_wpm || 0,
+      accuracy: +r.accuracy || 0, examAcc: null, kdph: +r.kdph || 0,
+      qualified: !!r.qualified, weightedPoints: +r.mistakes || 0, cloud: true };
+  }
+  function mergeAttempts(local, cloudRows, userId) {
+    var out = (local || []).slice();
+    (cloudRows || []).forEach(function (r) {
+      var a = cloudRowToAttempt(r, userId);
+      var dup = out.some(function (x) {
+        return x.userId === userId && (x.cloudId === r.id || x.id === a.id ||
+          (x.testLabel === a.testLabel && Math.abs((x.at || 0) - a.at) < 120000 &&
+           Math.abs((+x.netWpm || 0) - a.netWpm) < 0.01 &&
+           Math.abs((+x.weightedPoints || 0) - a.weightedPoints) < 0.01));
+      });
+      if (!dup) out.push(a);
+    });
+    return out.sort(function (x, y) { return (x.at || 0) - (y.at || 0); }).slice(-500);
+  }
+
   var Store = {
     LS: LS, hash: hash, uid: uid, todayStr: todayStr,
     ownerEmail: ownerEmail,
@@ -239,7 +261,6 @@
     currentUser: currentUser,
 
     guestLogin: function () {
-      // Removed by developer decision: all features open after login only.
       return Promise.reject(new Error('Please create your free account or log in to use Nova Typing.'));
     },
     hasLocalAccounts: function () { return Object.keys(localUsers()).length > 0; },
@@ -260,9 +281,6 @@
           return sb.auth.signUp({ email: email, password: password, options: { data: { name: name } } }).then(function (r) {
             if (r.error) throw new Error(r.error.message);
             var id = r.data.user && r.data.user.id;
-            // Confirm-email is OFF on the live project, so signup returns an
-            // instant session. Only open the app when that session exists;
-            // a user record without a session still needs email confirmation.
             if (id && r.data.session) return sb.from('profiles').upsert({ id: id, name: name, email: email }).then(function () {
               var u = { id: id, name: name, email: email, guest: false, avatar: '' };
               claimGuestAttempts(id); setSession(u); Store.recordLogin(); return u;
@@ -312,7 +330,6 @@
       var redirectTo = global.location.origin + global.location.pathname + '#/reset-password';
       return loadSupabase().then(function (sb) {
         if (!sb) throw new Error('Password reset could not load. Check your internet connection and try again.');
-        // Generic outcome either way: never confirm/deny the account exists.
         return sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo })
           .then(function () { return { mode: 'email' }; })
           .catch(function () { return { mode: 'email' }; });
@@ -497,7 +514,13 @@
             user_id: sess.id, exam_id: attempt.examId, test_label: attempt.testLabel,
             net_wpm: attempt.netWpm, gross_wpm: attempt.grossWpm, accuracy: attempt.accuracy,
             kdph: attempt.kdph, qualified: attempt.qualified, mistakes: attempt.weightedPoints
-          }).then(function () {});
+          }).select('id').single().then(function (r) {
+            if (r && !r.error && r.data) {
+              var all2 = Store.attempts();
+              all2.forEach(function (x) { if (x.id === attempt.id) x.cloudId = r.data.id; });
+              LS.set('attempts', all2);
+            }
+          }).catch(function () {});
         });
       }
       return attempt;
@@ -507,6 +530,25 @@
       var all = Store.attempts();
       if (!sess) return [];
       return all.filter(function (a) { return a.userId === sess.id; });
+    },
+    /* Cloud se apne attempts laakar local mein merge karo (owner samet
+       sab users; RLS "attempts own" sirf apni rows deta hai).
+       Error par reject — UI message+retry dikhaye, silent empty nahi. */
+    fetchMyAttempts: function () {
+      var sess = currentUser();
+      if (!sess) return Promise.resolve([]);
+      if (!supabaseConfigured()) return Promise.resolve(Store.myAttempts());
+      return loadSupabase().then(function (sb) {
+        if (!sb) throw new Error('Cloud results could not load. Check internet and tap Retry.');
+        return sb.from('attempts').select('*').eq('user_id', sess.id)
+          .order('created_at', { ascending: false }).limit(200)
+          .then(function (r) {
+            if (r.error) throw new Error('Cloud results could not load. Tap Retry.');
+            var merged = mergeAttempts(Store.attempts(), r.data || [], sess.id);
+            LS.set('attempts', merged);
+            return Store.myAttempts();
+          });
+      });
     },
 
     /* ---------- aaj-ki test detail (analysis) ---------- */
@@ -863,6 +905,8 @@
       defaultSocialLinks: defaultSocialLinks,
       parseRecoveryParams: parseRecoveryParams,
       pruneDetailMap: pruneDetailMap,
+      mergeAttempts: mergeAttempts,
+      cloudRowToAttempt: cloudRowToAttempt,
       DETAIL_MAX_COUNT: DETAIL_MAX_COUNT,
       DETAIL_MAX_BYTES: DETAIL_MAX_BYTES
     };

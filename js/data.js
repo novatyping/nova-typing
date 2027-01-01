@@ -1,9 +1,4 @@
-/*
- * Nova Typing — data module (pure data + deterministic passage generation)
- * No DOM, no dependencies. Works in the browser as window.NovaData and
- * in Node via require(). All passage text is original, written for
- * typing practice in the style of Indian government exam passages.
- */
+/* Nova Typing — data module (pure data + deterministic passage generation) */
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -60,22 +55,13 @@
     return out;
   }
 
-  /*
-   * Build a passage from a sentence bank: shuffle deterministically,
-   * then take sentences until the target word count is reached.
-   * If the bank runs out, reshuffle with the continuing RNG stream
-   * (still deterministic) and keep going, avoiding an immediate repeat
-   * of the previous sentence.
-   */
+  /* Build a passage from a sentence bank: shuffle deterministically, */
   function buildFromBank(bank, seedStr, targetWords) {
     return buildFromBankEx(bank, seedStr, targetWords, null).text;
   }
 
-  /* Like buildFromBank, but sentences in `exclude` (object map) are used
-     only after every other bank sentence has been used, so the four
-     daily passages of one level do not repeat sentences on the same day
-     unless the bank is genuinely exhausted (very long targets). */
-  function buildFromBankEx(bank, seedStr, targetWords, exclude) {
+  /* Like buildFromBank, but sentences in `exclude` (object map) are used */
+  function buildFromBankEx(bank, seedStr, targetWords, exclude, prefer) {
     var target = Math.max(10, targetWords || 350);
     var rand = rngFor(seedStr);
     var parts = [];
@@ -87,8 +73,8 @@
       var order = shuffled(bank, rand);
       /* Fresh sentences first, excluded/already-used ones last. */
       order.sort(function (a, b) {
-        var ea = (exclude && exclude[a]) || used[a] ? 1 : 0;
-        var eb = (exclude && exclude[b]) || used[b] ? 1 : 0;
+        var ea = (exclude && exclude[a]) || used[a] ? 2 : (prefer && prefer[a] ? 0 : 1);
+        var eb = (exclude && exclude[b]) || used[b] ? 2 : (prefer && prefer[b] ? 0 : 1);
         return ea - eb;
       });
       for (var i = 0; i < order.length && total < target; i++) {
@@ -517,7 +503,19 @@
     'The examination centre (Govt. Boys Hr. Sec. School, Jawahar Nagar) reported candidates at 11:00 a.m.; gates closed at 12:40 p.m., twenty minutes before commencement.',
     'Exports of pharmaceuticals reached $27.85 billion, engineering goods $107.04 billion and petroleum products $84.16 billion during the financial year ending 31st March, 2024.',
     'The committee recommended: (a) digitisation of records (within 6 months), (b) training of 4,500 officials, (c) monthly audits and (d) grievance disposal within 21 working days.',
-    'With 28 states, 8 Union Territories, 22 scheduled languages and over 19,500 dialects, India exemplifies unity in diversity — a phrase aptly describing its civilisational character.'
+    'With 28 states, 8 Union Territories, 22 scheduled languages and over 19,500 dialects, India exemplifies unity in diversity — a phrase aptly describing its civilisational character.',
+    'The workshop, attended by 240 teachers from 36 districts, concluded on 14th September, 2026; participants received certificates, training material (printed and digital) and travel allowance.',
+    'According to the report (Chapter 7, page 112), enrolment rose by 8.4%, dropout declined to 2.1%, and average attendance improved from 81% to 87.5%.',
+    'The tender notice (No. 45/2026-27), published on 09.01.2027, invites bids for 12,500 computers, 3,200 printers and 850 servers for government offices.',
+    'At 6:30 a.m., nearly 4,500 candidates reported at the centre; however, only 3,972 appeared, while 528 remained absent for various reasons.',
+    'The scheme provides Rs. 6,000 annually in three instalments of Rs. 2,000 each, transferred directly to beneficiaries through the Direct Benefit Transfer system.',
+    'Prof. Sharma observed: "Accuracy without speed is incomplete; speed without accuracy, on the other hand, is merely a faster way of making mistakes."',
+    'Rainfall measured 1,184.6 mm. against a normal of 1,052.3 mm.; consequently, reservoir storage reached 91.2% of capacity by 30th September, 2026.',
+    'The examination, held in 2 shifts (9:00 a.m.-11:00 a.m. and 2:00 p.m.-4:00 p.m.), covered English (25), Reasoning (25), Mathematics (25) and Computer (25).',
+    'Exports of textiles ($16.92 billion), gems and jewellery ($32.71 billion) and chemicals ($29.48 billion) together contributed significantly to foreign exchange earnings during 2025-26.',
+    'The committee recommended that 75% of vacancies be filled through direct recruitment, 15% through promotion and the remaining 10% through deputation, as per rules.',
+    'Temperatures in the valley fell to minus 8.4 degrees Celsius; water pipes froze in 214 households, and electricity supply remained disrupted for nearly 11 hours.',
+    'Candidates must upload a photograph (20-50 kb.), signature (10-20 kb.) and certificates in PDF format before 11:59 p.m. on 28th February, 2027.'
   ];
 
   var HINDI_BANK = [
@@ -661,7 +659,7 @@
     'Interest rates were reduced by 25 basis points; consequently, the repo rate declined from 6.50% to 6.25%, with immediate effect from 7th February, 2026.',
     'The satellite, weighing approximately 2,250 kilograms, was placed into geostationary orbit at 36,000 kilometres; officials estimated its operational mission life at 12-15 years.',
     'Groundwater depletion, subsidised electricity and water-intensive cropping patterns together illustrate how individually rational decisions can collectively produce unsustainable environmental consequences for future generations.',
-    'The Border Security Force, raised on 1st December, 1965, guards more than 6,300 kilometres of international boundary across deserts, rivers, forests and snow-covered Himalayan terrain.',
+    'Border guarding forces, deployed across deserts, rivers, forests and snow-covered Himalayan terrain, protect more than 6,300 kilometres of international boundary in difficult conditions.',
     'Applicants belonging to Scheduled Castes, Scheduled Tribes and Other Backward Classes must submit certificates in the prescribed format, duly attested by a competent revenue authority.',
     'The cyclone, accompanied by wind speeds of 165-175 kilometres per hour, gusting to 195 kilometres per hour, made landfall near the coast at approximately 3:30 p.m.',
     'Rice production was estimated at 135.75 million tonnes, wheat at 112.74 million tonnes and pulses at 26.05 million tonnes during the agricultural year 2025-26.',
@@ -693,7 +691,7 @@
     'संविधान सभा ने 26 नवंबर, 1949 को संविधान को अंगीकृत किया था, किंतु यह 26 जनवरी, 1950 से संपूर्ण देश में प्रभावी हुआ।',
     'जनगणना के अनुसार साक्षरता दर 2001 में 64.83 प्रतिशत थी, जो 2011 में बढ़कर 74.04 प्रतिशत हो गई; फिर भी ग्रामीण और शहरी क्षेत्रों के मध्य पर्याप्त अंतर विद्यमान है।',
     'जिला प्रशासन ने निर्देश दिया है कि बाढ़ से पूर्व तटबंधों की मरम्मत, राहत सामग्री का भंडारण तथा नियंत्रण कक्षों की स्थापना 15 जून तक अनिवार्य रूप से पूर्ण कर ली जाए।',
-    'सीमा सुरक्षा बल की स्थापना 1 दिसंबर, 1965 को हुई थी; वर्तमान में यह बल रेगिस्तान, नदियों, वनों और हिमाच्छादित पर्वतीय क्षेत्रों में 6,300 किलोमीटर से अधिक सीमा की रक्षा करता है।',
+    'सीमा रक्षक बल रेगिस्तान, नदियों, वनों और हिमाच्छादित पर्वतीय क्षेत्रों में 6,300 किलोमीटर से अधिक अंतरराष्ट्रीय सीमा की रक्षा कठिन परिस्थितियों में करते हैं।',
     'आर्थिक सर्वेक्षण (2025-26) के अनुसार कृषि वृद्धि दर 3.5 प्रतिशत रही, जबकि विनिर्माण क्षेत्र में 6.8 प्रतिशत तथा सेवा क्षेत्र में लगभग 7.2 प्रतिशत की वृद्धि दर्ज की गई।',
     'अभ्यर्थियों को अंग्रेजी टंकण में 35 शब्द प्रति मिनट की गति प्राप्त करनी होगी, अर्थात 10,500 कुंजी दबाव प्रति घंटा, तथा त्रुटियाँ अनुमेय 5 प्रतिशत सीमा के भीतर रहनी चाहिए।',
     'भूजल दोहन वार्षिक पुनर्भरण योग्य संसाधनों का 60.08 प्रतिशत तक पहुँच चुका है; पंजाब, हरियाणा और राजस्थान में यह स्तर सुरक्षित सीमा से कहीं अधिक है।',
@@ -717,7 +715,6 @@
   var HINDI_MEDIUM = HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 12 && hindiSentenceWords(s) <= 17; });
   var HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
   if (HINDI_MEDIUM.length < 12) HINDI_MEDIUM = HINDI_BANK.slice();
-
 
   /* More pool depth (v1.8.16): four daily passages per level must not
      repeat sentences within the day, even at JKSSB/Hindi lengths. */
@@ -844,7 +841,6 @@
   HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
   HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
 
-
   /* Final pool depth for Hindi daily + JKSSB-length Easy (v1.8.16). */
   EASY.push(
     'The children of our village go to school together every morning.',
@@ -933,7 +929,6 @@
   HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
   HINDI_MEDIUM = HINDI_MEDIUM_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 12 && hindiSentenceWords(s) <= 17; }));
   HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
-
 
   var BANKS = {
     easy: EASY,
@@ -1134,13 +1129,7 @@
     }
   ];
 
-
-  /*
-   * dailyNews(dateStr) -> [3 items]
-   * Date-seeded rotation of the news-matter pool: every student sees the
-   * same 3 news passages on a date, and the selection changes daily
-   * automatically — no manual upload needed after deploy.
-   */
+  /* dailyNews(dateStr) -> [3 items] */
   function dailyNews(dateStr) {
     var rand = rngFor('daily-news:' + String(dateStr || ''));
     var pool = NEWS.slice();
@@ -1168,7 +1157,6 @@
     ],
     fallingLetters: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   };
-
 
   /* ------------------------------------------------------------------ */
   /* Exam Updates hub (v1.8.18) — vacancies / admit cards / results.    */
@@ -1254,114 +1242,223 @@
     date: '2026-12-30'
   };
 
-
   /* ------------------------------------------------------------------ */
-  /* Exam signature matter (v1.8.0)                                      */
-  /* Every exam folder carries its own signature sentences, woven into   */
-  /* every pre-existing test and every daily passage of that exam, so    */
-  /* the matter (and therefore the PDF) of one exam can never match      */
-  /* another exam's, even when the shared sentence bank overlaps.        */
+  /* Passage topics (v1.8.32, Dawar): har exam folder mein passages    */
+  /* ek jaise nahi hone chahiye. Pehle har passage ke start mein wahi  */
+  /* exam signature line thi ("The Border Security Force guards..."),  */
+  /* isliye sab same lagta tha. Ab har passage ek topic/genre se       */
+  /* shuru hota hai — news, story, biography, science, economy,        */
+  /* environment, sports, history, geography, technology, health,      */
+  /* education, agriculture, defence, culture — opening mein jagah/    */
+  /* naam seed se badalta hai, body mein topic se judi sentences pehle  */
+  /* aati hain, aur closing bhi har baar alag hoti hai.                */
   /* ------------------------------------------------------------------ */
 
-  var EXAM_SIGNATURES = {
-    'bsf-hcm': [
-      'The Border Security Force guards the international border in snow, desert, river and forest, and its ministerial staff keep every record ready for the nation.',
-      'A BSF Head Constable Ministerial must type border reports, duty rosters and leave applications with complete accuracy and without delay.'
-    ],
-    'crpf-hcm': [
-      'The Central Reserve Police Force is deployed across the country for internal security, elections and disaster relief whenever the nation calls.',
-      'A CRPF Head Constable Ministerial prepares deployment orders, movement details and company records where one missing word can change the whole meaning.'
-    ],
-    'jkssb-junior-assistant': [
-      'The Jammu and Kashmir Services Selection Board recruits Junior Assistants for government departments across the Union Territory, from Jammu to Kashmir and every district in between.',
-      'A JKSSB Junior Assistant prepares official files, noting, drafts and departmental records, and the type test carries twenty marks in the final merit list.'
-    ],
-    'cisf-hcm': [
-      'The Central Industrial Security Force protects airports, metro stations, power plants and other vital installations of the country.',
-      'A CISF Head Constable Ministerial maintains duty charts, gate passes and security registers for thousands of personnel every single day.'
-    ],
-    'itbp-hcm': [
-      'The Indo Tibetan Border Police guards the high Himalayan frontier where soldiers serve in extreme cold, thin air and difficult mountain terrain.',
-      'An ITBP Head Constable Ministerial types high altitude post reports, ration indents and medical evacuation records with steady and careful hands.'
-    ],
-    'ssb-hcm': [
-      'The Sashastra Seema Bal guards the open borders with Nepal and Bhutan and works closely with the people living in border villages.',
-      'An SSB Head Constable Ministerial prepares border village surveys, civic action reports and battalion correspondence in neat and correct language.'
-    ],
-    'delhi-police-hcm': [
-      'Delhi Police serves the national capital, handling law and order, traffic, women safety and the daily problems of millions of citizens.',
-      'A Delhi Police Head Constable Ministerial types daily diary entries, court files and district orders where speed and accuracy both matter equally.'
-    ],
-    'ssc-cgl': [
-      'The Staff Selection Commission conducts the Combined Graduate Level examination for posts in ministries, departments and offices across India.',
-      'An SSC CGL candidate appearing for the data entry speed test must copy official matter exactly as printed, letter by letter and number by number.'
-    ],
-    'ssc-chsl': [
-      'The SSC Combined Higher Secondary Level examination recruits lower division clerks, data entry operators and postal assistants for government offices.',
-      'An SSC CHSL typing candidate should practise formal letters, notices and office paragraphs until the fingers move without looking at the keyboard.'
-    ],
-    'dsssb': [
-      'The Delhi Subordinate Services Selection Board recruits staff for the Government of Delhi, its schools, hospitals and municipal bodies.',
-      'A DSSSB typing candidate prepares for office work in the capital, where files move quickly and every noting must be clear and correct.'
-    ],
-    'upsssc-junior-assistant': [
-      'The Uttar Pradesh Subordinate Services Selection Commission recruits junior assistants for departments and offices across the largest state of India.',
-      'A UPSSSC Junior Assistant types government orders, beneficiary lists and district reports for crores of citizens in a fair and transparent manner.'
-    ],
-    'kvs-nvs': [
-      'Kendriya Vidyalayas and Navodaya Vidyalayas provide quality school education to children of transferable employees and talented rural students.',
-      'A KVS and NVS office assistant prepares admission lists, examination schedules and service records for teachers and students throughout the academic year.'
-    ],
-    'haryana-high-court': [
-      'The Punjab and Haryana High Court at Chandigarh hears cases from two states and the union territory, upholding justice for every citizen.',
-      'A Haryana High Court clerk types case files, cause lists and court orders where a single wrong name or date can create serious confusion.'
-    ],
-    'bsf-hcm-hindi': [
-      'सीमा सुरक्षा बल देश की अंतरराष्ट्रीय सीमा की रक्षा बर्फ, रेगिस्तान, नदी और जंगल हर क्षेत्र में पूरी निष्ठा से करता है।',
-      'बीएसएफ मुख्य आरक्षी लिपिक को सीमा रिपोर्ट, ड्यूटी सूची और छुट्टी के आवेदन पूरी शुद्धता के साथ समय पर तैयार करने होते हैं।'
-    ],
-    'extra-tough': [
-      'Extra Tough matter, dated 30-12-2026, contains figures like 10,500 KDPH, percentages such as 5%, and references numbered 1,750, 9,000 and 35 WPM.',
-      'Only a champion typist can copy this dense passage, with its semicolons; brackets (round and square); and quotations, without losing rhythm or accuracy.'
-    ]
-  };
+  var PLACES = ['Srinagar','Jammu','Kupwara','Baramulla','Anantnag','Leh','Kargil','Jaipur','Lucknow','Patna','Indore','Nagpur','Kochi','Madurai','Guwahati','Shillong','Dehradun','Shimla','Amritsar','Ludhiana','Surat','Rajkot','Bhopal','Raipur','Ranchi','Bhubaneswar','Mysuru','Mangaluru','Varanasi','Prayagraj','Agra','Meerut','Kanpur','Gwalior','Udaipur','Jodhpur','Kota','Ajmer','Aligarh','Bareilly','Gorakhpur','Siliguri','Durgapur','Asansol','Warangal','Vijayawada','Salem','Kozhikode'];
+  var NAMES = ['Aarav','Meera','Kabir','Ananya','Rohan','Priya','Arjun','Sneha','Vikram','Kavita','Imran','Farah','Joseph','Maria','Gurpreet','Harleen','Nikhil','Divya','Sameer','Ritu','Manoj','Sunita','Rakesh','Pooja','Aditya','Neha','Sanjay','Rekha','Vivek','Shalini','Amit','Geeta','Rajesh','Anita','Kiran','Deepak','Seema','Ashok','Mamta','Naveen','Jyoti','Suraj','Preeti','Rahul','Nisha','Varun','Ishita','Mohd Arif'];
+  var HINDI_PLACES = ['श्रीनगर','जम्मू','कुपवाड़ा','बारामूला','जयपुर','लखनऊ','पटना','इंदौर','नागपुर','कोच्चि','गुवाहाटी','देहरादून','शिमला','अमृतसर','सूरत','भोपाल','रांची','मैसूर','वाराणसी','आगरा','कानपुर','उदयपुर','जोधपुर','अलीगढ़'];
+  var HINDI_NAMES = ['आरव','मीरा','कबीर','अनन्या','रोहन','प्रिया','अर्जुन','स्नेहा','विक्रम','कविता','इमरान','फ़राह','गुरप्रीत','हरलीन','निखिल','दिव्या','समीर','ऋतु','मनोज','सुनीता','राकेश','पूजा','आदित्य','नेहा'];
 
-  /* Level-appropriate signature variants: an Easy passage must not be
-     made hard by its own signature sentences. */
-  var SIGNATURE_VARIANTS = {
-    'extra-tough': {
-      medium: [
-        'This is the warm-up level of the Extra Tough folder, prepared for students who are building speed with clean accuracy.',
-        'Practise this matter calmly, keep your eyes on the passage, and move to the next level when your fingers feel ready.'
-      ],
-      hard: [
-        'This level of the Extra Tough folder contains longer and more complex sentences, with figures, percentages and formal vocabulary throughout the passage.',
-        'A champion typist copies such matter without losing rhythm, because every comma, capital letter and number has been placed deliberately.'
-      ]
-    },
-    'bsf-hcm-hindi': {
-      hindiEasy: [
-        'यह बीएसएफ हिंदी टंकण का सरल अभ्यास है।',
-        'रोज़ अभ्यास करने से गति बढ़ती है।'
-      ]
-    }
-  };
+  /* [genre, title, keywords, opening] — opening mein {P}=jagah {N}=naam */
+  var TOPICS = [
+    ['News','River Cleanup Drive','river water clean pollution environment','Residents of {P} joined a river cleanup drive early on Sunday, removing plastic waste from the banks before sunrise.'],
+    ['Story','The Night Train','train travel journey station','When the night train finally rolled into {P}, {N} clutched a small bag and searched the platform for a familiar face.'],
+    ['Biography','A Teacher Who Changed Lives','teacher education school students','{N} began teaching in a single-room school, yet within a decade the same classroom produced doctors, officers and artists.'],
+    ['Science','Satellites Above Us','science space satellite technology research','High above the clouds, Indian satellites quietly watch the weather, guide ships and carry lessons to classrooms in places like {P}.'],
+    ['Economy','Markets and Small Shops','market economy trade business employment','In the busy market of {P}, small shopkeepers say digital payments have changed the way customers buy daily goods.'],
+    ['Environment','Forests That Protect Us','forest tree environment wildlife nature','A forest is much more than a crowd of trees, because it shelters wildlife, stores rainwater and cleans the air above villages such as {P}.'],
+    ['Sports','The Final Over','sports game player team discipline','With six runs needed from the last over, the young captain of {P} asked his team to stay calm and trust their practice.'],
+    ['History','Letters from the Freedom Struggle','history freedom independence leaders heritage','Old letters preserved in the district archive at {P} reveal how ordinary families supported the freedom struggle with courage and sacrifice.'],
+    ['Geography','Mountains, Rivers and Plains','mountain river plain geography land','From snow-covered Himalayan peaks to fertile river plains near {P}, the geography of India shapes how people farm, travel and build homes.'],
+    ['Technology','A Phone in Every Pocket','mobile internet digital technology computer','A simple mobile phone has become a classroom, a bank and a market for millions of families across {P}.'],
+    ['Health','The Village Health Camp','health hospital doctor medicine disease','Doctors at the health camp in {P} examined children, measured blood pressure and explained why clean water prevents disease.'],
+    ['Education','Libraries Open Doors','library education reading books students','A quiet library can change a student future in {P}, because one good book often opens the door to many new ideas.'],
+    ['Agriculture','Seeds of a Good Harvest','farmer agriculture crop seeds irrigation','Before sowing this season, farmers near {P} tested their soil and chose seeds suited to the local rainfall.'],
+    ['Defence','Guardians in Difficult Terrain','defence soldier border security forces','In freezing winds and thin mountain air, soldiers on duty near {P} protect remote posts where even drinking water must be carried carefully.'],
+    ['Culture','Festivals of Many Colours','festival culture tradition music dance','Music, lamps and shared sweets filled the streets of {P} as families gathered to celebrate a festival of gratitude.'],
+    ['News','New Bridge Connects Villages','bridge road village transport development','The new bridge near {P} has cut a two-hour journey to twenty minutes, bringing schools and hospitals closer to remote villages.'],
+    ['Article','Why Clean Water Matters','water health clean river groundwater','Clean drinking water looks like a simple need, yet it decides the health, dignity and daily routine of every household in {P}.'],
+    ['Story','The Old Postman','postman letter village story patience','For thirty years, {N} carried letters through rain, snow and summer heat, knowing every lane and every family by name.'],
+    ['Biography','From Village School to Space','space science women education research','{N} studied under a kerosene lamp in a small village, but questions about the stars never grew dim with time.'],
+    ['Science','The Secret Life of Soil','soil agriculture science environment farmer','A handful of healthy soil contains countless living organisms that feed plants, hold moisture and protect crops from disease in fields around {P}.'],
+    ['Economy','Women Who Build Businesses','women business employment self help market','Members of a women self-help group in {P} now sell pickles, spices and woollen goods in markets across the state.'],
+    ['Environment','Saving Every Drop','water conservation groundwater rain','When wells began to dry in {P}, residents dug recharge pits and learned to treat rainwater as a shared treasure.'],
+    ['Sports','Morning Practice, Evening Glory','sports training discipline player health','Long before spectators arrive, young athletes in {P} begin training in the cold morning air with discipline and hope.'],
+    ['History','Monuments That Speak','history monument heritage culture','Weathered stones, carved pillars and silent courtyards near {P} still tell the story of rulers, artisans and travellers from centuries ago.'],
+    ['Geography','Life Along the Coast','coast sea fishing river geography','Fishing boats return before dawn along the coast near {P}, where tides, winds and seasons decide the rhythm of everyday life.'],
+    ['Technology','Robots in the Classroom','technology computer science education digital','In a government school at {P}, students assembled a small robot and learned that machines follow instructions with complete honesty.'],
+    ['Health','Food, Sleep and Strength','health food diet exercise sleep','Good health is built quietly through balanced food, regular exercise, clean habits and enough sleep, as doctors in {P} often remind families.'],
+    ['Education','Examinations Without Fear','examination students education study school','An examination should test understanding rather than fear, and honest preparation remains the surest way to face it calmly, as teachers in {P} remind students.'],
+    ['Agriculture','Drip by Drip','irrigation farmer water crop agriculture','Rows of vegetables near {P} now receive water drop by drop, saving both electricity and the farmer hard-earned money.'],
+    ['Defence','Disaster Relief in Uniform','disaster rescue forces flood relief','When floodwater entered homes at midnight near {P}, rescue teams reached the village with boats, ropes, food packets and medical help.'],
+    ['Culture','Hands That Weave Heritage','craft artisan handloom culture tradition','At a wooden loom in {P}, skilled hands turn coloured threads into shawls that carry the memory of generations.'],
+    ['News','A School Gets a New Library','school library students education news','Students of a government school in {P} received a new library this week, complete with newspapers, maps and examination guides.'],
+    ['Article','Cities Need Green Spaces','city urban park tree pollution','A growing city needs parks as much as roads, because green spaces cool the air and give children room to breathe in crowded localities of {P}.'],
+    ['Story','The Seed Keeper','seed farmer story village agriculture','{N} kept seeds from every harvest in clay pots, believing that a village which saves its seeds saves its future.'],
+    ['Biography','The Doctor of the Hills','doctor health village hospital service','Dr. {N} walked from village to village in the hills, treating patients who could not afford a journey to the city.'],
+    ['Science','Weather Warnings Save Lives','weather climate science disaster warning','Accurate weather warnings, sent hours before a storm, allow families around {P} to move cattle, secure boats and reach safe shelters.'],
+    ['Economy','Railways Move a Nation','railway transport economy travel trade','Every day, trains carry students, workers, traders and families across India, linking small stations such as {P} with great metropolitan cities.'],
+    ['Environment','Birds Return to the Wetland','wetland bird wildlife environment nature','After years of silence, migratory birds have returned to the wetland near {P}, signalling cleaner water and recovering reeds.'],
+    ['Article','Honest Work, Quiet Dignity','labour work dignity employment society','The dignity of labour does not depend on uniform or salary, because every honest occupation sustains society, whether in {P} or in a metropolitan city.'],
+    ['Story','A Letter Never Sent','letter family story memory','Inside an old wooden box, {N} found a letter written many years ago but never posted to the person it addressed.'],
+    ['News','Farmers Learn New Methods','farmer agriculture training crop science','Agricultural scientists visiting {P} advised farmers to test soil, rotate crops and use fertiliser only in balanced quantities.'],
+    ['History','The Making of the Constitution','constitution history democracy rights','The making of the Indian Constitution was an act of faith by a diverse people determined to govern themselves justly and protect citizens in {P} and beyond.'],
+    ['Geography','Deserts and Their People','desert geography water village climate','Life in a desert teaches careful use of every drop of water, every patch of shade and every season of rain, as families near {P} have learned.'],
+    ['Technology','Digital India in a Village','digital internet village banking services','At a small service centre in {P}, villagers now pay bills, apply for certificates and consult doctors through a screen.'],
+    ['Health','Yoga for Body and Mind','yoga health exercise mind body','Yoga, practised with patience and correct breathing, improves flexibility, reduces stress and brings harmony between body and mind, which is why groups gather in parks across {P}.'],
+    ['Culture','Songs of the Harvest','music festival harvest culture village','Harvest songs rise from the fields near {P} at dusk, carrying stories of rain, labour, gratitude and hope for the coming year.'],
+    ['Sports','A Team Beyond the Trophy','team sports discipline victory defeat','A trophy may shine for a season, but the discipline learned in team sports remains with a player for life, as former players in {P} tell young trainees.'],
+    ['Article','Books in the Age of Screens','book reading library technology students','Even in the age of bright screens, a printed book invites slow reading, deep thought and a conversation across generations, even for students in {P}.']
+  ];
 
-  function examSignature(examId, levelKey) {
-    var variants = SIGNATURE_VARIANTS[examId];
-    if (variants && levelKey && variants[levelKey]) return variants[levelKey];
-    return EXAM_SIGNATURES[examId] || [
-      'This passage has been prepared specially for the ' + String(examId || 'typing') + ' examination folder of Nova Typing.',
-      'Every aspirant of this examination should practise this matter daily with full concentration and honest effort.'
-    ];
+  var HINDI_TOPICS = [
+    ['समाचार','नदी सफाई अभियान','नदी जल स्वच्छ प्रदूषण','{P} के निवासियों ने रविवार की सुबह नदी किनारे सफाई अभियान चलाकर प्लास्टिक कचरा हटाया।'],
+    ['कहानी','रात की ट्रेन','रेल यात्रा स्टेशन','रात की ट्रेन जब {P} स्टेशन पर रुकी तो {N} छोटे से थैले के साथ परिचित चेहरे को खोजने लगे।'],
+    ['जीवनी','शिक्षक का जीवन','शिक्षक शिक्षा विद्यार्थी विद्यालय','{N} ने एक छोटे से विद्यालय से अध्यापन शुरू किया, किंतु उनके विद्यार्थी आगे चलकर चिकित्सक, अधिकारी और कलाकार बने।'],
+    ['विज्ञान','उपग्रहों की दुनिया','विज्ञान अंतरिक्ष उपग्रह तकनीक','बादलों से बहुत ऊपर भारतीय उपग्रह मौसम देखते हैं, जहाजों को मार्ग दिखाते हैं और शिक्षा {P} जैसे दूर के गाँवों तक पहुँचाते हैं।'],
+    ['अर्थव्यवस्था','बाज़ार की रौनक','बाज़ार व्यापार रोजगार अर्थ','{P} के व्यस्त बाज़ार में छोटे दुकानदार कहते हैं कि डिजिटल भुगतान ने ग्राहकों की आदत बदल दी है।'],
+    ['पर्यावरण','वन हमारी रक्षा करते हैं','वन पेड़ पर्यावरण वन्य','वन केवल पेड़ों का समूह नहीं है, क्योंकि वह {P} के आसपास वन्य जीवों को आश्रय, वर्षा जल को संग्रह और वायु को शुद्धता देता है।'],
+    ['खेल','अंतिम ओवर का रोमांच','खेल खिलाड़ी टीम अनुशासन','अंतिम ओवर में छह रन चाहिए थे, तभी {P} के युवा कप्तान ने अपनी टीम से शांत रहने को कहा।'],
+    ['इतिहास','स्वतंत्रता की चिट्ठियाँ','इतिहास स्वतंत्रता नेता विरासत','{P} के जिला अभिलेखागार में रखी पुरानी चिट्ठियाँ बताती हैं कि साधारण परिवारों ने स्वतंत्रता संग्राम में कितना साहस दिखाया था।'],
+    ['भूगोल','पर्वत नदी और मैदान','पर्वत नदी मैदान भूगोल','बर्फ से ढके हिमालय से लेकर उपजाऊ नदी मैदानों तक, भारत का भूगोल लोगों के जीवन को आकार देता है, चाहे {P} हो या समुद्र किनारे का गाँव।'],
+    ['तकनीक','हर जेब में फोन','मोबाइल इंटरनेट डिजिटल तकनीक','एक साधारण मोबाइल फोन {P} के लाखों परिवारों के लिए विद्यालय, बैंक और बाज़ार बन गया है।'],
+    ['स्वास्थ्य','गाँव में स्वास्थ्य शिविर','स्वास्थ्य अस्पताल चिकित्सक रोग','{P} के स्वास्थ्य शिविर में चिकित्सकों ने बच्चों की जाँच की और स्वच्छ जल का महत्व समझाया।'],
+    ['शिक्षा','पुस्तकालय के द्वार','पुस्तकालय शिक्षा पुस्तक विद्यार्थी','{P} में शांत पुस्तकालय विद्यार्थी का भविष्य बदल सकता है, क्योंकि एक अच्छी पुस्तक अनेक नए विचारों का द्वार खोलती है।'],
+    ['कृषि','अच्छी फसल के बीज','किसान कृषि फसल बीज सिंचाई','इस मौसम की बुवाई से पहले {P} के किसानों ने मिट्टी की जाँच कर स्थानीय वर्षा के अनुकूल बीज चुने।'],
+    ['रक्षा','कठिन क्षेत्र के रक्षक','सैनिक सीमा सुरक्षा बल','ठंडी हवाओं और ऊँचे पर्वतों के बीच {P} के पास तैनात सैनिक उन चौकियों की रक्षा करते हैं जहाँ पानी भी सावधानी से पहुँचाया जाता है।'],
+    ['संस्कृति','रंगों का त्योहार','त्योहार संस्कृति संगीत परंपरा','संगीत, दीपों और मिठाइयों से {P} की गलियाँ भर गईं, जब परिवार कृतज्ञता का त्योहार मनाने एकत्र हुए।'],
+    ['समाचार','नया पुल, नई राह','पुल सड़क गाँव परिवहन','{P} के पास बने नए पुल ने दो घंटे की यात्रा बीस मिनट की कर दी है।'],
+    ['लेख','स्वच्छ जल क्यों आवश्यक है','जल स्वास्थ्य स्वच्छ भूजल','स्वच्छ पेयजल साधारण आवश्यकता लगता है, किंतु वही {P} के हर परिवार के स्वास्थ्य और सम्मान का आधार है।'],
+    ['कहानी','पुराना डाकिया','डाकिया पत्र गाँव कहानी','तीस वर्षों तक {N} वर्षा, बर्फ और गर्मी में पत्र पहुँचाते रहे और हर गली को नाम से जानते थे।'],
+    ['जीवनी','गाँव से अंतरिक्ष तक','अंतरिक्ष विज्ञान महिला शिक्षा','{N} की पढ़ाई छोटे गाँव में दीपक की रोशनी में हुई, किंतु तारों के बारे में प्रश्न कभी मंद नहीं पड़े।'],
+    ['विज्ञान','मिट्टी का रहस्य','मिट्टी कृषि विज्ञान पर्यावरण','स्वस्थ मिट्टी की एक मुट्ठी में असंख्य जीव रहते हैं जो {P} के खेतों में पौधों को भोजन और नमी देते हैं।'],
+    ['अर्थव्यवस्था','महिलाओं का उद्यम','महिला व्यवसाय रोजगार बाज़ार','{P} के महिला स्वयं सहायता समूह की सदस्य अब अचार, मसाले और ऊनी वस्तुएँ दूर के बाज़ारों में बेचती हैं।'],
+    ['पर्यावरण','हर बूँद बचाएँ','जल संरक्षण भूजल वर्षा','जब {P} में कुएँ सूखने लगे तो निवासियों ने वर्षा जल संचय के गड्ढे खोदे और जल को साझा संपत्ति समझा।'],
+    ['खेल','सुबह का अभ्यास','खेल अभ्यास अनुशासन खिलाड़ी','दर्शकों के आने से बहुत पहले {P} के युवा खिलाड़ी ठंडी सुबह में अनुशासन और आशा के साथ अभ्यास शुरू करते हैं।'],
+    ['संस्कृति','हाथों की विरासत','शिल्प कारीगर हथकरघा संस्कृति','{P} के लकड़ी के करघे पर कुशल हाथ रंगीन धागों को ऐसी शॉल में बदलते हैं जिनमें पीढ़ियों की स्मृति बसती है।'],
+    ['समाचार','विद्यालय को नया पुस्तकालय','विद्यालय पुस्तकालय विद्यार्थी शिक्षा','{P} के सरकारी विद्यालय के विद्यार्थियों को इस सप्ताह समाचार पत्रों, मानचित्रों और परीक्षा मार्गदर्शिकाओं से भरा नया पुस्तकालय मिला।'],
+    ['लेख','शहरों को हरियाली चाहिए','शहर उद्यान पेड़ प्रदूषण','बढ़ते शहर को सड़कों के साथ उद्यान भी चाहिए, क्योंकि हरियाली वायु को ठंडा करती है और बच्चों को साँस लेने का स्थान देती है, विशेषकर {P} जैसे शहरों में।'],
+    ['कहानी','बीज रखने वाला किसान','बीज किसान कहानी गाँव','{N} हर फसल के बीज मिट्टी के घड़ों में रखते थे, क्योंकि उनका विश्वास था कि बीज बचाने वाला गाँव अपना भविष्य बचाता है।'],
+    ['स्वास्थ्य','भोजन नींद और शक्ति','स्वास्थ्य भोजन व्यायाम नींद','अच्छा स्वास्थ्य संतुलित भोजन, नियमित व्यायाम, स्वच्छ आदतों और पर्याप्त नींद से धीरे धीरे बनता है, {P} के परिवारों में भी।'],
+    ['कृषि','बूँद बूँद सिंचाई','सिंचाई किसान जल फसल','{P} के पास सब्जियों की क्यारियों को अब बूँद बूँद जल मिलता है, जिससे बिजली और किसान का धन दोनों बचते हैं।'],
+    ['रक्षा','आपदा में सहायता','आपदा बचाव बाढ़ सहायता','आधी रात को {P} के पास बाढ़ का पानी घरों में घुसा तो बचाव दल नावों, रस्सियों, भोजन और चिकित्सा सहायता के साथ गाँव पहुँचा।'],
+    ['इतिहास','संविधान का निर्माण','संविधान इतिहास लोकतंत्र अधिकार','भारतीय संविधान का निर्माण विविध लोगों का वह संकल्प था जिसमें उन्होंने न्यायपूर्ण ढंग से स्वयं शासन करने का निर्णय लिया, जिसका सम्मान {P} में भी उतना ही है।'],
+    ['तकनीक','गाँव में डिजिटल भारत','डिजिटल इंटरनेट गाँव बैंक','{P} के छोटे सेवा केंद्र पर ग्रामीण अब बिल भरते हैं, प्रमाण पत्र के लिए आवेदन करते हैं और चिकित्सक से परामर्श लेते हैं।']
+  ];
+
+  var CLOSINGS = [
+    'Such efforts remind us that steady work, honest records and public cooperation can change everyday life for the better.',
+    'In the end, progress belongs to people who learn patiently, work sincerely and never lose faith in their own effort.',
+    'The lesson is simple and lasting: small duties performed honestly every day build a stronger family, village and nation.',
+    'When citizens, officials and young students move together, even difficult problems begin to find practical and lasting solutions.',
+    'This is why awareness, discipline and compassion must travel together in every programme meant for the common people.',
+    'A society grows truly when opportunity reaches the last person and dignity is protected in every home and workplace.',
+    'The future will reward those who combine knowledge with character, and speed with accuracy, in whatever work they choose.',
+    'Behind every success story there are quiet hours of practice, patience and sacrifice that few people ever get to see.',
+    'Development is not only roads and buildings; it is also trust, education, health and hope in ordinary households.',
+    'If each person protects one public asset and helps one neighbour, the whole locality begins to change from within.',
+    'Honest effort may appear slow in the beginning, yet it creates results that shortcuts and excuses can never produce.',
+    'The story therefore ends with a promise: keep learning, keep serving, and keep moving forward one honest step daily.'
+  ];
+  var HINDI_CLOSINGS = [
+    'ऐसे प्रयास याद दिलाते हैं कि नियमित परिश्रम, ईमानदार अभिलेख और जन सहयोग से दैनिक जीवन बेहतर बन सकता है।',
+    'अंत में प्रगति उन्हीं की होती है जो धैर्य से सीखते हैं, निष्ठा से कार्य करते हैं और अपने प्रयास पर विश्वास रखते हैं।',
+    'संदेश सरल और स्थायी है कि प्रतिदिन ईमानदारी से किए गए छोटे कर्तव्य परिवार, गाँव और राष्ट्र को मजबूत बनाते हैं।',
+    'जब नागरिक, अधिकारी और युवा विद्यार्थी साथ चलते हैं तो कठिन समस्याओं के भी व्यावहारिक समाधान निकलने लगते हैं।',
+    'समाज तभी आगे बढ़ता है जब अवसर अंतिम व्यक्ति तक पहुँचे और हर घर में सम्मान की रक्षा हो।',
+    'हर सफलता के पीछे अभ्यास, धैर्य और त्याग के वे शांत घंटे होते हैं जिन्हें बहुत कम लोग देख पाते हैं।',
+    'विकास केवल सड़कें और भवन नहीं है; वह साधारण परिवारों में विश्वास, शिक्षा, स्वास्थ्य और आशा भी है।',
+    'कहानी का अंत इसी संकल्प से होता है कि सीखते रहो, सेवा करते रहो और प्रतिदिन एक ईमानदार कदम आगे बढ़ो।'
+  ];
+  /* Hard/Extra Tough detail sentence: figures, dates, punctuation. */
+  var HARD_DETAILS = [
+    'Officials said the programme, reviewed on {D}, covered {F} districts and reached nearly {G} lakh families during the year.',
+    'According to the report, participation rose by {G}% in one year; {F} centres reported improvement, while a few still required urgent support.',
+    'The committee, meeting on {D}, recommended {F} practical steps: better records, monthly inspection, public feedback and time-bound completion of pending work.',
+    'Records show that {F} villages adopted the practice first, and their experience, documented since {D}, now guides neighbouring districts as well.',
+    'Experts cautioned that results would take time; nevertheless, {G}% of respondents reported visible change within the first six months itself.',
+    'The survey covered {F} households across rural and urban areas, and its findings, released on {D}, surprised even experienced administrators.',
+    'Funding of Rs. {F} crore was approved in phases, subject to audit, utilisation certificates and independent verification of outcomes on the ground.',
+    'Trainers completed {F} sessions before {D}, emphasising accuracy, punctuality and respectful conduct while dealing with citizens at every level.',
+    'Data from {F} institutions indicate a steady improvement of {G}%, although regional disparities between districts remain a matter of serious concern.',
+    'The initiative, launched on {D}, combines technology with local participation; consequently, complaints declined by {G}% within the first year of implementation.'
+  ];
+  var HINDI_HARD_DETAILS = [
+    'अधिकारियों के अनुसार {D} को हुई समीक्षा में बताया गया कि कार्यक्रम {F} जिलों तक पहुँचा और लगभग {G} लाख परिवार लाभान्वित हुए।',
+    'प्रतिवेदन के अनुसार एक वर्ष में भागीदारी {G} प्रतिशत बढ़ी; {F} केंद्रों में सुधार दर्ज हुआ, किंतु कुछ केंद्रों को अभी भी तत्काल सहायता आवश्यक है।',
+    '{D} को हुई बैठक में समिति ने {F} व्यावहारिक सुझाव दिए: बेहतर अभिलेख, मासिक निरीक्षण, जन प्रतिक्रिया और समयबद्ध कार्य पूर्णता।',
+    'अभिलेख बताते हैं कि {F} गाँवों ने यह पद्धति पहले अपनाई और {D} से दर्ज उनका अनुभव अब पड़ोसी जिलों का मार्गदर्शन करता है।',
+    'विशेषज्ञों ने चेतावनी दी कि परिणामों में समय लगेगा; फिर भी {G} प्रतिशत उत्तरदाताओं ने पहले छह महीनों में ही स्पष्ट परिवर्तन बताया।',
+    'सर्वेक्षण में ग्रामीण और शहरी क्षेत्रों के {F} परिवार सम्मिलित थे तथा {D} को जारी निष्कर्षों ने अनुभवी प्रशासकों को भी आश्चर्यचकित किया।'
+  ];
+  var DETAIL_DATES = ['3rd March, 2026','15th June, 2026','24th December, 2026','5th January, 2027','12th August, 2026','2nd October, 2026','18th November, 2026','7th February, 2027'];
+  var HINDI_DETAIL_DATES = ['3 मार्च, 2026','15 जून, 2026','24 दिसंबर, 2026','5 जनवरी, 2027','12 अगस्त, 2026','2 अक्टूबर, 2026','18 नवंबर, 2026','7 फरवरी, 2027'];
+
+  function fillSlots(text, combo, idx, hindi) {
+    var places = hindi ? HINDI_PLACES : PLACES;
+    var names = hindi ? HINDI_NAMES : NAMES;
+    var variant = Math.floor(combo / (hindi ? HINDI_TOPICS.length : TOPICS.length));
+    var place = places[((idx + variant * 7) % places.length + places.length) % places.length];
+    var name = names[((idx + variant * 11) % names.length + names.length) % names.length];
+    return text.replace('{P}', place).replace('{N}', name);
   }
 
-  /* Weave the exam signature into generated matter: first sentence at the
-     start, second sentence at the end, so the full text is unique to the
-     exam while the body still gives realistic exam-style practice. */
-  function withSignature(examId, body, levelKey) {
-    var sig = examSignature(examId, levelKey);
-    return sig[0] + ' ' + body + ' ' + sig[1];
+  /* Topic for a combo number: consecutive combos = consecutive topics,
+     jagah/naam variant badalne se opening line repeat nahi hoti. */
+  function topicAt(combo, hindi) {
+    var list = hindi ? HINDI_TOPICS : TOPICS;
+    var idx = ((combo % list.length) + list.length) % list.length;
+    var t = list[idx];
+    return {
+      idx: idx, genre: t[0], title: t[1], keywords: t[2].split(' '),
+      opening: fillSlots(t[3], combo, idx, hindi), hindi: !!hindi
+    };
+  }
+
+  /* Topic se judi bank sentences (seed se 6 chuni hui) body ke start mein. */
+  function topicPrefer(bank, topic, seed) {
+    var rel = bank.filter(function (sent) {
+      var low = sent.toLowerCase();
+      return topic.keywords.some(function (k) { return low.indexOf(k) >= 0; });
+    });
+    rel.sort(function (a, b) { return hashSeed(seed + a) - hashSeed(seed + b); });
+    var out = {};
+    rel.slice(0, 6).forEach(function (sent) { out[sent] = true; });
+    return out;
+  }
+
+  function hardDetail(combo, hindi) {
+    var list = hindi ? HINDI_HARD_DETAILS : HARD_DETAILS;
+    var dates = hindi ? HINDI_DETAIL_DATES : DETAIL_DATES;
+    var t = list[((combo * 3) % list.length + list.length) % list.length];
+    return t.replace('{D}', dates[((combo * 5) % dates.length + dates.length) % dates.length])
+      .replace('{F}', String(12 + ((combo * 37) % 480)))
+      .replace('{G}', String((18 + ((combo * 13) % 640)) / 10));
+  }
+
+  /* Opening + (Hard detail) + body + varied closing. */
+  function wrapTopic(topic, body, levelKey, combo) {
+    var hindi = topic.hindi;
+    if (levelKey === 'hindiEasy') {
+      var places = HINDI_PLACES;
+      var place = places[((topic.idx + Math.floor(combo / HINDI_TOPICS.length) * 7) % places.length + places.length) % places.length];
+      var easyClosings = ['रोज़ अभ्यास से गति बढ़ती है।', 'शुद्धता पहले, गति बाद में आएगी।',
+        'धीरे धीरे अभ्यास सफलता देता है।', 'रोज़ थोड़ा अभ्यास बहुत काम आता है।',
+        'मन लगाकर अभ्यास करना चाहिए।', 'गलती कम करना ही असली गति है।'];
+      return 'आज ' + place + ' में विषय है: ' + topic.title + '। ' + body + ' ' +
+        easyClosings[((combo * 5) % easyClosings.length + easyClosings.length) % easyClosings.length];
+    }
+    var head = topic.opening;
+    if (levelKey === 'hard' || levelKey === 'hindiHard') head += ' ' + hardDetail(combo, hindi);
+    if (levelKey === 'extraTough') head += ' ' + hardDetail(combo, false) + ' ' + hardDetail(combo + 7, false);
+    var closings = hindi ? HINDI_CLOSINGS : CLOSINGS;
+    var closing = closings[((combo * 5) % closings.length + closings.length) % closings.length];
+    return head + ' ' + body + ' ' + closing;
+  }
+
+  function examIndex(examId) {
+    for (var i = 0; i < EXAMS.length; i++) if (EXAMS[i].id === examId) return i;
+    return 17;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1433,8 +1530,7 @@
     return true;
   }
 
-  /* Distance outside the band, for picking the closest candidate if no
-     seed variant lands inside (should not happen with current banks). */
+  /* Distance outside the band, for picking the closest candidate if no */
   function bandDistance(m, band) {
     if (!band) return 0;
     var d = 0;
@@ -1451,18 +1547,13 @@
     return d;
   }
 
-  /*
-   * buildLevelPassage(bank, seed, targetWords, levelKey, opts)
-   * opts: { exclude: {sentence:true}, wrap: function(body)->finalText }
-   * Tries deterministic seed variants until the final text passes the
-   * level band. Returns { text (final), body, used, metrics }.
-   */
+  /* buildLevelPassage(bank, seed, targetWords, levelKey, opts) */
   function buildLevelPassage(bank, seed, targetWords, levelKey, opts) {
     opts = opts || {};
     var band = LEVEL_BANDS[levelKey];
     var best = null;
     for (var k = 0; k < 60; k++) {
-      var built = buildFromBankEx(bank, seed + (k ? ':try' + k : ''), targetWords, opts.exclude || null);
+      var built = buildFromBankEx(bank, seed + (k ? ':try' + k : ''), targetWords, opts.exclude || null, opts.prefer || null);
       var finalText = opts.wrap ? opts.wrap(built.text) : built.text;
       var m = difficultyMetrics(finalText);
       var cand = { text: finalText, body: built.text, used: built.used, metrics: m };
@@ -1473,9 +1564,7 @@
     return best;
   }
 
-  /* Which difficulty a numbered exam-folder test is. Single source of
-     truth: passageFor() builds exactly this level, and the app labels
-     tests with this same function (JKSSB previously mismatched). */
+  /* Which difficulty a numbered exam-folder test is. Single source of */
   function difficultyForTest(examId, testNo) {
     var n = parseInt(testNo, 10);
     if (!isFinite(n) || n < 1) n = 1;
@@ -1486,23 +1575,35 @@
     return n % 5 === 0 ? 'Hard' : 'Medium';
   }
 
-
   /* ------------------------------------------------------------------ */
   /* Passage generation (public)                                         */
   /* ------------------------------------------------------------------ */
 
-  /*
-   * passageBySeed(seedStr, level, targetWords) -> string
-   * Deterministic generated passage. level: 'easy' | 'medium' | 'hard' |
-   * 'extraTough' (also accepts 'hindi'). Unknown levels fall back to
-   * 'medium'. The result reaches at least targetWords (default 350) and
-   * overshoots by less than one sentence.
-   */
-  function passageBySeed(seedStr, level, targetWords) {
+  /* passageBySeed(seedStr, level, targetWords) -> string */
+  var HINT_TOPICS = { court: 41, parliament: 41, constitution: 41, governance: 41,
+    economy: 4, banking: 4, education: 11, health: 10, agriculture: 12,
+    science: 3, technology: 9, defence: 13, transport: 36, social: 38,
+    ssc: 27, bsf: 27, steno: 27 };
+  function passageBySeed(seedStr, level, targetWords, topicHint) {
     var bank = BANKS[level] || MEDIUM;
     var levelKey = BANKS[level] ? level : 'medium';
-    return buildLevelPassage(bank, 'seed:' + String(seedStr) + ':' + String(level),
-      targetWords || 350, levelKey).text;
+    var hindi = levelKey.indexOf('hindi') === 0;
+    var combo = hashSeed(String(seedStr)) % 100000;
+    if (topicHint) {
+      var hint = String(topicHint).toLowerCase();
+      for (var key in HINT_TOPICS) {
+        if (hint.indexOf(key) >= 0) { combo = HINT_TOPICS[key] + Math.floor(combo / 48) * 48; break; }
+      }
+    }
+    var topic = topicAt(combo, hindi);
+    var seed = 'seed:' + String(seedStr) + ':' + String(level);
+    /* Opening/closing ke shabd target ke andar hi rakho (steno length). */
+    var wrapWords = levelKey === 'extraTough' ? 75 : (levelKey === 'hard' || levelKey === 'hindiHard') ? 55 : 35;
+    var bodyTarget = Math.max(60, (targetWords || 350) - wrapWords);
+    return buildLevelPassage(bank, seed, bodyTarget, levelKey, {
+      prefer: topicPrefer(bank, topic, seed),
+      wrap: function (body) { return wrapTopic(topic, body, levelKey, combo); }
+    }).text;
   }
 
   var DEFENCE_IDS = {
@@ -1510,14 +1611,7 @@
     'ssb-hcm': true, 'delhi-police-hcm': true
   };
 
-  /*
-   * passageFor(examId, testNo) -> string
-   * Deterministic numbered-test passage: the same exam + test number
-   * always yields exactly the same text, for every user.
-   * English passages are ~330-420 words; the Hindi exam returns a
-   * Devanagari passage of ~280-340 words. Extra Tough uses the dense
-   * punctuation/number bank; defence exams mix medium and hard matter.
-   */
+  /* passageFor(examId, testNo) -> string */
   function passageFor(examId, testNo) {
     var exam = getExam(examId);
     var n = parseInt(testNo, 10);
@@ -1529,82 +1623,79 @@
       /* Hindi folder: Medium/Hard are truly graded Hindi pools. */
       bank = difficulty === 'Hard' ? HINDI_HARD : HINDI_MEDIUM;
       levelKey = difficulty === 'Hard' ? 'hindiHard' : 'hindiMedium';
-      target = 305;
+      target = difficulty === 'Hard' ? 275 : 300;
     } else if (examId === 'extra-tough') {
-      bank = EXTRA_TOUGH; levelKey = 'extraTough'; target = 365;
+      bank = EXTRA_TOUGH; levelKey = 'extraTough'; target = 330;
     } else if (exam && exam.passageWords) {
       /* JKSSB JA: 550-word passage; signature adds ~55 words on top. */
       bank = difficulty === 'Hard' ? HARD : MEDIUM;
       levelKey = difficulty === 'Hard' ? 'hard' : 'medium';
-      target = exam.passageWords - 55;
+      target = exam.passageWords - (difficulty === 'Hard' ? 85 : 60);
     } else {
-      /* Medium tests are pure MEDIUM bank, Hard tests pure HARD bank —
-         previously defence "Medium" was a medium+hard mix almost as
-         difficult as Hard, so the label meant little. */
+      /* Medium tests are pure MEDIUM bank, Hard tests pure HARD bank — */
       bank = difficulty === 'Hard' ? HARD : MEDIUM;
       levelKey = difficulty === 'Hard' ? 'hard' : 'medium';
-      target = 360;
+      target = difficulty === 'Hard' ? 340 : 365;
     }
-    /* Exam signature guarantees this test's matter/PDF never matches
-       another exam's test with the same number; band is checked on the
-       final signed text. */
+    /* Topic rotation: har test ka topic/opening alag, har exam ka
+       offset alag — kisi do passage ki pehli line same nahi. */
+    var hindi = levelKey.indexOf('hindi') === 0;
+    var combo = examIndex(examId) * 61 + (n - 1);
+    var topic = topicAt(combo, hindi);
     return buildLevelPassage(bank, seed, target, levelKey, {
-      wrap: function (body) { return withSignature(examId, body, levelKey); }
+      prefer: topicPrefer(bank, topic, seed),
+      wrap: function (body) { return wrapTopic(topic, body, levelKey, combo); }
     }).text;
   }
 
-  var DAILY_TITLES = {
-    easy: ['Morning Reading', 'Simple Living', 'Our Village', 'Good Habits', 'Nature Around Us', 'School Days'],
-    medium: ['India Today', 'Education and Society', 'Science and Progress', 'Environment Matters', 'Economy and People', 'Culture and Heritage'],
-    hard: ['Governance and Policy', 'Development Challenges', 'Constitutional Values', 'Sustainable Future', 'Administration and Reform', 'Society in Transition']
-  };
+  /* Folder list mein test ka topic dikhane ke liye (passageFor jaisa hi). */
+  function testTopic(examId, testNo) {
+    var exam = getExam(examId);
+    var n = parseInt(testNo, 10);
+    if (!isFinite(n) || n < 1) n = 1;
+    var hindi = !!(exam && exam.languages.length === 1 && exam.languages[0] === 'hi');
+    var t = topicAt(examIndex(examId) * 61 + (n - 1), hindi);
+    return { genre: t.genre, title: t.title };
+  }
 
-  /*
-   * dailyPassages(dateStr) -> { easy: [4], medium: [4], hard: [4] }
-   * dateStr is 'YYYY-MM-DD'. Deterministic by date, so every user sees
-   * the same daily passages. Each item: {id, title, level, text, words}.
-   */
-  /*
-   * dailyPassages(dateStr, examId?) -> { easy: [4], medium: [4], hard: [4] }
-   * With an examId, the seed AND the exam signature both change, so the
-   * daily matter differs for every exam and for every date. Without an
-   * examId it returns the general daily set (backward compatible).
-   */
+  /* dailyPassages(dateStr) -> { easy: [4], medium: [4], hard: [4] } */
+  /* dailyPassages(dateStr, examId?) -> { easy: [4], medium: [4], hard: [4] } */
   function dailyPassages(dateStr, examId) {
     var date = String(dateStr || '');
     var exam = examId ? getExam(examId) : null;
     var levels = [
       { level: 'easy', target: 200 },
       { level: 'medium', target: 300 },
-      { level: 'hard', target: 350 }
+      { level: 'hard', target: 330 }
     ];
     if (exam && exam.passageWords) {
       levels = [
         { level: 'easy', target: Math.round(exam.passageWords * 0.5) },
-        { level: 'medium', target: Math.round(exam.passageWords * 0.75) },
-        { level: 'hard', target: exam.passageWords - 55 }
+        { level: 'medium', target: Math.round(exam.passageWords * 0.75) - 8 },
+        { level: 'hard', target: exam.passageWords - 85 }
       ];
     }
     if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
       /* Hindi sentences are shorter; graded daily lengths around the
          300-word exam requirement. */
       levels = [
-        { level: 'easy', target: 150 },
-        { level: 'medium', target: 260 },
-        { level: 'hard', target: 300 }
+        { level: 'easy', target: 140 },
+        { level: 'medium', target: 262 },
+        { level: 'hard', target: 270 }
       ];
     }
     var isHindi = !!(exam && exam.languages.length === 1 && exam.languages[0] === 'hi');
     var out = {};
-    levels.forEach(function (cfg) {
-      /* Bank + band per level. Extra Tough folder daily is graded too:
-         Easy = Medium bank, Medium = Hard bank, Hard = Extra Tough
-         bank (previously all three were the same Extra Tough bank). */
+    var dayNum = Math.floor(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86400000);
+    if (!isFinite(dayNum)) dayNum = hashSeed(date) % 10000;
+    levels.forEach(function (cfg, levelIdx) {
+      /* Bank + band per level. Extra Tough folder daily is graded too: */
       var bank, levelKey;
       if (isHindi) {
         bank = cfg.level === 'easy' ? HINDI_EASY : cfg.level === 'hard' ? HINDI_HARD : HINDI_MEDIUM;
         levelKey = cfg.level === 'easy' ? 'hindiEasy' : cfg.level === 'hard' ? 'hindiHard' : 'hindiMedium';
       } else if (examId === 'extra-tough') {
+        cfg = { level: cfg.level, target: cfg.level === 'easy' ? 200 : cfg.level === 'hard' ? 320 : 285 };
         bank = cfg.level === 'easy' ? MEDIUM : cfg.level === 'hard' ? EXTRA_TOUGH : HARD;
         levelKey = cfg.level === 'easy' ? 'medium' : cfg.level === 'hard' ? 'extraTough' : 'hard';
       } else {
@@ -1615,16 +1706,20 @@
       var usedToday = {}; /* no sentence repeats across the 4 passages */
       for (var i = 1; i <= 4; i++) {
         var seed = 'daily:' + date + ':' + (examId || 'general') + ':' + cfg.level + ':' + i;
+        /* Roz 12 alag topics; har slot ka topic 48 din (Hindi 32 din)
+           tak repeat nahi, opening jagah/naam se har din alag. */
+        var combo = dayNum * 13 + levelIdx * 4 + (i - 1) + examIndex(examId) * 61;
+        var topic = topicAt(combo, isHindi);
         var built = buildLevelPassage(bank, 'seed:' + seed + ':' + levelKey, cfg.target, levelKey, {
           exclude: usedToday,
-          wrap: examId ? function (body) { return withSignature(examId, body, levelKey); } : null
+          prefer: topicPrefer(bank, topic, seed),
+          wrap: function (body) { return wrapTopic(topic, body, levelKey, combo); }
         });
         Object.keys(built.used).forEach(function (sent) { usedToday[sent] = true; });
-        var titles = DAILY_TITLES[cfg.level];
-        var title = titles[hashSeed(seed) % titles.length];
         list.push({
           id: 'daily-' + date + '-' + (examId || 'general') + '-' + cfg.level + '-' + i,
-          title: (exam ? exam.short + ' ' : '') + title + ' ' + i,
+          title: topic.genre + ': ' + topic.title,
+          topic: topic.title, genre: topic.genre,
           level: cfg.level,
           examId: examId || '',
           text: built.text,
@@ -1647,7 +1742,8 @@
     passageFor: passageFor,
     dailyPassages: dailyPassages,
     examDailyPassages: dailyPassages,
-    examSignature: examSignature,
+    testTopic: testTopic,
+    TOPICS: TOPICS, HINDI_TOPICS: HINDI_TOPICS,
     dailyNews: dailyNews,
     passageBySeed: passageBySeed,
     difficultyMetrics: difficultyMetrics,

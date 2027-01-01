@@ -1,25 +1,4 @@
-/*
- * Nova Typing — festival / holiday greeting + theme system (v1.8.19, loading-screen greeting v1.8.21)
- * Developer: MrHCM (DAWAR MASOOD)
- *
- * Dawar ka idea: app open karte hi agar aaj New Year hai to
- * "Happy New Year 2027" with fireworks; 26 January Republic Day par
- * pura app tri-colour theme mein aur "Happy Republic Day"; isi tarah
- * har holiday par greeting + usi festival ke colours — site bilkul
- * new ideas par kaam karti lage.
- *
- * Pure logic (calendar, greeting, once-per-day) works in Node via
- * require() for tests; DOM parts (overlay, canvas, theme) only run
- * in the browser. No dependencies.
- *
- * Preview kisi bhi din (Dawar testing ke liye):
- *   https://nova-typing.vercel.app/?festival=republic-day
- *   https://nova-typing.vercel.app/?festival=new-year
- *   https://nova-typing.vercel.app/?festival=diwali   (etc, ids below)
- *   https://nova-typing.vercel.app/?festival=off      (band karne ke liye)
- * Preview mein greeting har load par dikhta hai (seen-flag ignore).
- * Normal students par iska koi asar nahi.
- */
+/* Nova Typing — festival / holiday greeting + theme system (v1.8.19, loading-screen greeting v1.8.21) */
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -164,12 +143,7 @@
     '12-25': 'christmas'
   };
 
-  /* Movable festivals: lunar calendar se date har saal badalti hai.
-     2027 dates Govt of India (DoPT) 2027 holiday list + panchang se
-     verified hain (Eid chaand par depend — ek din aage/peeche ho
-     sakti hai). 2028 dates best-known estimates hain, official list
-     aane par yahan update kar dein. Naya saal add karna ho to bas ek
-     aur year block daal dein — format 'YYYY-MM-DD': 'festival-id'. */
+  /* Movable festivals: lunar calendar se date har saal badalti hai. */
   var MOVABLE = {
     /* ---- 2027 (verified, DoPT list) ---- */
     '2027-03-06': 'maha-shivratri',
@@ -208,9 +182,7 @@
     '2028-11-02': 'guru-nanak'
   };
 
-  /* Takraav (same day 2 festivals) par kaun jeetega: national fixed
-     days (Republic/Independence/Gandhi) sabse upar, phir movable
-     festival, phir baaki fixed. */
+  /* Takraav (same day 2 festivals) par kaun jeetega: national fixed */
   var NATIONAL = { 'republic-day': 1, 'independence-day': 1, 'gandhi-jayanti': 1, 'new-year': 1 };
 
   var BY_ID = {};
@@ -255,13 +227,7 @@
     return !seenValue;               /* pehle dekh liya to dobara nahi */
   }
 
-  /* Loading screen greeting (v1.8.21): khaas din par greeting app
-     khulte hi loading screen mein aata hai (Happy New Year 🎊 +
-     fireworks peeche). Loading mein dikh gaya = seen, isliye uske
-     baad alag overlay dobara NAHI aata (double greeting nahi).
-     Splash kisi wajah se pehle hi band ho gaya ho to purana overlay
-     fallback hai (din mein ek baar). Preview loading mein bhi dikhta
-     hai aur seen-flag nahi lagata. */
+  /* Loading screen greeting (v1.8.21): khaas din par greeting app */
   function loadingGreeting(festival, date) {
     if (!festival) return null;
     return { emoji: festival.emoji,
@@ -320,9 +286,7 @@
       esc(messageFor(festival, date)) + '</span></div>';
   }
 
-  /* Halka particle canvas: fireworks / confetti / petals / snow / glow.
-     ~4 second chalta hai, phir khud band — battery-light.
-     prefers-reduced-motion par canvas bilkul nahi banta. */
+  /* Halka particle canvas: fireworks / confetti / petals / snow / glow. */
   function startParticles(canvas, festival) {
     var ctx = canvas.getContext && canvas.getContext('2d');
     if (!ctx) return function () {};
@@ -465,19 +429,13 @@
     return close;
   }
 
-  /* Festival greeting loading screen ke andar: greeting + message +
-     festival rang + peeche particles (fireworks/diya glow/etc.).
-     Splash abhi screen par ho tabhi true; warna false (overlay
-     fallback init sambhalta hai). */
+  /* Festival greeting loading screen ke andar: greeting + message + */
   function showInSplash(festival, date) {
     if (!isBrowser || !festival) return false;
     var splash = document.getElementById('novaSplash');
     if (!splash || splash.classList.contains('splash-hide')) return false;
     var info = loadingGreeting(festival, date);
-    /* v1.8.31 (Dawar): festival/New Year pehla view 5-6 second —
-       splash ko 5.5s tak rakho (tap-skip 1s baad phir bhi chalega,
-       reduced-motion par splash khud chhota rakhta hai). Preview
-       ?festival=new-year bhi yahin se aata hai, wahi duration. */
+    /* v1.8.31 (Dawar): festival/New Year pehla view 5-6 second — */
     try {
       if (window.NovaSplash && window.NovaSplash.extendFestival) {
         window.NovaSplash.extendFestival(5500);
@@ -504,9 +462,7 @@
     return true;
   }
 
-  /* App open par ek baar chalao: theme lagao + (agar aaj festival hai
-     aur pehle nahi dekha) greeting overlay dikhao.
-     opts: { date, search, storage } — tests/preview ke liye. */
+  /* App open par ek baar chalao: theme lagao + (agar aaj festival hai */
   function init(opts) {
     opts = opts || {};
     var date = opts.date || new Date();

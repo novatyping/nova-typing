@@ -1,53 +1,4 @@
-/*
- * Nova Typing — scoring engine
- * Developer credit: MrHCM (DAWAR MASOOD)
- *
- * Pure scoring: no DOM, no dependencies.
- * UMD: browser global `window.NovaScoring` and Node `module.exports`.
- *
- * Exam rules implemented (BSF / CRPF HCM style):
- *   1 word unit = 5 key depressions, including spaces and punctuation.
- *   grossWordUnits = keystrokesTyped / 5
- *   grossWpm       = grossWordUnits / durationMin
- *   kdph           = keystrokesTyped * 60 / durationMin
- *   (1750 keys in 10 min = 35 WPM gross = 10500 KDPH;
- *    1500 keys in 10 min = 30 WPM gross =  9000 KDPH.)
- *
- * Mistake weights (default):
- *   missing / extra / incorrect .................... 1 point each
- *   punctuation / capitalization / spacing /
- *   singular-plural / word order / indentation ..... 0.5 point each
- * CAPF mode (options.fullMistakesOnly, BSF/CRPF/CISF/ITBP/SSB HCM):
- *   EVERY error = 1 full mistake, no half mistakes (Dawar, 2026-12-31).
- *
- * Free allowance and penalty:
- *   allowanceBasis = aligned expected tokens reached, i.e. expected tokens
- *                    up to and including the last expected token that has a
- *                    typed counterpart (the "attempted" region). Expected
- *                    tokens after that are the unattempted tail: they are
- *                    shown as category 'missing' with unattempted:true,
- *                    points 0, and are excluded from mistakeSummary, so a
- *                    student who typed half the passage is not charged a
- *                    missing-word mistake for every remaining word.
- *   allowedPoints  = floor(allowanceBasis * freeErrorPct / 100)
- *   excessPoints   = max(0, weightedPoints - allowedPoints)
- *   wordUnitsDeducted = excessPoints * penaltyPerExcess
- *   referenceAlignedUnits = allowanceBasis - extraTokens
- *                    (aligned expected tokens reached, minus extra typed
- *                    tokens, which do not correspond to any expected unit)
- *   netWordUnits   = max(0, referenceAlignedUnits - wordUnitsDeducted)
- *   netWpm         = netWordUnits / durationMin
- *   Allowance is allocated to the earliest mistakes first: a mistake is
- *   `penalized` when any part of its points falls beyond the allowance.
- *
- * Qualification:
- *   requiredUnits  = min(total expected tokens,
- *                        ceil(requiredWpm * durationMin))
- *   completedUnits = allowanceBasis - full-mistake (1-point) expected
- *                    tokens within the attempted region
- *   qualified      = netWpm >= requiredWpm AND
- *                    completedUnits >= requiredUnits
- */
+/* Nova Typing — scoring engine */
 (function (root, factory) {
   'use strict';
   if (typeof module === 'object' && module.exports) {
@@ -127,14 +78,7 @@
     return token.replace(/[^\p{L}\p{N}]/gu, '');
   }
 
-  /*
-   * Classify a substituted pair (expected vs typed at the same aligned slot):
-   *   exact                       -> correct
-   *   equal ignoring case only    -> capitalization (0.5)
-   *   equal ignoring punct. only  -> punctuation (0.5)
-   *   trailing s / es difference  -> singularPlural (0.5)
-   *   anything else               -> incorrect (1)
-   */
+  /* Classify a substituted pair (expected vs typed at the same aligned slot): */
   function classifyPair(expected, typed) {
     if (expected === typed) return 'correct';
     if (expected.toLowerCase() === typed.toLowerCase()) return 'capitalization';
@@ -171,20 +115,7 @@
     };
   }
 
-  /*
-   * Non-cascading alignment: edit-distance DP over tokens.
-   * Operations: match/substitute (classified above), delete expected
-   * (missing, 1), insert typed (extra, 1), and an adjacent swapped pair
-   * (wordOrder, 0.5 + 0.5). Costs are the mistake points, so one omitted
-   * word costs exactly 1 missing and the following words stay correct,
-   * and one extra word costs exactly 1 extra.
-   *
-   * A tiny epsilon growing with the expected index is added to diagonal
-   * (match/substitute) costs purely as a tie-breaker: when a typed word
-   * could equally be charged against an early or a late expected word,
-   * the early alignment wins, leaving the later expected words as the
-   * unattempted tail instead of charging them as missing.
-   */
+  /* Non-cascading alignment: edit-distance DP over tokens. */
   function alignNonCascading(expected, typed, weights) {
     weights = weights || WEIGHTS;
     var n = expected.length;
@@ -252,19 +183,7 @@
     return entries;
   }
 
-  /*
-   * Spacing / indentation pseudo-entries (non-cascading mode only; in
-   * cascading mode a double space already cascades positionally, so
-   * charging spacing again would double-count).
-   *
-   * Spacing: each extra space between two words on the same line is one
-   * spacing occurrence (0.5) — a double space is 1, a triple space is 2.
-   * Leading/trailing spaces and line breaks are not spacing errors.
-   *
-   * Indentation (best effort): a typed line starting with 3+ spaces where
-   * the original line with the same index does not is one indentation
-   * occurrence (0.5).
-   */
+  /* Spacing / indentation pseudo-entries (non-cascading mode only; in */
   function spacingAndIndentation(originalText, typedText, weights) {
     var pseudos = []; // {entry, insertBeforeTypedIndex}
     var matches = [];
@@ -326,29 +245,7 @@
     });
   }
 
-  /*
-   * Cascading alignment (CRPF strict): positional comparison.
-   * The typed raw text is split by single space, keeping empty strings,
-   * so a double space produces an empty token. Newlines/tabs are first
-   * normalised to single spaces and trailing spaces are ignored (a final
-   * space after the last word is not an error).
-   *
-   *   - Omission shifts everything after it: following words mismatch
-   *     positionally and are charged incorrect.
-   *   - A double space likewise cascades (empty token vs the next
-   *     expected word = missing 1, then the shift continues).
-   *   - Omission + double space at the same place: the empty token aligns
-   *     with the omitted expected word (missing, 1 point) and following
-   *     words are back in sync — exactly 1 mistake in total.
-   *   - Substitution at a position = 1 mistake, classified as
-   *     capitalization / punctuation / singularPlural / incorrect.
-   *   - Typed tokens beyond the expected length = extra (1 each).
-   *   - Expected tokens beyond the typed length = unattempted tail
-   *     (points 0), as in non-cascading mode.
-   * Empty typed tokens appear in `tokens` with typed:'' and category
-   * 'missing' (or 'extra' beyond the passage) but are not counted as
-   * typed words and do not appear in `typedTokens`.
-   */
+  /* Cascading alignment (CRPF strict): positional comparison. */
   function alignCascading(expected, typedText, weights) {
     var raw = typedText.replace(/\r\n|\r|\n|\t/g, ' ').replace(/ +$/, '');
     var typedRaw = raw === '' ? [] : raw.split(' ');
@@ -388,15 +285,7 @@
     return count;
   }
 
-  /*
-   * Punctuation detail (best effort): for each mark present in the aligned
-   * expected region or in the typed text, compare total counts.
-   *   missing  = expected marks with no typed counterpart (count shortfall)
-   *   added    = typed marks beyond the expected count
-   *   mismatch = totals are equal but marks sit on different aligned
-   *              tokens (counted as aligned pairs where the expected token
-   *              carries a mark the typed token does not)
-   */
+  /* Punctuation detail (best effort): for each mark present in the aligned */
   function punctuationDetail(expected, typed, basis, entries) {
     var detail = [];
     PUNCT_DEFS.forEach(function (def) {
@@ -449,16 +338,9 @@
     var penaltyPerExcess = options.penaltyPerExcess == null ? 10 : Number(options.penaltyPerExcess);
     var backspaceCount = options.backspaceCount == null ? 0 : Number(options.backspaceCount);
     var requiredAccuracy = options.requiredAccuracy == null ? 0 : Number(options.requiredAccuracy);
-    /* 'net-correct' (JKSSB Junior Assistant): net speed = correct words
-       per minute, every wrong/missing/extra word simply does not count,
-       no free allowance and no extra penalty; qualification also needs
-       accuracy >= requiredAccuracy (90%). */
+    /* 'net-correct' (JKSSB Junior Assistant): net speed = correct words */
     var netCorrectMode = options.scoringMode === 'net-correct';
-    /* 'error-limit' (SSC CHSL/CGL DEST, DSSSB, KVS): net speed counts
-       correct key depressions (correct word + 1 space each) / 5 / min,
-       and qualification also needs weighted error % <= errorLimitPct.
-       'fixed-allowance' (UPSSSC JA): first N mistakes free, each excess
-       mistake deducts penaltyPerExcess words (wrong word + 5 correct). */
+    /* 'error-limit' (SSC CHSL/CGL DEST, DSSSB, KVS): net speed counts */
     var errorLimitMode = options.scoringMode === 'error-limit';
     var fixedAllowanceMode = options.scoringMode === 'fixed-allowance';
     var errorLimitPct = options.errorLimitPct == null ? 0 : Number(options.errorLimitPct);
@@ -579,10 +461,7 @@
       Math.ceil(requiredWpm * durationMin));
     var completedUnits = errorLimitMode ? Math.floor(correctKeyUnits)
       : allowanceBasis - fullMistakeExpectedTokens;
-    /* Qualification is decided ONLY on post-penalty net speed:
-       penalty words are subtracted first (netWordUnits above), then
-       netWpm is compared with the required speed. No rounding-up:
-       34.99 WPM does not qualify against a 35 WPM requirement. */
+    /* Qualification is decided ONLY on post-penalty net speed: */
     var qualified = netWpm >= requiredWpm - 1e-9 &&
                     completedUnits >= requiredUnits &&
                     (!requiredAccuracy || accuracy >= requiredAccuracy - 1e-9) &&

@@ -1,8 +1,4 @@
-/* Nova Typing — data layer.
-   Works fully offline/local (localStorage) out of the box.
-   When Supabase URL + anon key are added in js/config.js, login, profile,
-   attempts, notices and live rooms use Supabase Auth + Postgres + Realtime,
-   so a student can log in from anywhere. See supabase/schema.sql + README. */
+/* Nova Typing — data layer. */
 (function (global) {
   'use strict';
   var CFG = global.NOVA_CONFIG || {};
@@ -24,10 +20,7 @@
     if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return 'Password must contain at least one letter and one number.';
     return '';
   }
-  /* Local-mode recovery code: shown once to the student at signup, only its
-     hash is stored. Used by the forgot-password fallback on this device
-     until Supabase email reset is connected. One-time: a successful reset
-     issues a fresh code. */
+  /* Local-mode recovery code: shown once to the student at signup, only its */
   function makeRecoveryCode() {
     var alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alike 0/O/1/I/L
     var bytes = new Uint8Array(12);
@@ -39,12 +32,7 @@
   }
   function normalizeCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 
-  /* ---------- live room codes ----------
-     Canonical form: NOVA-123456 (older rooms: NOVA-1234).
-     Guests type/paste the code in many shapes — lowercase, no dash, only
-     digits, the full invite text, or the share link (#/live/NOVA-123456).
-     normalizeRoomCode accepts all of them and returns '' when there is no
-     usable code, so join never queries the database with a mangled code. */
+  /* ---------- live room codes ---------- */
   function normalizeRoomCode(input) {
     var s = String(input || '').trim().toUpperCase();
     if (!s) return '';
@@ -117,13 +105,7 @@
     return !!(u && ownerEmail() && String(u.email || '').trim().toLowerCase() === ownerEmail());
   }
 
-  /* ---------- social links (owner-managed) ----------
-     Defaults come from js/config.js. The owner account can replace all
-     three links from Profile; they are stored in Supabase site_settings
-     (key/value) so every student fetches the latest links on load.
-     Until the updated schema.sql has been run (site_settings table
-     missing), saving falls back to this device's localStorage and the
-     UI says so clearly. Empty value = "Coming soon" for that button. */
+  /* ---------- social links (owner-managed) ---------- */
   var SOCIAL_KEYS = { youtube: 'social_youtube', telegram: 'social_telegram', whatsapp: 'social_whatsapp' };
   function socialError(label, hint) {
     return new Error(label + ' link sahi nahi hai. ' + hint);
@@ -134,12 +116,7 @@
     if (!/^https?:\/\//i.test(v)) return null;
     try { return new URL(v); } catch (e) { return null; }
   }
-  /* Normalize one owner-entered social value to a safe https URL.
-     Accepts full links plus the short forms students/owner actually type:
-     YouTube @handle, Telegram @name, WhatsApp plain phone number.
-     Returns '' for empty (Coming soon); throws with a clear message for
-     anything that is not that platform's link (no javascript:/other
-     sites can ever reach an href). */
+  /* Normalize one owner-entered social value to a safe https URL. */
   function normalizeSocialLink(kind, input) {
     var s = String(input == null ? '' : input).trim();
     if (!s) return '';
@@ -214,14 +191,7 @@
     return out;
   }
 
-
-  /* Parse a Supabase password-recovery redirect in every shape it can
-     arrive in. Our redirectTo already contains the app route
-     (#/reset-password), so Supabase appends its tokens after a SECOND
-     '#':  .../#/reset-password#access_token=...&type=recovery
-     A plain URLSearchParams(location.hash) misses those tokens and the
-     router then bounces the student to Login (reported 2026-12-30).
-     Also handles plain #access_token=..., ?code=... and error links. */
+  /* Parse a Supabase password-recovery redirect in every shape it can */
   function parseRecoveryParams(hash, search) {
     var out = {};
     var candidates = [];
@@ -244,10 +214,7 @@
     return out;
   }
 
-  /* Test-detail retention (v1.8.27, Dawar): full analysis detail sirf
-     aaj ke din ke liye local rehti hai; kal hote hi auto-delete, taaki
-     phone space na bhare. Permanent summary (attempts) + graph bane
-     rehte hain. Cap: max 30 details / ~1.2MB, newest pehle. */
+  /* Test-detail retention (v1.8.27, Dawar): full analysis detail sirf */
   var DETAIL_MAX_COUNT = 30, DETAIL_MAX_BYTES = 1200000;
   function pruneDetailMap(map, today, maxCount, maxBytes) {
     var list = Object.keys(map || {}).map(function (k) { return map[k]; })
@@ -338,13 +305,7 @@
       });
     },
 
-    /* ---------- forgot password ----------
-       Cloud mode (Supabase keys in js/config.js): student enters registered
-       email -> Supabase sends a reset link -> link opens this site at
-       #/reset-password -> student sets a new password -> back to login.
-       Local mode (no keys yet): email cannot be sent from a static site, so
-       the clearly-labelled fallback is the one-time recovery code shown at
-       signup. Responses never reveal whether an email is registered. */
+    /* ---------- forgot password ---------- */
     requestPasswordReset: function (email) {
       email = String(email || '').trim().toLowerCase();
       if (!supabaseConfigured()) return Promise.resolve({ mode: 'local' });
@@ -400,10 +361,7 @@
       return Promise.resolve({ recoveryCode: code });
     },
 
-    /* Email reset link landing: Supabase redirects back with tokens in the
-       URL hash (#access_token=...&type=recovery) or a PKCE ?code= param.
-       Establish the recovery session, clean the URL, route to the
-       set-new-password screen. Resolves true if a recovery link was found. */
+    /* Email reset link landing: Supabase redirects back with tokens in the */
     _recoverySession: false,
     hasRecoverySession: function () { return Store._recoverySession; },
     handleRecoveryRedirect: function () {
@@ -449,9 +407,7 @@
       });
     },
 
-    /* ---------- owner Site Traffic (v1.8.9) ----------
-       presence heartbeat = live students; login_events = login count.
-       Only the owner account can read these (RLS in schema.sql). */
+    /* ---------- owner Site Traffic (v1.8.9) ---------- */
     recordLogin: function () {
       var sess = currentUser(); if (!sess) return;
       loadSupabase().then(function (sb) {
@@ -553,7 +509,6 @@
       return all.filter(function (a) { return a.userId === sess.id; });
     },
 
-
     /* ---------- aaj-ki test detail (analysis) ---------- */
     pruneTestDetails: function () {
       var map = LS.get('testDetails', {});
@@ -602,11 +557,7 @@
       return { wpm: Math.round(avgW + 2), accuracy: Math.min(99, Math.round(avgA + 1)) };
     },
 
-    /* ---------- notices: owner-only control, students read current ----------
-       Owner = CFG.ownerEmail (dawershah229@gmail.com). The website only shows
-       Notice Control in that account's Profile, and Supabase RLS
-       (supabase/schema.sql) independently allows insert/update/delete only
-       for that email, so no other student can change the notice. */
+    /* ---------- notices: owner-only control, students read current ---------- */
     notice: function () { return LS.get('notice', null); },
     fetchNotice: function () {
       return loadSupabase().then(function (sb) {
@@ -656,12 +607,7 @@
     },
     setNotice: function (n) { return Store.saveNotice(n); },
 
-    /* ---------- social links: owner manages, students open ----------
-       Same owner rule as Notice Board: only CFG.ownerEmail sees the
-       Social Links manager in Profile, and site_settings RLS in
-       supabase/schema.sql independently allows writes only for that
-       email. Students fetch the latest links on load; each button
-       opens its own app/site (YouTube / Telegram / WhatsApp). */
+    /* ---------- social links: owner manages, students open ---------- */
     normalizeSocialLink: normalizeSocialLink,
     socialLinks: function () {
       return mergeSocialLinks(defaultSocialLinks(), LS.get('socialLinks', null));
@@ -686,9 +632,7 @@
           }).catch(function () { return fallback; });
       }).catch(function () { return fallback; });
     },
-    /* Resolves {links, cloud, warning}. cloud=false means the links are
-       saved only on this device (schema.sql re-run still needed) — the
-       UI must show that note, never claim students got them. */
+    /* Resolves {links, cloud, warning}. cloud=false means the links are */
     saveSocialLinks: function (input) {
       if (!isOwner()) return Promise.reject(new Error('Only the owner account can manage social links.'));
       var links;
@@ -749,21 +693,7 @@
       });
     },
 
-    /* ---------- live rooms ----------
-       Cloud mode (Supabase configured): the room row in public.rooms is the
-       source of truth — host inserts it, guests on any device read it by
-       code, participants/results live in public.room_participants, and the
-       waiting room polls the row so host start / matter / instructions sync
-       even if a realtime broadcast is missed. Broadcast (channel
-       room-<CODE>) is only the instant layer for chat/start/results.
-       IMPORTANT (v1.8.1 bug fix): createRoom/joinRoom now THROW typed
-       errors instead of failing silently. Before, a failed insert was
-       swallowed by the caller and the host saw a waiting room + code for a
-       room that never reached the database, so every guest got
-       "Room not found / wrong code".
-       Demo mode is only when Supabase is not configured at all (returns
-       null); when configured but unreachable, an 'offline' error is thrown
-       so the UI can say so clearly instead of faking a room. */
+    /* ---------- live rooms ---------- */
     normalizeRoomCode: normalizeRoomCode,
     makeRoomCode: makeRoomCode,
     clientId: clientId,
@@ -782,9 +712,7 @@
             if (err.code === '23505' || /duplicate key/i.test(msg)) {
               throw roomError('duplicate', 'Room code pehle se use ho raha hai.');
             }
-            /* Older database without the v1.8.1 columns (schema.sql not
-               re-run yet): retry with only the original columns so the
-               room still reaches the database and guests can join. */
+            /* Older database without the v1.8.1 columns (schema.sql not */
             if (!degraded && (err.code === '42703' || err.code === 'PGRST204' ||
                 /column .* does not exist|Could not find the .* column/i.test(msg))) {
               return attempt({
@@ -806,8 +734,7 @@
       });
     },
 
-    /* Read one room by any shape of code. Resolves row or null (not found).
-       Throws typed errors for invalid code / offline / permission. */
+    /* Read one room by any shape of code. Resolves row or null (not found). */
     fetchRoom: function (input) {
       var code = normalizeRoomCode(input);
       if (!code) return Promise.reject(roomError('invalid-code',
@@ -892,8 +819,7 @@
             { onConflict: 'code,client_id' }).then(function (r2) { return !r2.error; });
         }).catch(function () { return false; });
     },
-    /* Rooms are one-race only; clear day-old rooms so codes stay fresh.
-       RLS only allows deleting old rooms. Best effort, never throws. */
+    /* Rooms are one-race only; clear day-old rooms so codes stay fresh. */
     cleanupOldRooms: function () {
       if (!supa) return;
       var cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

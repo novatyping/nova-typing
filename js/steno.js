@@ -199,7 +199,7 @@
 
   function dailyMatter(dateStr, passageBySeed) {
     var plan = dailyPlan(dateStr);
-    var text = passageBySeed('steno-daily:' + plan.date + ':' + plan.topic, plan.level, plan.targetWords);
+    var text = passageBySeed('steno-daily:' + plan.date + ':' + plan.topic, plan.level, plan.targetWords, plan.topic);
     return {
       id: 'steno-daily-' + plan.date,
       title: 'Daily Steno Matter — ' + plan.date,

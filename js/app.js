@@ -219,10 +219,7 @@
       durationMin: exam.durationMin,
       requiredWpm: lang === 'hi' ? exam.requiredWpmHi : exam.requiredWpmEn,
       cascading: !!exam.cascading,
-      /* Exam default stays as configured (CAPF OFF, SSC ON, JKSSB
-         current-word...). Candidate ki Backspace ON/OFF choice
-         (persisted) practice ke liye override karti hai — Dawar:
-         "candidate par depend karega". Choice na ho to exam default. */
+      /* Exam default stays as configured (CAPF OFF, SSC ON, JKSSB */
       backspaceDefault: exam.backspace || 'off',
       backspace: effectiveBackspace(exam.backspace || 'off'),
       freeErrorPct: exam.freeErrorPct != null ? exam.freeErrorPct : 5,
@@ -693,7 +690,7 @@
       rulesPanel(exam, lang) +
 
       /* Section 1: Daily Passages for THIS exam — choose any date + level.
-         Matter differs per exam and per date (exam-seeded + signature). */
+         Matter differs per exam and per date (topic rotation, v1.8.32). */
       '<div class="card card-pad folder-section"><h2 class="section-title">🗓️ Daily Passages — ' + esc(exam.short) + '</h2>' +
       '<p class="muted small">Choose any date and level. This exam\'s daily matter is different from every other exam, and changes every date.</p>' +
       '<div class="row row-wrap"><label class="label">Date <input type="date" class="input" id="folderDailyDate" value="' + dailyDate + '" max="' + Store.todayStr() + '"></label>' +
@@ -707,7 +704,7 @@
       /* Section 2: Pre-existing numbered tests, unlimited with Load More. */
       '<div class="folder-section"><h2 class="section-title">📚 Pre-existing Tests — ' + esc(exam.name) + '</h2>' +
       '<div class="row row-wrap"><button class="btn btn-primary" id="printAllBtn">🖨️ Print / Download All ' + exam.testCount + ' Tests (PDF)</button>' +
-      '<span class="muted small">Every exam\'s passages are its own — PDFs of different exams never match.</span></div>' +
+      '<span class="muted small">Har test ka topic alag hai — news, story, science, sports sab milega.</span></div>' +
       '<div class="test-list" id="folderTestList"></div>' +
       '<div class="row center" style="margin-top:14px"><button class="btn btn-ghost" id="loadMoreTests">⬇️ Load More Tests (unlimited, free)</button></div></div>' +
       '</section>';
@@ -752,7 +749,7 @@
 
     function testRow(i) {
       return '<div class="test-row"><span class="test-num">TEST-' + i + '</span>' +
-        '<span class="muted small">' + exam.durationMin + ' min · ' + (r.speedLabel || r.requiredWpm + ' WPM') + ' - ' + examDifficulty(exam, i) + '</span><span class="spacer"></span>' +
+        '<span class="muted small">' + exam.durationMin + ' min · ' + (r.speedLabel || r.requiredWpm + ' WPM') + ' - ' + examDifficulty(exam, i) + ' · ' + esc(D.testTopic(exam.id, i).genre + ': ' + D.testTopic(exam.id, i).title) + '</span><span class="spacer"></span>' +
         '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
         '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a></div>';
     }
@@ -1119,10 +1116,7 @@
     /* Immersive typing: toggles upar, Quit/Submit neeche, NO live stats. */
     backBtn.classList.add('hidden');
     document.body.classList.add('typing-immersive');
-    /* Candidate ki persisted Backspace choice lagu karo; Live Room
-       race mein host ki setting locked (opts.backspaceLocked), Self
-       Test ki explicit choice bhi respect hoti hai. Toggle test ke
-       beech mein bhi badla ja sakta hai — turant lagu hota hai. */
+    /* Candidate ki persisted Backspace choice lagu karo; Live Room */
     r.backspaceDefault = r.backspaceDefault || r.backspace || 'off';
     if (!opts.backspaceLocked && !r.backspaceExplicit) {
       r.backspace = effectiveBackspace(r.backspaceDefault);
@@ -2797,9 +2791,7 @@
     });
   }
 
-  /* ================= STENO STUDIO — AI DICTATOR (v1.8.25) =================
-     Dawar: AI dictator male/female voice; roz different daily matter;
-     upload your own matter. Engine js/steno.js lazy-load (boot halka). */
+  /* ================= STENO STUDIO — AI DICTATOR (v1.8.25) ================= */
   var stenoLoading = null;
   function ensureSteno() {
     if (window.NovaSteno) return Promise.resolve(window.NovaSteno);
@@ -3836,10 +3828,7 @@
   }
   whenIdle(function () {
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-      /* Update turant mile (Dawar screenshot: purani cached CSS/JS chal
-         rahi thi): naya SW activate hote hi ek baar auto-reload,
-         sessionStorage guard se loop kabhi nahi. Pehli install par
-         reload nahi (controller pehle se tha tabhi). */
+      /* Update turant mile (Dawar screenshot: purani cached CSS/JS chal */
       var hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (!hadController) return;

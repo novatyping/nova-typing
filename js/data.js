@@ -1338,7 +1338,7 @@
     'विकास केवल सड़कें और भवन नहीं है; वह साधारण परिवारों में विश्वास, शिक्षा, स्वास्थ्य और आशा भी है।',
     'कहानी का अंत इसी संकल्प से होता है कि सीखते रहो, सेवा करते रहो और प्रतिदिन एक ईमानदार कदम आगे बढ़ो।'
   ];
-  /* Hard/Extra Tough detail sentence: figures, dates, punctuation. */
+  
   var HARD_DETAILS = [
     'Officials said the programme, reviewed on {D}, covered {F} districts and reached nearly {G} lakh families during the year.',
     'According to the report, participation rose by {G}% in one year; {F} centres reported improvement, while a few still required urgent support.',
@@ -1371,8 +1371,7 @@
     return text.replace('{P}', place).replace('{N}', name);
   }
 
-  /* Topic for a combo number: consecutive combos = consecutive topics,
-     jagah/naam variant badalne se opening line repeat nahi hoti. */
+  
   function topicAt(combo, hindi) {
     var list = hindi ? HINDI_TOPICS : TOPICS;
     var idx = ((combo % list.length) + list.length) % list.length;
@@ -1383,7 +1382,7 @@
     };
   }
 
-  /* Topic se judi bank sentences (seed se 6 chuni hui) body ke start mein. */
+  
   function topicPrefer(bank, topic, seed) {
     var rel = bank.filter(function (sent) {
       var low = sent.toLowerCase();
@@ -1429,13 +1428,13 @@
     return 17;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Difficulty metrics + level bands (v1.8.16)                          */
-  /* Every generated passage is measured and must fall inside its       */
-  /* level band before it is served; otherwise the next deterministic   */
-  /* seed variant is tried. This guarantees Easy < Medium < Hard <      */
-  /* Extra Tough on every date, for every exam, for every student.      */
-  /* ------------------------------------------------------------------ */
+  
+  
+  
+  
+  
+  
+  
 
   function difficultyMetrics(text) {
     var t = String(text || '');
@@ -1463,15 +1462,14 @@
       capsPer100: 100 * caps / n,
       numbersPer100: 100 * nums / n
     };
-    /* Composite difficulty: vocabulary weight dominates, then sentence
-       length, punctuation density and numbers/figures. */
+    
     m.score = m.avgWordLength * 10 + m.longWordPct * 0.5 +
       m.sentenceLength * 0.3 + m.punctPer100 * 1.2 +
       m.numbersPer100 * 1.5 + m.capsPer100 * 0.3;
     return m;
   }
 
-  /* Bands are checked on the FINAL text (exam signature included). */
+  
   var LEVEL_BANDS = {
     easy:       { maxAvg: 5.05, maxLong: 15, maxSent: 16, maxNum: 0,    maxScore: 74 },
     medium:     { minAvg: 5.25, maxAvg: 6.15, minLong: 17, maxLong: 34, minSent: 14.5, maxSent: 24, minScore: 74, maxScore: 100 },
@@ -1498,7 +1496,7 @@
     return true;
   }
 
-  /* Distance outside the band, for picking the closest candidate if no */
+  
   function bandDistance(m, band) {
     if (!band) return 0;
     var d = 0;
@@ -1515,7 +1513,7 @@
     return d;
   }
 
-  /* buildLevelPassage(bank, seed, targetWords, levelKey, opts) */
+  
   function buildLevelPassage(bank, seed, targetWords, levelKey, opts) {
     opts = opts || {};
     var band = LEVEL_BANDS[levelKey];
@@ -1532,7 +1530,7 @@
     return best;
   }
 
-  /* Which difficulty a numbered exam-folder test is. Single source of */
+  
   function difficultyForTest(examId, testNo) {
     var n = parseInt(testNo, 10);
     if (!isFinite(n) || n < 1) n = 1;
@@ -1543,9 +1541,9 @@
     return n % 5 === 0 ? 'Hard' : 'Medium';
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Passage generation (public)                                         */
-  /* ------------------------------------------------------------------ */
+  
+  
+  
 
   /* passageBySeed(seedStr, level, targetWords) -> string */
   var HINT_TOPICS = { court: 41, parliament: 41, constitution: 41, governance: 41,
@@ -1565,7 +1563,7 @@
     }
     var topic = topicAt(combo, hindi);
     var seed = 'seed:' + String(seedStr) + ':' + String(level);
-    /* Opening/closing ke shabd target ke andar hi rakho (steno length). */
+    
     var wrapWords = levelKey === 'extraTough' ? 75 : (levelKey === 'hard' || levelKey === 'hindiHard') ? 55 : 35;
     var bodyTarget = Math.max(60, (targetWords || 350) - wrapWords);
     return buildLevelPassage(bank, seed, bodyTarget, levelKey, {
@@ -1588,25 +1586,24 @@
     var difficulty = difficultyForTest(examId, n);
     var bank, levelKey, target;
     if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
-      /* Hindi folder: Medium/Hard are truly graded Hindi pools. */
+      
       bank = difficulty === 'Hard' ? HINDI_HARD : HINDI_MEDIUM;
       levelKey = difficulty === 'Hard' ? 'hindiHard' : 'hindiMedium';
       target = difficulty === 'Hard' ? 275 : 300;
     } else if (examId === 'extra-tough') {
       bank = EXTRA_TOUGH; levelKey = 'extraTough'; target = 330;
     } else if (exam && exam.passageWords) {
-      /* JKSSB JA: 550-word passage; signature adds ~55 words on top. */
+      
       bank = difficulty === 'Hard' ? HARD : MEDIUM;
       levelKey = difficulty === 'Hard' ? 'hard' : 'medium';
       target = exam.passageWords - (difficulty === 'Hard' ? 85 : 60);
     } else {
-      /* Medium tests are pure MEDIUM bank, Hard tests pure HARD bank — */
+      
       bank = difficulty === 'Hard' ? HARD : MEDIUM;
       levelKey = difficulty === 'Hard' ? 'hard' : 'medium';
       target = difficulty === 'Hard' ? 340 : 365;
     }
-    /* Topic rotation: har test ka topic/opening alag, har exam ka
-       offset alag — kisi do passage ki pehli line same nahi. */
+    
     var hindi = levelKey.indexOf('hindi') === 0;
     var combo = examIndex(examId) * 61 + (n - 1);
     var topic = topicAt(combo, hindi);
@@ -1616,7 +1613,7 @@
     }).text;
   }
 
-  /* Folder list mein test ka topic dikhane ke liye (passageFor jaisa hi). */
+  
   function testTopic(examId, testNo) {
     var exam = getExam(examId);
     var n = parseInt(testNo, 10);
@@ -1626,8 +1623,8 @@
     return { genre: t.genre, title: t.title };
   }
 
-  /* dailyPassages(dateStr) -> { easy: [4], medium: [4], hard: [4] } */
-  /* dailyPassages(dateStr, examId?) -> { easy: [4], medium: [4], hard: [4] } */
+  
+  
   function dailyPassages(dateStr, examId) {
     var date = String(dateStr || '');
     var exam = examId ? getExam(examId) : null;
@@ -1644,8 +1641,7 @@
       ];
     }
     if (exam && exam.languages.length === 1 && exam.languages[0] === 'hi') {
-      /* Hindi sentences are shorter; graded daily lengths around the
-         300-word exam requirement. */
+      
       levels = [
         { level: 'easy', target: 140 },
         { level: 'medium', target: 262 },
@@ -1657,7 +1653,7 @@
     var dayNum = Math.floor(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86400000);
     if (!isFinite(dayNum)) dayNum = hashSeed(date) % 10000;
     levels.forEach(function (cfg, levelIdx) {
-      /* Bank + band per level. Extra Tough folder daily is graded too: */
+      
       var bank, levelKey;
       if (isHindi) {
         bank = cfg.level === 'easy' ? HINDI_EASY : cfg.level === 'hard' ? HINDI_HARD : HINDI_MEDIUM;
@@ -1674,8 +1670,7 @@
       var usedToday = {}; /* no sentence repeats across the 4 passages */
       for (var i = 1; i <= 4; i++) {
         var seed = 'daily:' + date + ':' + (examId || 'general') + ':' + cfg.level + ':' + i;
-        /* Roz 12 alag topics; har slot ka topic 48 din (Hindi 32 din)
-           tak repeat nahi, opening jagah/naam se har din alag. */
+        
         var combo = dayNum * 13 + levelIdx * 4 + (i - 1) + examIndex(examId) * 61;
         var topic = topicAt(combo, isHindi);
         var built = buildLevelPassage(bank, 'seed:' + seed + ':' + levelKey, cfg.target, levelKey, {
@@ -1700,9 +1695,9 @@
     return out;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Exports (exact contract)                                            */
-  /* ------------------------------------------------------------------ */
+  
+  
+  
 
   return {
     EXAMS: EXAMS,

@@ -667,8 +667,7 @@
         });
       });
     },
-    /* Delete the current notice. All notice rows are cleared so an older
-       notice does not resurface as "current" after deletion. */
+    
     deleteNotice: function () {
       if (!isOwner()) return Promise.reject(new Error('Only the owner account can control the Notice Board.'));
       return loadSupabase().then(function (sb) {
@@ -842,8 +841,7 @@
       });
     },
 
-    /* Best-effort room state sync (status/start/instructions/passage).
-       Never throws: broadcast + polling carry the same state. */
+    
     updateRoom: function (code, patch) {
       if (!supa) return Promise.resolve(false);
       function attempt(p) {
@@ -916,8 +914,7 @@
       return {
         send: function (payload) {
           if (closed) return;
-          /* Sends before SUBSCRIBED used to be lost (e.g. the guest's
-             "join" announce); queue them until the channel is ready. */
+          
           if (!subscribed) { queue.push(payload); return; }
           ch.send({ type: 'broadcast', event: 'msg', payload: payload });
         },

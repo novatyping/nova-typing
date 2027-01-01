@@ -410,12 +410,7 @@
       }
     });
     var correctKeyUnits = correctKeystrokes / 5;
-    /* Gross is keystroke-based (1 word unit = 5 key depressions).
-       Penalty modes (CAPF 5% rebate, UPSSSC fixed allowance) deduct
-       ONLY the excess-mistake penalty from those same gross units:
-       mistakes within the permissible limit => penalty 0 => net = gross.
-       (v1.8.33 Dawar bug: net used token count while gross used
-       keystrokes/5, so net fell far below gross even with 0 penalty.) */
+    
     var keystrokesTyped = typedText.length;
     var grossWordUnits = keystrokesTyped / 5;
     var netWordUnits = netCorrectMode ? correctWords
@@ -445,13 +440,7 @@
       weightedErrorRate = weightedPoints > 0 ? 100 : 0;
     }
     var weightedAccuracy = Math.max(0, 100 - weightedErrorRate);
-    /* Two accuracies (Dawar v1.8.34):
-       Actual = har mistake count hoti hai (400 words, 10 mistakes = 97.5%).
-       Exam (after rebate) = sirf permissible se ZYADA mistakes count hoti
-       hain, isliye CAPF 5% / UPSSSC 5-free ke andar exam accuracy 100% —
-       400/30, permissible 20, excess 10 => 97.5%. Jin exams mein rebate
-       nahi (error-limit SSC/DSSSB/KVS, net-correct JKSSB/Delhi/Haryana)
-       wahan exam accuracy = actual hi hai, jhooti 100% kabhi nahi. */
+    
     var actualAccuracy = weightedAccuracy;
     if (weightedPoints > 0 && actualAccuracy >= 100) actualAccuracy = 99.99;
     var accuracyRebate = !netCorrectMode && !errorLimitMode;
@@ -461,8 +450,7 @@
           : (excessPoints > 0 ? 100 : 0)))
       : actualAccuracy;
 
-    /* Units gate uses the same unit as net speed for each mode:
-       penalty/error-limit = keystroke word units, net-correct = words. */
+    
     var penaltyMode = !netCorrectMode && !errorLimitMode;
     var requiredUnits = Math.min(
       penaltyMode || errorLimitMode ? Math.floor(originalText.length / 5) : expected.length,

@@ -359,8 +359,7 @@
           ctx.beginPath(); ctx.ellipse(0, 0, p.size / 2, p.size / 3.4, 0, 0, 6.29);
           ctx.fill(); ctx.restore();
         } else {
-          /* shadowBlur har particle par GPU-heavy hai — glow ke liye
-             bada halka circle hi kaafi hai (perf v1.8.20). */
+          
           ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (p.shape === 'snow' ? 0.55 : p.shape === 'glow' ? 1.7 : 1), 0, 6.29);
           ctx.fill();
         }
@@ -381,8 +380,7 @@
     };
   }
 
-  /* Full-screen greeting overlay: tap / button / auto (5s) se band.
-     Login kabhi block nahi hota — zyada se zyada kuch second. */
+  
   function showGreeting(festival, date, onClose) {
     if (!isBrowser || !festival) return null;
     var old = document.getElementById('festivalOverlay');

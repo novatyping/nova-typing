@@ -1237,7 +1237,7 @@
     }
     var expected = cfg.text.trim().split(/\s+/);
     var totalSec = Math.round(r.durationMin * 60);
-    var startAt = null, finished = false, backspaceCount = 0;
+    var startAt = opts.fixedStartAt || null, finished = false, backspaceCount = 0;
 
     var s2s = mode === 'screen' && s2sOn();
     app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') +
@@ -1250,7 +1250,7 @@
       backspaceBtnHtml(r.backspaceDefault, !!opts.backspaceLocked, r.backspace) + '</span>' +
       '<span class="typing-tools">' + (mode === 'screen' ? s2sBtnHtml() : '') + keyboardBtnHtml() + fontBtnsHtml() + '</span>' +
       '</div>' +
-      (opts.race ? '<div class="race-progress" aria-hidden="true"><div class="race-progress-fill" id="raceProgressFill"></div></div>' : '') +
+      (opts.race ? '<div class="race-progress" aria-hidden="true"><div class="race-progress-fill" id="raceProgressFill"></div></div><div id="raceOpponents" class="muted small" style="padding:2px 10px;min-height:18px"></div>' : '') +
       '<div class="typing-stage' + (mode === 'screen' ? ' s2s-stage' : '') + '">' +
       (mode === 'page'
         ? '<div class="typed-box" id="typedBox" title="Click here and start typing">' +
@@ -1452,6 +1452,7 @@
 
     input.addEventListener('input', function () {
       if (!startAt && input.value.length) { startAt = Date.now(); startTestAudio(); }
+      if (opts.onProgress) opts.onProgress(input.value);
       queueRender();
     });
 
@@ -2727,6 +2728,17 @@
       btn.disabled = true; btn.textContent = 'Joining…';
       var myName = $('#joinName').value.trim() || userName();
       Store.joinRoom(code).then(function (row) {
+        if (row && Store.supabaseConfigured()) {
+          return Store.fetchParticipants(code).then(function (rows) {
+            var already = (rows || []).some(function (x) { return x.client_id === Store.clientId(); });
+            if (!already && (rows || []).length >= 100) {
+              throw new Error('Ye room full hai (100 students). Host se naya room banane ko kaho.');
+            }
+            return row;
+          });
+        }
+        return row;
+      }).then(function (row) {
         btn.disabled = false; btn.textContent = 'Join Room';
         if (row) {
           waitingRoom(rowToRoom(row), false, myName, false);
@@ -2763,7 +2775,7 @@
     bots.forEach(function (b) { participants.push({ name: b, bot: true }); });
     var channel = null;
     var raceStarted = false, countdownTarget = 0, countdownTimer = null;
-    var results = [];
+    var results = []; var progressMap = {}; var lastProgressSent = 0;
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       '<div class="card card-pad center"><p class="muted">Share this code with your friends</p>' +
       '<div class="room-code">' + esc(room.code) + '</div>' +
@@ -2797,6 +2809,7 @@
       '<button class="btn btn-ghost btn-block" id="downloadRoomPdf">⬇️ Download Passage PDF (print before race)</button></div></section>';
 
     function renderParticipants() {
+      if (!$('#pCount') || !$('#pList')) return; // race/leaderboard screen par lobby DOM nahi hota
       $('#pCount').textContent = participants.length;
       $('#pList').innerHTML = participants.map(function (p) {
         return '<div class="participant-row"><span class="avatar">' + esc(p.name.charAt(0).toUpperCase()) + '</span> ' + esc(p.name) +
@@ -2858,7 +2871,13 @@
             addChat(msg.from || room.host, '🔔 Matter updated — please download/print the new matter before the start.', false);
           }
           if (msg.type === 'start' && !isHost) beginCountdown(msg.at);
-          if (msg.type === 'result') collectResult(msg);
+          if (msg.type === 'result') { collectResult(msg); if (window.__novaBoardRefresh) window.__novaBoardRefresh(); }
+          if (msg.type === 'progress' && msg.clientId !== myClientId) {
+            progressMap[msg.clientId] = { name: msg.from, pct: msg.pct };
+            var strip = $('#raceOpponents');
+            if (strip) strip.textContent = Object.keys(progressMap).map(function (k) {
+              return progressMap[k].name + ' ' + progressMap[k].pct + '%'; }).join('  ·  ');
+          }
         });
         activeRoomCleanup = function () { if (channel) channel.close(); channel = null; };
         if (channel) channel.send({ type: 'join', from: me, clientId: myClientId, isHost: isHost });
@@ -2959,14 +2978,39 @@
       if (raceStarted) return;
       raceStarted = true;
       clearTimers();
-      var r = rulesFor(exam, 'en'); r.durationMin = room.durationMin;
+      var r = rulesFor(exam, 'en');
+      /* Fair race: GO se guzra waqt kat jata hai — late join / refresh
+         rejoin par poora time dobara nahi milta. */
+      var elapsedSec = countdownTarget ? Math.max(0, (Date.now() - countdownTarget) / 1000) : 0;
+      var remainSec = room.durationMin * 60 - elapsedSec;
+      if (cloud && remainSec <= 5) {
+        toast('Race ka time khatam ho gaya hai — results dekh lo.');
+        Store.fetchParticipants(room.code).then(function (rows) {
+          (rows || []).forEach(function (row) {
+            if (row.finished_at && row.net_wpm != null) collectResult({ clientId: row.client_id, name: row.name,
+              netWpm: +row.net_wpm, grossWpm: +row.gross_wpm, accuracy: +row.accuracy, qualified: !!row.qualified });
+          });
+          renderLeaderboard(room, exam, results, lastResult || { result: { netWpm: 0, grossWpm: 0, accuracy: 0, qualified: false }, cfg: { exam: exam, title: room.title }, rules: r, attempt: {}, typed: '' }, cloud, collectResult);
+        });
+        return;
+      }
+      r.durationMin = Math.max(remainSec, 30) / 60;
       if (room.rebatePct != null) r.freeErrorPct = room.rebatePct;
       if (room.cascading != null) r.cascading = !!room.cascading;
       if (room.backspace) r.backspace = room.backspace;
       if (room.targetWpm) r.requiredWpm = room.targetWpm;
       r.backspaceDefault = exam.backspace || 'off';
       runTest({ title: 'Live Room ' + room.code + ' — ' + (room.title || exam.name), exam: exam, text: room.passage, lang: 'en' }, r, room.pageMode ? 'page' : 'screen', {
-        race: true, backspaceLocked: true,
+        race: true, backspaceLocked: true, fixedStartAt: countdownTarget || Date.now(),
+        onProgress: function (typed) {
+          var now = Date.now();
+          if (!channel || now - lastProgressSent < 2000) return;
+          lastProgressSent = now;
+          var words = typed.trim() ? typed.trim().split(/\s+/).length : 0;
+          var total = Math.max(1, room.passage.trim().split(/\s+/).length);
+          channel.send({ type: 'progress', from: me, clientId: myClientId,
+            pct: Math.min(100, Math.round(words / total * 100)) });
+        },
         onQuit: function () { location.hash = '#/live'; },
         onDone: function (data) {
           var mine = { clientId: myClientId, name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
@@ -3010,12 +3054,13 @@
       }).join('') + '</div>';
     }
     renderBoard();
+    window.__novaBoardRefresh = renderBoard;
     if (cloud && collectResult) {
       /* Friends may finish after you: keep pulling saved results for a
          while (broadcast results also land in the same list). */
       var polls = 0;
       every(5000, function () {
-        if (++polls > 36) { clearTimers(); return; }
+        if (++polls > 240) { clearTimers(); return; } /* 20 min tak: early finisher ko late doston ke results bhi milen */
         Store.fetchParticipants(room.code).then(function (rows) {
           var before = results.length;
           (rows || []).forEach(function (r) {

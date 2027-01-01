@@ -1,6 +1,6 @@
-/* Nova Typing — standalone website app. Free for every aspirant.
+  /* Nova Typing — standalone website app. Free for every aspirant.
    Developer: MrHCM (DAWAR MASOOD) */
-(function () {
+  (function () {
   'use strict';
   var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore;
   var pdfLoading = null, pdfBusy = false;
@@ -111,7 +111,6 @@
   var devUnlocked = sessionStorage.getItem('nova_dev') === '1';
   var activeRoomCleanup = null; // closes the live-room channel on route change
   var soundOn = Store.LS.get('testAudio', Store.LS.get('sound', true));
-
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -141,7 +140,6 @@
     if (h >= 17 && h < 21) return 'Good Evening';
     return 'Good Night';
   }
-
   var SOCIAL_DEFS = [
     { key: 'youtube', label: 'YouTube', sub: 'Watch lectures',
       icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 8.8v6.4L15.5 12z" fill="#fff"/></svg>' },
@@ -178,7 +176,6 @@
       return socialLinks;
     }).catch(function () { renderSocialLinks(); return socialLinks; });
   }
-
   function copyShareLink(text) {
     function done() { toast('Link copied — share it with friends.'); }
     function fallbackCopy() {
@@ -206,7 +203,6 @@
       });
     } else copyShareLink(text + ' ' + url);
   }
-
   function landscapeBtnHtml() {
     return '<button type="button" class="btn btn-ghost btn-sm landscape-btn" data-landscape>📱 Landscape Layout</button>' +
       '<span class="rotate-hint" data-rotate-hint>↻ Phone sideways ghumao — wide layout ready hai.</span>';
@@ -290,7 +286,6 @@
   function examDifficulty(exam, testNo) {
     return D.difficultyForTest(exam.id, testNo);
   }
-
   /* Branded matter rows (v1.8.35): left TEST/DAILY badge, middle white
      strip par BLACK matter name + meta + stable Matter ID, right actions.
      Title kabhi chhote badge mein nahi ghusega — jumble khatam. */
@@ -312,7 +307,6 @@
       '<div class="matter-meta"><span class="matter-id">ID: ' + esc(id) + '</span><span>' + esc(meta) + '</span></div></div>' +
       '<div class="row-actions">' + (actions || '') + '</div></div>';
   }
-
   function examPdfMeta(exam, testNo, lang) {
     var n = testNo || 1;
     return {
@@ -406,7 +400,6 @@
       '</body></html>');
     w.document.close(); w.focus(); w.print();
   }
-
   /* ================= router ================= */
   var routes = {};
   function route(name, fn) { routes[name] = fn; }
@@ -474,7 +467,6 @@
   backBtn.addEventListener('click', function () {
     if (history.length > 1) history.back(); else location.hash = '#/home';
   });
-
   /* header controls */
   var themeBtn = document.getElementById('themeBtn');
   function applyTheme(t) {
@@ -496,7 +488,6 @@
     if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
     return audioCtx;
   }
-
   /* TEST AUDIO: owner's own file audio/test-audio.mp3, toggle remembered. */
   var testAudioEl = null;   // the <audio> element, created on first use
   var testAudioFailed = false;
@@ -534,7 +525,6 @@
   }
   applySound();
   soundBtn.addEventListener('click', function () { setSound(!soundOn, false); });
-
   function startTestAudio() {
     if (!soundOn) return;
     try {
@@ -565,7 +555,6 @@
       if (reset !== false) testAudioEl.currentTime = 0;
     } catch (e) {}
   }
-
   var lastKeyClickAt = 0;
   function keyClick() {
     if (!soundOn) return;
@@ -582,7 +571,6 @@
       o.start(); o.stop(ctx.currentTime + 0.045);
     } catch (e) {}
   }
-
   /* News banner (v1.8.6): owner's notice wins; until he posts one, the
      built-in BSF HCM result/typing news banner runs so students always
      see current exam news at the top. */
@@ -614,7 +602,6 @@
       showNewsBanner(n || D.NOTICE_DEFAULT);
     }).catch(function () {});
   }
-
   /* ================= HOME (separate from Profile) =================
      Home top shows only the student name + Profile entry. Progress,
      coach, streak, results and owner Notice Control live in Profile. */
@@ -683,7 +670,6 @@
     var done = Store.coachDone();
     if (done.indexOf(n) < 0) { done.push(n); Store.setCoachDone(done); }
   }
-
   /* ================= MORE TOOLS ================= */
   route('more', function () {
     var tools = [
@@ -708,7 +694,6 @@
       '<div class="formula-banner card card-pad center"><strong>BSF HCM Formula:</strong> 1 word = 5 key depressions · English 35 WPM = 10,500 KDPH (1,750 keys / 10 min) · Hindi 30 WPM = 9,000 KDPH · 5% mistakes free, then −10 words per excess mistake · Every error = 1 full mistake (no half mistakes)</div>' +
       '</section>';
   });
-
   /* ================= FOLDERS ================= */
   route('folders', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">🎯 EXAMS</h1>' +
@@ -721,7 +706,6 @@
           '<span class="badge badge-green lock-free">FREE</span></a>';
       }).join('') + '</div></section>';
   });
-
   route('folder', function (examId) {
     var exam = D.getExam(examId);
     if (!exam) { location.hash = '#/folders'; return; }
@@ -730,11 +714,9 @@
     var shownTests = exam.testCount; // TEST-1..50 (Extra Tough 1..30), then Load More unlimited
     var dailyDate = Store.todayStr();
     var dailyLevel = 'medium';
-
     app.innerHTML = '<section class="page"><div class="row">' + emblemHtml(exam, 72) +
       '<div><h1 class="page-title">' + esc(exam.name) + '</h1><p class="page-sub">' + esc(exam.tagline || '') + '</p></div></div>' +
       rulesPanel(exam, lang) +
-
       /* Section 1: Daily Passages for THIS exam — choose any date + level.
          Matter differs per exam and per date (topic rotation, v1.8.32). */
       '<div class="card card-pad folder-section"><h2 class="section-title">🗓️ Daily Passages — ' + esc(exam.short) + '</h2>' +
@@ -746,7 +728,6 @@
           lv.charAt(0).toUpperCase() + lv.slice(1) + '</button>';
       }).join('') + '</div></div>' +
       '<div class="test-list" id="folderDailyList"></div></div>' +
-
       /* Section 2: Pre-existing numbered tests, unlimited with Load More. */
       '<div class="folder-section"><h2 class="section-title">📚 Pre-existing Tests — ' + esc(exam.name) + '</h2>' +
       '<div class="row row-wrap"><button class="btn btn-primary" id="printAllBtn">🖨️ Print / Download All ' + exam.testCount + ' Tests (PDF)</button>' +
@@ -754,7 +735,6 @@
       '<div class="test-list" id="folderTestList"></div>' +
       '<div class="row center" style="margin-top:14px"><button class="btn btn-ghost" id="loadMoreTests">⬇️ Load More Tests (unlimited, free)</button></div></div>' +
       '</section>';
-
     function dailyList() { return D.dailyPassages(dailyDate, exam.id)[dailyLevel]; }
     function renderDaily() {
       var list = dailyList();
@@ -793,7 +773,6 @@
         renderDaily();
       });
     });
-
     function testRow(i) {
       var topic = D.testTopic(exam.id, i);
       return matterRow('TEST', i, topic.genre + ': ' + topic.title,
@@ -845,7 +824,6 @@
       })();
     });
   });
-
   function rulesPanel(exam, lang, override) {
     var r = override || rulesFor(exam, lang);
     function row(k, v, locked) {
@@ -887,7 +865,6 @@
       '<p class="muted small">Backspace ON/OFF is your practice choice; it does not change the official exam rule. Practice pattern - always confirm the final rules from your official notification / admit card.</p>' +
       '</div>';
   }
-
   /* ================= DAILY ================= */
   route('daily', function (dateStr, examId) {
     var today = Store.todayStr();
@@ -926,7 +903,6 @@
           '<button class="btn btn-sm btn-ghost" data-news-pdf="' + i + '">PDF</button>' +
           '<button class="btn btn-sm btn-primary" data-news-start="' + i + '">Start</button>');
       }).join('') + '</div></section>';
-
     function goDate(d) { location.hash = '#/daily/' + d + '/' + dailyExam.id; }
     $('#dExam').addEventListener('change', function (e) { location.hash = '#/daily/' + date + '/' + e.target.value; });
     $('#dToday').addEventListener('click', function () { goDate(today); });
@@ -972,7 +948,6 @@
       setupTest({ title: n.title, exam: D.getExam('bsf-hcm'), text: n.body, lang: 'en', coachStep: 2, rules: practiceRules(D.getExam('bsf-hcm'), 'en', n.body) });
     }); });
   });
-
   /* ================= TYPING ENGINE ================= */
   route('test', function (examId, testNo) {
     var exam = D.getExam(examId);
@@ -984,7 +959,6 @@
       restart: function () { setupTest(this); }
     });
   });
-
   function highlightOn() { return Store.LS.get('wordHighlight', true) !== false; }
   function highlightBtnHtml() {
     var on = highlightOn();
@@ -1002,7 +976,6 @@
       if (onChange) onChange(on);
     });
   }
-
   function autoScrollOn() { return Store.LS.get('autoScroll', true) !== false; }
   function autoScrollBtnHtml() {
     var on = autoScrollOn();
@@ -1020,7 +993,6 @@
       if (onChange) onChange(on);
     });
   }
-
   /* S2S split (Dawar/TypingBaba): upar matter, neeche typing. */
   function s2sOn() { return Store.LS.get('s2sLayout', true) !== false; }
   function s2sBtnHtml() {
@@ -1089,7 +1061,6 @@
     if (m) m.addEventListener('click', function () { step(-2); });
     if (pl) pl.addEventListener('click', function () { step(2); });
   }
-
   /* Backspace ON/OFF: candidate choice, persisted; exam default warna; Live Room host-locked. */
   function backspaceLabel(v) {
     return v === 'off' ? 'OFF' : v === 'current' ? 'Current word only' : 'ON';
@@ -1126,7 +1097,6 @@
       if (onChange) onChange(eff);
     });
   }
-
   function setupTest(cfg) {
     clearTimers();
     backBtn.classList.remove('hidden');
@@ -1194,7 +1164,6 @@
     });
     window.scrollTo(0, 0);
   }
-
   function runTest(cfg, r, mode, opts) {
     opts = opts || {};
     clearTimers();
@@ -1209,7 +1178,6 @@
     var expected = cfg.text.trim().split(/\s+/);
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = opts.fixedStartAt || null, finished = false, backspaceCount = 0;
-
     var s2s = mode === 'screen' && s2sOn();
     app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') +
       (mode === 'screen' ? ' s2s-stage' : '') + (s2s ? ' s2s-on' : ' s2s-off') +
@@ -1238,7 +1206,6 @@
       '<button class="btn btn-ghost typing-quit" id="quitBtn">✕ Quit Test</button>' +
       '<button class="btn btn-primary typing-submit" id="submitBtn">Submit Test</button>' +
       '</div></section>';
-
     bindTestAudio();
     bindHighlightToggle(function (on) {
       var wrap = $('#typingWrap');
@@ -1300,7 +1267,6 @@
       window.visualViewport.addEventListener('scroll', onVisualViewport);
       onVisualViewport();
     }
-
     input.addEventListener('paste', function (e) { e.preventDefault(); toast('Paste is not allowed in a typing test.'); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Backspace') {
@@ -1310,9 +1276,7 @@
       }
       if (e.key && e.key.length === 1) keyClick();
     });
-
     function elapsedMin() { return startAt ? (Date.now() - startAt) / 60000 : 0; }
-
     /* Smooth render: sirf changed word, scroll line par, rAF batch. */
     var caretEl = null, prevCurrent = -1, prevStates = [], lastScrollLine = -1, currentWordIdx = 0;
     var raceFill = $('#raceProgressFill'), timerEl = $('#typingTimer');
@@ -1420,13 +1384,11 @@
       if (renderQueued) return; renderQueued = true;
       requestAnimationFrame(function () { renderQueued = false; render(); });
     }
-
     input.addEventListener('input', function () {
       if (!startAt && input.value.length) { startAt = Date.now(); startTestAudio(); }
       if (opts.onProgress) opts.onProgress(input.value);
       queueRender();
     });
-
     var lastTimerText = '';
     every(500, function () {
       if (finished || !startAt) return;
@@ -1440,7 +1402,6 @@
       }
       if (remain <= 0) finish(true);
     });
-
     function leaveTyping() {
       document.removeEventListener('keydown', focusOnce);
       window.removeEventListener('orientationchange', onViewportChange);
@@ -1459,7 +1420,6 @@
         }
       } catch (e) {}
     }
-
     $('#quitBtn').addEventListener('click', function () {
       if (!confirm('Quit this test? Your typing will not be saved.')) { focusInput(); return; }
       if (finished) return; finished = true;
@@ -1471,7 +1431,6 @@
       if (!input.value.trim()) { toast('Type something first, then submit.'); return; }
       finish(false);
     });
-
     function finish(timeUp) {
       if (finished) return; finished = true;
       leaveTyping();
@@ -1507,7 +1466,6 @@
     }
     render();
   }
-
   /* ================= RESULT (clean: hero, 4 stats, calc table) ================= */
   function tokClass(cat) {
     return { correct: 'tok-correct', incorrect: 'tok-incorrect', extra: 'tok-extra', missing: 'tok-missing',
@@ -1529,7 +1487,6 @@
     var fixedAllow = r.scoringMode === 'fixed-allowance';
     var timeTakenSec = data.timeTakenSec != null ? data.timeTakenSec : Math.round((sc.timeUsedMin || r.durationMin || 0) * 60);
     var requiredLabel = r.speedLabel || (r.requiredWpm + ' WPM');
-
     /* Do accuracies (Dawar): Actual = har mistake count; Exam = rebate ke
        baad sirf excess count (CAPF 5% / UPSSSC 5-free ke andar 100%).
        Rebate na ho to exam = actual, jhooti 100% kabhi nahi. */
@@ -1549,7 +1506,6 @@
         : 'Exam Accuracy · is exam mein rebate nahi, actual accuracy hi count hoti hai';
       return 'Actual Accuracy · 100 − (mistakes ÷ words reached × 100)';
     }
-
     function num(x) { return (+x).toLocaleString('en-IN'); }
     function pts(x) { return (+x) % 1 === 0 ? String(+x) : (+x).toFixed(1); }
     function summaryCount(type) {
@@ -1587,14 +1543,12 @@
         (caption ? '<span class="calc-caption">' + esc(caption) + '</span>' : '') +
         '</td><td class="calc-value">' + esc(value) + '</td></tr>';
     }
-
     /* ---------- Score calculation rows (mode-appropriate, no repeats) ---------- */
     var rows = '';
     rows += calcRow('Words Typed', num(res.wordsTyped),
       netCorrect ? '' : res.correctWords + ' correct · ' + res.wrongWords + ' wrong');
     rows += calcRow('Keystrokes Typed', num(res.keystrokesTyped), '');
     rows += calcRow('Gross Word Units', pts(res.grossWordUnits), 'Keystrokes ÷ 5');
-
     if (netCorrect) {
       rows += calcRow('Correct Words', num(res.correctWords), '');
       rows += calcRow('Wrong Words Typed', num(res.wrongWords), '');
@@ -1641,7 +1595,6 @@
       rows += calcRow('Net Word Units', pts(res.netWordUnits),
         'Gross word units − penalty words');
     }
-
     rows += calcRow('Actual Accuracy', actualAccuracy.toFixed(2) + '%',
       '100 − (mistakes ' + pts(res.weightedPoints) + ' ÷ words reached ' + num(sc.allowanceBasis) + ' × 100)');
     rows += calcRow('Exam Accuracy (after rebate)', examAccuracy.toFixed(2) + '%',
@@ -1657,7 +1610,6 @@
     rows += calcRow('Required Speed', requiredLabel, '');
     rows += calcRow('Verdict', res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED', '',
       res.qualified ? 'calc-verdict-ok' : 'calc-verdict-bad');
-
     var calcNote = netCorrect
       ? (cfg.exam && cfg.exam.id === 'jkssb-junior-assistant'
           ? 'Every wrong, missing or extra word simply does not count — no free allowance, no extra penalty. In the real selection the type test carries ' + (r.meritMarks || 20) + ' of 100 merit marks, in proportion to net speed.'
@@ -1668,7 +1620,6 @@
       ? 'Mistakes within the permissible limit are free — net speed then equals gross speed. Only excess mistakes deduct penalty words from gross word units.'
       : (r.fullMistakesOnly ? 'Every error = 1 full mistake (no half mistakes). ' : '') +
         'Mistakes within the permissible limit are free — net speed then equals gross speed. Only excess mistakes deduct penalty words from gross word units.';
-
     /* ---------- Error breakdown (only categories that occurred) ---------- */
     var breakdownRows = (res.mistakeSummary || []).filter(function (m) { return m.occurrences > 0; });
     var breakdownHtml = breakdownRows.length
@@ -1682,12 +1633,10 @@
         '</td><td>' + pts(res.weightedPoints) + '</td></tr>' +
         '</tbody></table></div>'
       : '<p class="result-perfect">🎉 No mistakes — perfect typing!</p>';
-
     app.innerHTML = '<section class="page result-page">' +
       (data.analysis ? '<p class="muted small"><a href="#/profile">← Back to Profile</a> · ' +
         '📊 Test Analysis — ye full detail sirf aaj raat 12 baje tak hai; uske baad sirf ' +
         'average net, gross aur accuracy regular rahenge.</p>' : '') +
-
       /* 1 — Hero: verdict + huge net speed, nothing competing */
       '<div class="result-hero ' + (res.qualified ? 'qualified' : 'not-qualified') + '">' +
       '<span class="badge result-hero-badge">' + (res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED') + '</span>' +
@@ -1696,13 +1645,11 @@
       '<div class="progress-track result-hero-progress"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
       '<p class="result-hero-progress-label">Passage progress: ' + res.completedUnits + ' of ' +
       res.requiredUnits + ' required word units (' + pct + '%)</p></div>' +
-
       /* Accuracy switch: Actual | Exam (after rebate) */
       '<div class="acc-switch" role="group" aria-label="Accuracy view">' +
       '<button type="button" class="acc-switch-btn" data-acc-view="actual">Actual Accuracy</button>' +
       '<button type="button" class="acc-switch-btn" data-acc-view="exam">Exam Accuracy (after rebate)</button>' +
       '</div>' +
-
       /* 2 — Exactly four big stat cards */
       '<div class="result-stats">' +
       statCard('Net WPM', res.netWpm.toFixed(2), '',
@@ -1714,17 +1661,14 @@
       '<span class="rstat-caption" id="accCaption"></span></div>' +
       statCard('Total Mistakes', pts(res.weightedPoints), 'points', mistakeCaption()) +
       '</div>' +
-
       /* 3 — One clean score-calculation table */
       '<div class="card card-pad result-card"><h3 class="result-card-title">Score Calculation</h3>' +
       '<div class="table-wrap result-table-wrap"><table class="result-table calc-table"><tbody>' +
       rows + '</tbody></table></div>' +
       '<p class="muted small result-note">' + esc(calcNote) + '</p></div>' +
-
       /* 4 — Error breakdown */
       '<div class="card card-pad result-card"><h3 class="result-card-title">Error Breakdown</h3>' +
       breakdownHtml + '</div>' +
-
       /* 5 — Detailed comparison, collapsed, complete legend */
       detailCard('Detailed Comparison',
         '<div class="legend">' +
@@ -1738,7 +1682,6 @@
         '<span class="legend-item"><span class="swatch tok-unattempted"></span>Unattempted</span></div>' +
         '<h4>Original Passage</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.originalTokens, true) + '</p></div>' +
         '<h4>Your Typed Text</h4><div class="compare-panel"><p class="compare-text">' + compareHtml(res.typedTokens, false) + '</p></div>') +
-
       (res.punctuationDetail && res.punctuationDetail.length ?
         detailCard('Punctuation Detail',
           '<div class="table-wrap result-table-wrap"><table class="result-table">' +
@@ -1746,7 +1689,6 @@
           res.punctuationDetail.map(function (p) {
             return '<tr><td>' + esc(p.label || p.mark) + '</td><td>' + p.missing + '</td><td>' + p.added + '</td><td>' + p.mismatch + '</td></tr>';
           }).join('') + '</tbody></table></div>') : '') +
-
       (function () {
         var seen = {}, mw = [];
         (res.typedTokens || []).forEach(function (t) {
@@ -1763,7 +1705,6 @@
               '</td><td>' + esc(t.category) + '</td><td>' + pts(t.points || 0) + '</td></tr>';
           }).join('') + '</tbody></table></div>') : '';
       })() +
-
       detailCard('Test Details',
         '<div class="table-wrap result-table-wrap"><table class="result-table calc-table"><tbody>' +
         calcRow('Passage', cfg.title, '') +
@@ -1782,7 +1723,6 @@
           ' · Font ' + data.settings.fontPx + 'px', '') : '') +
         calcRow('Date & Time', new Date((data.attempt && data.attempt.at) || Date.now()).toLocaleString('en-IN'), '') +
         '</tbody></table></div>') +
-
       /* 6 — Actions */
       '<div class="row row-wrap center result-actions">' +
       '<button class="btn btn-primary" id="againBtn">↺ Take Test Again</button>' +
@@ -1793,7 +1733,6 @@
       '<a class="btn btn-ghost" href="#/analytics">View Analytics</a>' +
       '<button class="btn btn-ghost" id="rankBtn">🏆 Check My Rank</button>' +
       '</div><p class="center muted" id="rankOut"></p></section>';
-
     $('#againBtn').addEventListener('click', function () { setupTest(cfg); });
     function setAccView(view) {
       accView = view === 'exam' ? 'exam' : 'actual';
@@ -1851,13 +1790,11 @@
     });
     window.scrollTo(0, 0);
   }
-
   /* ================= LOGIN FIRST / PROFILE ================= */
   route('login', function () { renderAuth(); });
   route('forgot-password', function () { renderForgot(); });
   route('reset-password', function () { renderResetPassword(); });
   route('profile', function () { renderProfile(user()); });
-
   function authHero(sub) {
     return '<div class="auth-hero card">' +
       '<div class="auth-logo" aria-hidden="true">⌨️</div>' +
@@ -1897,7 +1834,6 @@
       if (location.hash === dest) navigate(); else location.hash = dest;
     });
   }
-
   function renderAuth() {
     var hasAccounts = Store.hasLocalAccounts();
     app.innerHTML = '<section class="page auth-page">' +
@@ -1974,7 +1910,6 @@
       });
     });
   }
-
   /* Forgot password: cloud mode sends a reset link to the registered
      email; local mode (Supabase not connected yet) clearly offers the
      one-time recovery code instead — no fake "email sent" claim. */
@@ -2037,7 +1972,6 @@
       });
     });
   }
-
   /* Landing screen from the email reset link. */
   function renderResetPassword() {
     var ready = Store.hasRecoverySession();
@@ -2072,7 +2006,6 @@
       });
     });
   }
-
   function badgesFor(mine) {
     var best = mine.length ? Math.max.apply(null, mine.map(function (a) { return a.netWpm; })) : 0;
     var streak = Store.streak().count;
@@ -2186,7 +2119,6 @@
       rules: d.rules, attempt: attempt, typed: d.typed,
       timeTakenSec: Math.round(d.mins * 60) });
   });
-
   var attemptsSyncState = { loading: false, error: '', lastSyncAt: 0 };
   function syncAttemptsThen(rerender, force) {
     if (attemptsSyncState.loading) return;
@@ -2216,7 +2148,6 @@
       attemptsSyncState.error = ''; syncAttemptsThen(rerender, true); rerender();
     });
   }
-
   function renderProfile(u) {
     Store.pruneTestDetails();
     var mine = Store.myAttempts();
@@ -2239,7 +2170,6 @@
       '<button class="btn btn-ghost" id="editNameBtn">✏️ Edit Name</button>' +
       (Store.supabaseConfigured() ? '' : '<button class="btn btn-ghost" id="recoveryCodeBtn">🔑 ' + (Store.hasRecoveryCode() ? 'New Recovery Code' : 'Create Recovery Code') + '</button>') +
       '<button class="btn btn-danger" id="logoutBtn">Logout</button></div></div>' +
-
       /* My Typing Progress */
       '<h2 class="section-title">📈 My Typing Progress</h2>' +
       '<div class="stat-grid">' +
@@ -2253,7 +2183,6 @@
       '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
       graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
       '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
-
       /* Owner Site Traffic: live students, logins, signups, tests. */
       (isOwner()
         ? '<div class="card card-pad owner-traffic"><h2 class="section-title">📊 Site Traffic (Owner Only)</h2>' +
@@ -2271,7 +2200,6 @@
           '<button class="btn btn-ghost" id="ownerEditNotice">✏️ Save Edit (current)</button>' +
           '<button class="btn btn-danger" id="ownerDeleteNotice">🗑️ Delete Current Notice</button></div>'
         : '') +
-
       /* Owner Social Links manager (owner only). */
       (isOwner()
         ? '<div class="card card-pad owner-social"><h2 class="section-title">🔗 Social Links (Owner Only)</h2>' +
@@ -2326,7 +2254,6 @@
       };
       reader.readAsDataURL(file);
     });
-
     if (isOwner()) {
       function loadTraffic() {
         var el = $('#ownerTraffic'); if (!el) return;
@@ -2397,7 +2324,6 @@
         loadTraffic();
       }, 30000);
       $('#ownerTrafficRefresh').addEventListener('click', loadTraffic);
-
       var currentNotice = null;
       function showCurrent(n) {
         currentNotice = n;
@@ -2430,7 +2356,6 @@
           toast('Current notice deleted.');
         }).catch(function (err) { toast(err.message || 'Notice could not be deleted.'); });
       });
-
       /* Social Links manager: load the latest saved links into the
          fields (without overwriting anything the owner already typed),
          then Save validates/normalizes and stores them for students. */
@@ -2479,7 +2404,6 @@
       });
     }
   }
-
   /* ================= ANALYTICS / HISTORY ================= */
   function routeAnalytics() {
     markCoach(3);
@@ -2514,7 +2438,6 @@
     }
   }
   route('analytics', routeAnalytics);
-
   /* LIVE ROOM: Supabase room row = source of truth; share link #/live/CODE. */
   function roomShareLink(code) {
     return location.origin + location.pathname + '#/live/' + code;
@@ -2544,13 +2467,11 @@
       '<button type="button" class="live-choice-btn active" id="liveJoinTab"><span class="tile-icon">🚪</span><strong>Join Room</strong><span class="muted small">Enter a room code</span></button>' +
       '<button type="button" class="live-choice-btn" id="liveCreateTab"><span class="tile-icon">🏁</span><strong>Create Room</strong><span class="muted small">Set matter &amp; rules</span></button>' +
       '</div>' +
-
       '<div class="card card-pad" id="joinRoomPanel"><h3 class="section-title">🚪 Join Room</h3>' +
       '<div class="field"><label class="label">Your name</label><input class="input" id="joinName" value="' + esc(userName()) + '"></div>' +
       '<div class="field"><label class="label">Room code</label><input class="input" id="joinCode" placeholder="e.g. NOVA-123456" value="' + esc(presetCode) + '" style="text-transform:uppercase"></div>' +
       '<button class="btn btn-primary btn-block" id="joinRoomBtn">Join Room</button>' +
       '<p class="muted small hidden" id="joinRoomError" role="alert"></p></div>' +
-
       '<div class="card card-pad hidden" id="createRoomPanel"><h3 class="section-title">🏁 Create Room</h3>' +
       '<div class="field"><label class="label">Your name</label><input class="input" id="roomName" value="' + esc(userName()) + '"></div>' +
       '<div class="field"><label class="label">Exam pattern</label><select class="select" id="roomExam">' +
@@ -2588,7 +2509,6 @@
       '<div class="row row-wrap"><button type="button" class="btn btn-ghost btn-sm" id="createRetryBtn">🔄 Try Again</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" id="createDemoBtn">Create demo room on this phone only</button></div>' +
       '<p class="muted small">Demo room sirf is phone par chalega — dost doosre phone se join nahi kar sakenge.</p></div></div></section>';
-
     function showLivePanel(create) {
       $('#joinRoomPanel').classList.toggle('hidden', create);
       $('#createRoomPanel').classList.toggle('hidden', !create);
@@ -2602,7 +2522,6 @@
     }
     $('#roomMatterSrc').addEventListener('change', syncOwnMatter);
     syncOwnMatter();
-
     var PRESETS = {
       bsf: { dur: '10', rebate: '5', cascading: 'off', backspace: 'off', page: 'page', wpm: 35, acc: 0 },
       crpf: { dur: '10', rebate: '5', cascading: 'on', backspace: 'off', page: 'page', wpm: 35, acc: 0 },
@@ -2683,7 +2602,6 @@
       }
       attempt(8);
     });
-
     function doJoin() {
       var raw = $('#joinCode').value;
       var code = Store.normalizeRoomCode(raw);
@@ -2730,7 +2648,6 @@
     if (presetCode) doJoin(); // opened from a share link: join straight away
     else if (codeParam) toast('Invite link ka code samajh nahi aaya — code haath se likh do.');
   });
-
   function waitingRoom(room, isHost, myName, demo) {
     clearTimers();
     if (activeRoomCleanup) { try { activeRoomCleanup(); } catch (e) {} activeRoomCleanup = null; }
@@ -2747,6 +2664,7 @@
     var channel = null, pendingMsgs = [];
     function roomSend(msg) { if (channel) channel.send(msg); else if (cloud) pendingMsgs.push(msg); }
     var raceStarted = false, countdownTarget = 0, countdownTimer = null;
+    var chatHistory = []; /* lobby -> race -> result: chat kabhi khatam nahi hoti */
     var results = []; var progressMap = {}; var lastProgressSent = 0;
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       '<div class="card card-pad center"><p class="muted">Share this code with your friends</p>' +
@@ -2764,12 +2682,13 @@
       (room.pageMode ? 'Page-to-Screen' : 'Screen-to-Screen') + '</p></div>' +
       '<div class="card card-pad"><h3 class="section-title">Participants (<span id="pCount">' + participants.length + '</span>)</h3><div id="pList"></div></div>' +
       '<div class="card card-pad"><h3 class="section-title">💬 Waiting Room Chat</h3><div class="chat-box" id="chatBox"></div>' +
-      '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div></div>' +
+      '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div>' + emojiBarHtml() + '</div>' +
       '<div class="card card-pad"><h3 class="section-title">Instructions</h3><p class="muted" id="instrText">' +
       esc(room.instructions || ('Wait for instructions from the host. Rules: ' + exam.name + ' pattern, backspace ' +
       (room.backspace || exam.backspace) + ', cascading ' + ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON' : 'OFF') +
       ', ' + (room.rebatePct != null ? room.rebatePct : 5) + '% mistakes free.')) + '</p>' +
-      (isHost ? '<div class="row"><input class="input" id="instrInput" placeholder="Write instructions for room mates…"><button class="btn btn-ghost" id="instrSend">Send Instructions</button></div>' +
+      (isHost ? '<button class="btn btn-primary btn-block" id="instrSendAll">📋 Send All Set Instructions to Students</button>' +
+        '<div class="row"><input class="input" id="instrInput" placeholder="Write instructions for room mates…"><button class="btn btn-ghost" id="instrSend">Send Instructions</button></div>' +
         '<div class="field"><label class="label">✏️ Edit matter before start (creator)</label>' +
         '<textarea class="textarea" id="editMatter" rows="4">' + esc(room.passage) + '</textarea>' +
         '<button class="btn btn-ghost btn-block" id="editMatterBtn">Update Matter for All Mates</button></div>' : '') +
@@ -2779,7 +2698,6 @@
         : '<button class="btn btn-primary btn-block" id="startRaceBtn" disabled>⏳ Waiting for host to start…</button>' +
           '<button class="btn btn-ghost btn-block" id="startAnywayBtn">Start my race anyway</button>') +
       '<button class="btn btn-ghost btn-block" id="downloadRoomPdf">⬇️ Download Passage PDF (print before race)</button></div></section>';
-
     function renderParticipants() {
       if (!$('#pCount') || !$('#pList')) return; // race/leaderboard screen par lobby DOM nahi hota
       $('#pCount').textContent = participants.length;
@@ -2789,16 +2707,42 @@
       }).join('');
     }
     renderParticipants();
-    function addChat(name, text, mine) {
-      var box = $('#chatBox'); if (!box) return;
-      var div = document.createElement('div');
-      div.className = 'chat-msg' + (mine ? ' me' : '');
-      div.innerHTML = '<strong>' + esc(name) + ':</strong> ' + esc(text);
-      box.appendChild(div); box.scrollTop = box.scrollHeight;
+    var CHAT_EMOJIS = ['😀','😂','❤️','👍','🔥','🏆','🎉','👏','💪','😎','🙏','⏱️'];
+    function emojiBarHtml() {
+      return '<div class="emoji-bar">' + CHAT_EMOJIS.map(function (e) {
+        return '<button type="button" class="emoji-btn" data-emoji="' + e + '" aria-label="emoji">' + e + '</button>'; }).join('') + '</div>';
+    }
+    function bindEmojiBar() {
+      $all('.emoji-btn').forEach(function (b) { b.addEventListener('click', function () {
+        var inp = $('#chatInput'); if (!inp) return;
+        inp.value += b.getAttribute('data-emoji'); inp.focus();
+      }); });
+    }
+    function chatHtml(m) {
+      if (m.card) return '<div class="chat-instructions"><strong>📋 Test Instructions — set by ' + esc(m.name) + '</strong>' +
+        m.text.split('\n').map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>';
+      return '<div class="chat-msg' + (m.mine ? ' me' : '') + '"><strong>' + esc(m.name) + ':</strong> ' + esc(m.text) + '</div>';
+    }
+    function addChat(name, text, mine, card) {
+      var m = { name: name, text: text, mine: !!mine, card: !!card };
+      chatHistory.push(m);
+      var box = $('#chatBox'); if (!box) return; /* race screen: history mein mehfooz, result par dikhega */
+      box.insertAdjacentHTML('beforeend', chatHtml(m));
+      requestAnimationFrame(function () { box.scrollTop = box.scrollHeight; });
+    }
+    function structuredInstructions() {
+      return ['Exam pattern: ' + exam.name, 'Matter: ' + (room.title || exam.name),
+        'Duration: ' + room.durationMin + ' minutes',
+        'Qualify: ' + (room.targetWpm || exam.requiredWpmEn) + ' net WPM' + (room.targetAccuracy ? ' + ' + room.targetAccuracy + '% accuracy' : ''),
+        'Mistake rebate: ' + (room.rebatePct != null ? room.rebatePct : 5) + '% free',
+        'Cascading: ' + ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON (strict)' : 'OFF (normal)'),
+        'Backspace: ' + backspaceLabel(room.backspace || exam.backspace) + ' (creator set for everyone)',
+        'Typing mode: ' + (room.pageMode ? 'Page-to-Screen' : 'Screen-to-Screen (S2S)'),
+        'Highlight / Scroll: candidate apni marzi se ON/OFF kar sakta hai',
+        'Race starts on GO — best of luck!'].join('\n');
     }
     addChat('Nova', 'Welcome to room ' + room.code + '! Race starts when the host begins the countdown.', false);
     bots.forEach(function (b, i) { after(1200 + i * 1600, function () { addChat(b, ['Assalamu alaikum, ready!', 'Best of luck everyone!', 'Let us race!'][i % 3], false); }); });
-
     function mergeParticipants(rows) {
       (rows || []).forEach(function (r) {
         var found = participants.some(function (p) {
@@ -2823,7 +2767,7 @@
       if (fresh.instructions && fresh.instructions !== room.instructions) {
         room.instructions = fresh.instructions;
         var el = $('#instrText'); if (el) el.textContent = fresh.instructions;
-        if (!isHost) addChat(room.host, '📋 Instructions: ' + fresh.instructions, false);
+        if (!isHost) addChat(room.host, fresh.instructions, false, true);
       }
       if (!isHost && fresh.status === 'racing' && fresh.startAt) beginCountdown(fresh.startAt);
     }
@@ -2838,7 +2782,7 @@
           if (msg.type === 'instructions' && msg.clientId !== myClientId) {
             room.instructions = msg.text;
             var el = $('#instrText'); if (el) el.textContent = msg.text;
-            addChat(msg.from || room.host, '📋 Instructions: ' + msg.text, false);
+            addChat(msg.from || room.host, msg.text, false, true);
           }
           if (msg.type === 'matter' && !isHost && msg.passage) {
             room.passage = msg.passage;
@@ -2847,6 +2791,7 @@
           if (msg.type === 'start' && !isHost) beginCountdown(msg.at);
           if (msg.type === 'result') { collectResult(msg); if (window.__novaBoardRefresh) window.__novaBoardRefresh(); }
           if (msg.type === 'progress' && msg.clientId !== myClientId) {
+            if (progressMap[msg.clientId] && progressMap[msg.clientId].pct === msg.pct) return;
             progressMap[msg.clientId] = { name: msg.from, pct: msg.pct };
             var strip = $('#raceOpponents');
             if (strip) strip.textContent = Object.keys(progressMap).map(function (k) {
@@ -2881,19 +2826,14 @@
       addChat(me, v, true);
       roomSend({ type: 'chat', from: me, clientId: myClientId, text: v });
     }
-    $('#chatSend').addEventListener('click', sendChat);
+    $('#chatSend').addEventListener('click', sendChat); bindEmojiBar();
     $('#chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
     function sendInstructions() {
-      var v = $('#instrInput').value.trim() ||
-        ('Test instructions: ' + exam.name + ' pattern, ' + room.durationMin + ' minutes. Qualify: ' +
-        (room.targetWpm || exam.requiredWpmEn) + ' net WPM' + (room.targetAccuracy ? ' + ' + room.targetAccuracy + '% accuracy' : '') +
-        '. ' + (room.rebatePct != null ? room.rebatePct : 5) + '% mistakes free, cascading ' +
-        ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON' : 'OFF') + ', backspace ' +
-        backspaceLabel(room.backspace || exam.backspace) + '. Type carefully, race starts on GO!');
+      var v = $('#instrInput').value.trim() || structuredInstructions();
       $('#instrInput').value = '';
       room.instructions = v;
       $('#instrText').textContent = v;
-      addChat(room.host, '📋 Instructions: ' + v, true);
+      addChat(room.host, v, true, true);
       roomSend({ type: 'instructions', from: room.host, clientId: myClientId, text: v });
       if (cloud) Store.loadSupabase().then(function () { return Store.updateRoom(room.code, { instructions: v }); })
         .then(function (ok) { toast(ok ? '📋 Instructions sent to all students.' : '⚠️ Instructions chat mein bhej di hain, save nahi ho sakin — dobara bhejo.'); })
@@ -2902,6 +2842,8 @@
     }
     var instrSend = $('#instrSend');
     if (instrSend) instrSend.addEventListener('click', sendInstructions);
+    var instrSendAll = $('#instrSendAll');
+    if (instrSendAll) instrSendAll.addEventListener('click', function () { $('#instrInput').value = ''; sendInstructions(); });
     var instrInput = $('#instrInput');
     if (instrInput) instrInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') sendInstructions(); });
     var editBtn = $('#editMatterBtn');
@@ -2922,7 +2864,6 @@
         date: pdfDate(), examLabel: exam.short, difficulty: 'Live Room'
       }, e.currentTarget);
     });
-
     function collectResult(msg) {
       var key = msg.clientId || msg.name;
       if (!results.some(function (x) { return (x.clientId || x.name) === key; })) results.push(msg);
@@ -2961,6 +2902,10 @@
     });
     var anywayBtn = $('#startAnywayBtn');
     if (anywayBtn) anywayBtn.addEventListener('click', function () { beginCountdown(Date.now() + 1500); });
+    function chatCtx() {
+      return { history: chatHistory, me: me, chatHtml: chatHtml, addChat: addChat, emojiBarHtml: emojiBarHtml, bindEmojiBar: bindEmojiBar,
+        send: function (v) { addChat(me, v, true); roomSend({ type: 'chat', from: me, clientId: myClientId, text: v }); } };
+    }
     function startRace() {
       if (raceStarted) return;
       raceStarted = true;
@@ -2977,7 +2922,7 @@
             if (row.finished_at && row.net_wpm != null) collectResult({ clientId: row.client_id, name: row.name,
               netWpm: +row.net_wpm, grossWpm: +row.gross_wpm, accuracy: +row.accuracy, qualified: !!row.qualified });
           });
-          renderLeaderboard(room, exam, results, lastResult || { result: { netWpm: 0, grossWpm: 0, accuracy: 0, qualified: false }, cfg: { exam: exam, title: room.title }, rules: r, attempt: {}, typed: '' }, cloud, collectResult, participants, myClientId);
+          renderLeaderboard(room, exam, results, lastResult || { result: { netWpm: 0, grossWpm: 0, accuracy: 0, qualified: false }, cfg: { exam: exam, title: room.title }, rules: r, attempt: {}, typed: '' }, cloud, collectResult, participants, myClientId, chatCtx());
         });
         return;
       }
@@ -3009,12 +2954,12 @@
             var bw = 28 + Math.random() * 26;
             collectResult({ name: b, netWpm: +bw.toFixed(2), grossWpm: +(bw + 2 + Math.random() * 3).toFixed(2), accuracy: +(88 + Math.random() * 11).toFixed(2), qualified: bw >= exam.requiredWpmEn });
           });
-          renderLeaderboard(room, exam, results, data, cloud, collectResult, participants, myClientId);
+          renderLeaderboard(room, exam, results, data, cloud, collectResult, participants, myClientId, chatCtx());
         }
       });
     }
   }
-  function renderLeaderboard(room, exam, results, myData, cloud, collectResult, allStudents, myClientId) {
+  function renderLeaderboard(room, exam, results, myData, cloud, collectResult, allStudents, myClientId, chat) {
     clearTimers();
     var medals = ['🥇', '🥈', '🥉'];
     var rankBadges = ['🥇 Rank 1 · Gold', '🥈 Rank 2 · Silver', '🥉 Rank 3 · Bronze'];
@@ -3028,7 +2973,21 @@
       (cloud ? '<p class="muted small center" id="leaderboardNote">Doston ke results aate hi yahan khud update ho jayenge.</p>' : '') +
       '<div class="row row-wrap center"><button class="btn btn-primary" id="myDetailBtn">My Detailed Result</button>' +
       '<button class="btn btn-ghost" id="roomPdfBtn">⬇️ Full Result PDF</button>' +
-      '<a class="btn btn-ghost" href="#/live">Back to Live Room</a><a class="btn btn-ghost" href="#/home">Home</a></div></section>';
+      '<a class="btn btn-ghost" href="#/live">Back to Live Room</a><a class="btn btn-ghost" href="#/home">Home</a></div>' +
+      (chat ? '<div class="card card-pad"><h3 class="section-title">💬 Live Room Chat — results ke baad bhi jaari</h3>' +
+        '<div class="chat-box" id="chatBox">' + chat.history.map(chat.chatHtml).join('') + '</div>' +
+        '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div>' + chat.emojiBarHtml() + '</div>' : '') +
+      '</section>';
+    if (chat) {
+      var cbox = $('#chatBox'); if (cbox) cbox.scrollTop = cbox.scrollHeight;
+      var sendResultChat = function () {
+        var v = $('#chatInput').value.trim(); if (!v) return;
+        $('#chatInput').value = ''; chat.send(v);
+      };
+      $('#chatSend').addEventListener('click', sendResultChat); chat.bindEmojiBar();
+      $('#chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendResultChat(); });
+      chat.addChat('Nova', '🏆 Results aa gaye hain — chat yahin se jaari hai, badhai do sab ko!', false);
+    }
     function renderBoard() {
       var sorted = sortedResults();
       var body = $('#leaderboardBody'); if (!body) return;
@@ -3083,7 +3042,6 @@
       }], e.currentTarget);
     });
   }
-
   /* ================= STENO STUDIO — AI DICTATOR (v1.8.25) ================= */
   var stenoLoading = null;
   function ensureSteno() {
@@ -3103,7 +3061,6 @@
     });
     return stenoLoading;
   }
-
   route('steno', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio — AI Dictator</h1>' +
       '<p class="page-sub">Loading dictator…</p></section>';
@@ -3112,7 +3069,6 @@
         '<div class="card card-pad"><p>Dictator load nahi ho saka — internet check karke dobara try karein.</p>' +
         '<button class="btn btn-primary" onclick="location.reload()">↻ Dobara Try Karo</button></div></section>';
     });
-
     function renderSteno(ST) {
       var prefs = Store.LS.get('stenoPrefs', {});
       var speed = prefs.speed || 100;
@@ -3127,7 +3083,6 @@
       var history = Store.LS.get('stenoHistory', []);
       var matter = { source: 'set', daily: null, uploaded: null };
       var todayStr = Store.todayStr();
-
       function savePrefs() {
         Store.LS.set('stenoPrefs', { speed: speed, gender: gender, mode: mode, pitch: pitch, fine: fine, pauseSec: pauseSec, voiceName: selectedVoiceName() });
       }
@@ -3151,7 +3106,6 @@
         if (byName) return byName;
         return ST.pickVoice(voices, d.lang, gender).voice;
       }
-
       function voiceOptionsHtml() {
         var d = dictation();
         var groups = ST.groupVoices(voices, d.lang);
@@ -3166,7 +3120,6 @@
           (groups.male.length ? '<optgroup label="👨 Male voices">' + opts(groups.male) + '</optgroup>' : '') +
           (groups.other.length ? '<optgroup label="🎙️ Other voices">' + opts(groups.other) + '</optgroup>' : '');
       }
-
       function loadVoices() {
         voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
         var sel = $('#voiceSel');
@@ -3186,7 +3139,6 @@
               : 'Best natural voice auto-selected hai. Voice quality device/browser par depend karti hai — Chrome par sabse insaan-jaisi voices milti hain.');
         }
       }
-
       function historyHtml() {
         if (!history.length) return '<p class="muted small">Abhi koi steno result save nahi hai. Pehli dictation ke baad yahan history dikhegi.</p>';
         return history.slice(0, 8).map(function (h, hi) {
@@ -3196,17 +3148,13 @@
             'STENO-' + hd.getFullYear() + pad2(hd.getMonth() + 1) + pad2(hd.getDate()) + '-' + (hi + 1), '');
         }).join('');
       }
-
       app.innerHTML = '<section class="page"><h1 class="page-title">🎧 Steno Studio — AI Dictator</h1>' +
         '<p class="page-sub">Insaan-jaisi natural voice mein dictation suno, shorthand likho, phir transcription type karke accuracy check karo.</p>' +
-
         ST.dailyCardHtml(ST.dailyPlan(todayStr), ST.recentDailyPlans(todayStr, 7), esc) +
-
         '<div class="card card-pad"><h3 class="section-title">🏆 Exam Presets</h3><div class="row row-wrap" id="presetChips">' +
         ST.PRESETS.map(function (p) {
           return '<button class="chip" data-preset="' + p.id + '" title="' + esc(p.note) + '">' + esc(p.name) + ' · ' + p.wpm + ' WPM</button>';
         }).join('') + '</div><p class="muted small">Preset practice speed set karta hai — official speed apni notification se confirm karein.</p></div>' +
-
         '<div class="card card-pad">' +
         '<div class="field"><label class="label">Dictation (topic · difficulty)</label><select class="select" id="dictSel">' +
         D.STENO_DICTATIONS.map(function (d, i) {
@@ -3215,13 +3163,11 @@
         '<div class="field"><label class="label">Ya apna matter paste karo (optional)</label>' +
         '<textarea class="textarea" id="customText" rows="3" placeholder="Apni dictation ka text yahan paste karo — khaali chhoda to upar wali dictation chalegi…"></textarea></div>' +
         ST.uploadHtml() +
-
         '<div class="field"><label class="label">Dictation Speed</label><div class="row row-wrap" id="speedChips">' +
         [60, 80, 100, 120].map(function (s) {
           return '<button class="chip' + (s === speed ? ' active' : '') + '" data-speed="' + s + '">' + s + ' WPM</button>';
         }).join('') +
         '<label class="label">Custom <input type="range" id="speedRange" min="40" max="160" step="5" value="' + speed + '"> <strong id="speedVal">' + speed + ' WPM</strong></label></div></div>' +
-
         '<div class="field"><label class="label">Voice — Male / Female</label><div class="row row-wrap" id="genderChips">' +
         [['female', '👩 Female'], ['male', '👨 Male'], ['auto', '🎙️ Best Auto']].map(function (g) {
           return '<button class="chip' + (g[0] === gender ? ' active' : '') + '" data-gender="' + g[0] + '">' + g[1] + '</button>';
@@ -3232,20 +3178,17 @@
         '<div class="row row-wrap">' +
         '<label class="label">Pitch <input type="range" id="pitchRange" min="0.8" max="1.2" step="0.05" value="' + pitch + '"> <span id="pitchVal">' + pitch + '</span></label>' +
         '<label class="label">Voice speed fine-tune <input type="range" id="fineRange" min="0.85" max="1.15" step="0.01" value="' + fine + '"> <span id="fineVal">' + fine + 'x</span></label></div></div>' +
-
         '<div class="field"><label class="label">Dictation Mode</label><div class="row row-wrap" id="modeChips">' +
         [['continuous', '▶️ Continuous'], ['phrase', '⏸️ Phrase-by-Phrase']].map(function (m) {
           return '<button class="chip' + (m[0] === mode ? ' active' : '') + '" data-mode="' + m[0] + '">' + m[1] + '</button>';
         }).join('') +
         '<label class="label">Phrase pause <input type="range" id="pauseRange" min="0" max="4" step="0.2" value="' + pauseSec + '"> <span id="pauseVal">' + pauseSec + 's</span></label></div></div>' +
-
         '<div class="row row-wrap"><button class="btn btn-primary" id="playBtn">▶️ Play Dictation</button>' +
         '<button class="btn btn-ghost" id="pauseBtn">⏸️ Pause</button>' +
         '<button class="btn btn-ghost" id="repeatBtn">🔁 Repeat Last Phrase</button>' +
         '<button class="btn btn-ghost" id="stopBtn">⏹️ Stop</button></div>' +
         '<div class="progress-track" style="margin-top:12px"><div class="progress-fill" id="dictProgress" style="width:0%"></div></div>' +
         '<p class="muted" id="dictStatus">Ready. Play dabane par 3-second countdown beep ke baad dictation shuru hogi.</p></div>' +
-
         '<div class="card card-pad"><h3 class="section-title">✍️ Transcription</h3>' +
         '<div class="row row-wrap"><label class="label">Transcription time ' +
         '<select class="select" id="transcribeMins">' +
@@ -3258,17 +3201,14 @@
         '<button class="btn btn-ghost" id="showOriginal">Show Original</button></div>' +
         '<div id="stenoScore"></div>' +
         '<div id="originalBox" class="compare-panel hidden"><p class="compare-text"></p></div></div>' +
-
         '<div class="card card-pad"><h3 class="section-title">🗂️ My Steno History</h3><div id="stenoHistory">' + historyHtml() + '</div></div>' +
         '</section>';
-
       loadVoices();
       if (window.speechSynthesis) speechSynthesis.onvoiceschanged = loadVoices;
       var matterTools = ST.bindMatterTools({
         $: $, $all: $all, esc: esc, toast: toast, today: todayStr, matter: matter,
         passageBySeed: D.passageBySeed, dictation: dictation, setSpeed: setSpeed, loadVoices: loadVoices
       });
-
       function setSpeed(s) {
         speed = Math.max(40, Math.min(160, +s || 100));
         $('#speedRange').value = speed;
@@ -3325,7 +3265,6 @@
       $('#pauseRange').addEventListener('input', function (e) {
         pauseSec = +e.target.value; $('#pauseVal').textContent = pauseSec + 's'; savePrefs();
       });
-
       function beep(freq, ms) {
         try {
           var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -3437,7 +3376,6 @@
         u.rate = ST.rateForWpm(speed, fine); u.pitch = pitch;
         speechSynthesis.speak(u);
       });
-
       $('#transcript').addEventListener('input', function (e) {
         $('#transcriptWords').textContent = ST.wordsOf(e.target.value).length + ' words';
       });
@@ -3459,7 +3397,6 @@
           }
         });
       });
-
       function analyzeTranscript() {
         var typed = $('#transcript').value.trim();
         if (!typed) { toast('Type your transcription first.'); return null; }
@@ -3505,7 +3442,6 @@
       });
     }
   });
-
   /* ================= MATCH CODE / SPEED LAB / LESSONS / GAMES / HINDI / SELF TEST ================= */
   route('match', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">✅ Match Code Checker</h1>' +
@@ -3529,7 +3465,6 @@
       });
     });
   });
-
   route('speed', function () {
     var weak = Store.LS.get('weakKeys', {});
     var keys = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -3557,7 +3492,6 @@
       });
     });
   });
-
   route('lessons', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">🎓 Typing Lessons</h1>' +
       '<p class="page-sub">Beginner lessons and drills. Accuracy first, speed will follow.</p>' +
@@ -3587,7 +3521,6 @@
         { onQuit: function () { location.hash = '#/lessons'; } });
     });
   });
-
   /* NOVA WORD BLASTER game. */
   route('games', function () {
     var DIFFS = {
@@ -3601,7 +3534,6 @@
     var pool = ((D.GAMES && D.GAMES.wordRainWords) || []).concat(LONG_WORDS);
     var diffKey = Store.LS.get('blasterDiff', 'normal');
     if (!DIFFS[diffKey]) diffKey = 'normal';
-
     app.innerHTML = '<section class="page" data-landscape-target><div class="row row-wrap">' +
       '<h1 class="page-title">💥 Nova Word Blaster</h1><span class="spacer"></span>' + landscapeBtnHtml() + '</div>' +
       '<p class="page-sub">Words are falling! Type a word correctly to blast it before it lands. ' +
@@ -3624,12 +3556,10 @@
       '<input class="input center game-input" id="gameInput" placeholder="Type the falling word…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the falling word">' +
       '<div class="row center"><button class="btn btn-ghost hidden" id="gameRestart">↺ Restart</button></div></section>';
     bindLandscape();
-
     var arena = $('#gameArena'), input = $('#gameInput'), overlay = $('#gameOverlay');
     var words = []; // {text, el, x, y, speed, kind, hp}
     var playing = false, score = 0, lives = 0, level = 1, combo = 0, blasted = 0;
     var freezeUntil = 0, lastFrame = 0, spawnTimer = null, rafId = null, sinceBoss = 0;
-
     function tone(freq, dur, type, vol) {
       if (!soundOn) return;
       try {
@@ -3831,7 +3761,6 @@
     });
     hud();
   });
-
   route('hindi', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">अ Hindi Typing</h1>' +
       '<p class="page-sub">Hindi typing practice (Mangal / Inscript layout on your keyboard). Required speed 30 WPM = 9,000 KDPH.</p>' +
@@ -3861,7 +3790,6 @@
       });
     });
   });
-
   route('selftest', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">✍️ Self Test</h1>' +
       '<p class="page-sub">Paste your own typing matter and choose the rules.</p>' +
@@ -3898,8 +3826,6 @@
       });
     });
   });
-
-
   /* EXAM UPDATES HUB: vacancy/admit/result, Apply Now official site. */
   function updateDaysLeft(dateStr, todayStr) {
     if (!dateStr) return null;
@@ -4013,7 +3939,6 @@
     showNotice(Store.notice());
     Store.fetchNotice().then(function (n) { if (location.hash.indexOf('updates') >= 0) showNotice(n); }).catch(function () {});
   });
-
   /* ================= NOTICE / DEVELOPER / ABOUT ================= */
   route('notice', function () {
     function render(n) {
@@ -4030,7 +3955,6 @@
     render(Store.notice() || D.NOTICE_DEFAULT);
     Store.fetchNotice().then(function (n) { if (location.hash.indexOf('notice') >= 0) render(n || D.NOTICE_DEFAULT); }).catch(function () {});
   });
-
   route('developer', function () {
     if (!devUnlocked) {
       var pinSet = Store.devPinSet();
@@ -4073,7 +3997,6 @@
       devUnlocked = false; sessionStorage.removeItem('nova_dev'); navigate();
     });
   });
-
   route('about', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">About Nova Typing</h1>' +
       '<div class="card card-pad"><p><strong>Nova Typing — Type Faster. Qualify Sooner.</strong></p>' +
@@ -4091,7 +4014,6 @@
     renderSocialLinks();
     $('#shareSite').addEventListener('click', shareApp);
   });
-
   /* record error words + weak keys after each saved attempt */
   var origSave = Store.saveAttempt;
   Store.saveAttempt = function (attempt) {
@@ -4116,7 +4038,6 @@
     } catch (e) {}
     return origSave(attempt);
   };
-
   /* SW registration + social-link refresh first paint ke baad (idle) —
      boot par network/CPU ka bojh kam, app turant khulti hai. */
   function whenIdle(fn) {
@@ -4156,4 +4077,5 @@
     navigate();
     if (window.hideNovaSplash) window.hideNovaSplash();
   });
-})();
+  })();
+

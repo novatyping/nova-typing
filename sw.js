@@ -1,4 +1,4 @@
-/* Nova Typing service worker — resilient navigation + versioned assets (v1.8.41).
+/* Nova Typing service worker — resilient navigation + versioned assets (v1.8.42).
    Dawar screenshot: slow network (263 B/s) par
    "This site can't be reached ERR_FAILED .../index.html" aaya.
    Purana cache-first SW: precache adhoora ho to navigation fetch fail
@@ -15,8 +15,8 @@
    - Install precache best-effort (ek file fail = baaki phir bhi cache),
      skipWaiting + clients.claim se safe turant update, purane cache delete.
    audio/test-audio.mp3 (~4.7MB) precache nahi hoti. */
-var CACHE = 'nova-typing-v1.8.41';
-var V = '?v=1.8.41'; /* asset version: naya deploy = naye URL, purana cache kabhi nahi chalega */
+var CACHE = 'nova-typing-v1.8.42';
+var V = '?v=1.8.42'; /* asset version: naya deploy = naye URL, purana cache kabhi nahi chalega */
 var ASSETS = [
   './', './index.html', './css/styles.css' + V,
   './js/config.js' + V, './js/data.js' + V, './js/scoring.js' + V, './js/pdf.js' + V, './js/store.js' + V, './js/festival.js' + V, './js/steno.js' + V, './js/app.js' + V,

@@ -80,6 +80,13 @@
   function every(ms, fn) { var t = setInterval(fn, ms); timers.push(t); return t; }
   function after(ms, fn) { var t = setTimeout(fn, ms); timers.push(t); return t; }
   function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  /* Scroll smoothness: scroll ke dauraan heavy blur/animation pause */
+  var scrollTick=false,scrollTimer=null;
+  window.addEventListener('scroll',function(){
+    if(!scrollTick){scrollTick=true;requestAnimationFrame(function(){scrollTick=false;
+      document.body.classList.add('is-scrolling');
+      clearTimeout(scrollTimer);scrollTimer=setTimeout(function(){document.body.classList.remove('is-scrolling');},140);});}
+  },{passive:true});
   function toast(msg) {
     var w = document.getElementById('toastWrap');
     var el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
@@ -1177,7 +1184,7 @@
           '<div class="s2s-pane s2s-bottom"><div class="s2s-label">⌨️ Yahan Type Karo</div>' +
           '<div class="typed-box s2s-typed" id="typedBox" title="Click here and start typing"></div></div>') +
       '</div>' +
-      '<textarea class="typing-input" id="typingInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
+      '<textarea class="typing-input" id="typingInput" inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
       '<div class="typing-actions">' +
       '<button class="btn btn-ghost typing-quit" id="quitBtn">✕ Quit Test</button>' +
       '<button class="btn btn-primary typing-submit" id="submitBtn">Submit Test</button>' +
@@ -1222,16 +1229,25 @@
     function focusOnce() { if (document.body.contains(input)) focusInput(); }
     /* NO forced fullscreen — immersive layout hi kaafi hai. */
     focusInput();
+    /* Mobile keyboard: layout sirf visible area (keyboard ke upar) mein
+       fit ho. Android par innerHeight bhi shrink hota hai, isliye
+       baseline = sabse badi dekhi height; usse 120px kam = keyboard. */
+    var vvBase = 0;
     function onVisualViewport() {
       var vv = window.visualViewport, wrap = $('#typingWrap');
-      if (vv && wrap) {
-        wrap.style.height = vv.height + 'px';
-        /* Keyboard open: compact layout taake S2S dono panes dikhein */
-        wrap.classList.toggle('keyboard-open', vv.height < window.innerHeight - 120);
-      }
+      if (!vv || !wrap) return;
+      if (vv.height > vvBase) vvBase = vv.height;
+      var kb = (vvBase - vv.height > 120) || (vv.height < window.innerHeight - 120);
+      wrap.style.height = vv.height + 'px';
+      wrap.style.maxHeight = vv.height + 'px';
+      wrap.style.transform = vv.offsetTop ? 'translateY(' + vv.offsetTop + 'px)' : '';
+      wrap.classList.toggle('keyboard-open', kb);
+      if (window.scrollY) window.scrollTo(0, 0); /* page jump roko */
+      lastScrollLine = -1; queueRender(); /* current line phir dikhe */
     }
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', onVisualViewport);
+      window.visualViewport.addEventListener('scroll', onVisualViewport);
       onVisualViewport();
     }
 
@@ -1343,6 +1359,7 @@
     /* Rotate/resize (landscape <-> portrait): caret current word ke right
        par hi rahe, auto-scroll nayi line ke hisaab se dobara lage. */
     function onViewportChange() {
+      vvBase = 0; /* rotate: nayi baseline */
       lastScrollLine = -1;
       queueRender();
     }
@@ -1378,7 +1395,7 @@
       window.removeEventListener('orientationchange', onViewportChange);
       window.removeEventListener('resize', onViewportChange);
       var vv = window.visualViewport;
-      if (vv) vv.removeEventListener('resize', onVisualViewport);
+      if (vv) { vv.removeEventListener('resize', onVisualViewport); vv.removeEventListener('scroll', onVisualViewport); }
       exitLandscape();
       clearTimers();
       stopTestAudio();

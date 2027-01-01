@@ -467,6 +467,10 @@ table.data-table tbody tr:last-child td{border-bottom:0}
   box-shadow:var(--shadow-sm);transition:transform .18s ease,box-shadow .18s ease;
 }
 .leader-row:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.rank-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:900;color:#3a2a00;background:linear-gradient(180deg,#fde68a,#f59e0b);border:1px solid rgba(0,0,0,.18);white-space:nowrap}
+.rank-badge.rb2{background:linear-gradient(180deg,#f1f5f9,#94a3b8);color:#1e293b}
+.rank-badge.rb3{background:linear-gradient(180deg,#fdba74,#cd7f32);color:#3b1d00}
+.leader-me{outline:2px solid var(--accent,#7c3aed)}
 /* ---------- Live room ---------- */
 .room-code{
   font-family:var(--font-mono);font-size:clamp(2rem,9vw,3.4rem);font-weight:950;letter-spacing:.28em;text-align:center;

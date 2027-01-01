@@ -1009,7 +1009,7 @@
   function s2sOn() { return Store.LS.get('s2sLayout', true) !== false; }
   function s2sBtnHtml() {
     var on = s2sOn();
-    return '<button class="chip s2s-toggle" id="s2sToggle" aria-pressed="' + on + '" title="Screen-to-Screen: upar matter, neeche typing">⇕ S2S ' + (on ? 'ON' : 'OFF') + '</button>';
+    return '<button class="chip s2s-toggle" id="s2sToggle" aria-pressed="' + on + '" title="Screen-to-Screen: passage above, typing below">⇕ S2S ' + (on ? 'ON' : 'OFF') + '</button>';
   }
   function bindS2sToggle(onChange) {
     var btn = $('#s2sToggle'); if (!btn) return;
@@ -1020,14 +1020,47 @@
       if (onChange) onChange(on);
     });
   }
+  /* Mobile external (OTG/Bluetooth) keyboard: virtual keyboard default
+     OFF (inputmode=none) taaki screen na ghire; hardware keys phir bhi
+     textarea mein type karte hain. Touch-only ke liye toggle. */
+  function isTouchDevice() {
+    return !!((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      navigator.maxTouchPoints > 0);
+  }
+  function virtualKbOn() { return Store.LS.get('virtualKeyboard', false) === true; }
+  function typingInputMode() { return (isTouchDevice() && !virtualKbOn()) ? 'none' : 'text'; }
+  function keyboardBtnHtml() {
+    if (!isTouchDevice()) return '';
+    var on = virtualKbOn();
+    return '<button class="chip keyboard-toggle" id="keyboardToggle" aria-pressed="' + on +
+      '" aria-label="On-screen keyboard: ' + (on ? 'ON' : 'OFF') +
+      '" title="On-screen keyboard ON/OFF. OFF = external OTG/Bluetooth keyboard ke liye, mobile keyboard nahi khulega">⌨ Keyboard ' +
+      (on ? 'ON' : 'OFF') + '</button>';
+  }
+  function bindKeyboardToggle(input, focusInput) {
+    var btn = $('#keyboardToggle');
+    if (!btn || !input) return;
+    btn.addEventListener('click', function () {
+      var on = !virtualKbOn();
+      Store.LS.set('virtualKeyboard', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = '⌨ Keyboard ' + (on ? 'ON' : 'OFF');
+      btn.setAttribute('aria-label', 'On-screen keyboard: ' + (on ? 'ON' : 'OFF'));
+      input.setAttribute('inputmode', on ? 'text' : 'none');
+      /* inputmode badalne par keyboard show/hide ke liye refocus zaroori */
+      input.blur();
+      setTimeout(function () { if (focusInput) focusInput(); }, 50);
+      toast(on ? 'On-screen keyboard ON' : 'On-screen keyboard OFF — external keyboard se type karo');
+    });
+  }
   function typingFontPx() {
     var v = +Store.LS.get('typingFontPx', 20);
     return (v >= 16 && v <= 30) ? v : 20;
   }
   function fontBtnsHtml() {
-    return '<span class="font-tools"><button class="chip font-btn" id="fontMinus" aria-label="Font chota karo">A-</button>' +
+    return '<span class="font-tools"><button class="chip font-btn" id="fontMinus" aria-label="Decrease font size">A-</button>' +
       '<span class="font-px" id="fontPx">' + typingFontPx() + 'px</span>' +
-      '<button class="chip font-btn" id="fontPlus" aria-label="Font bada karo">A+</button></span>';
+      '<button class="chip font-btn" id="fontPlus" aria-label="Increase font size">A+</button></span>';
   }
   function bindFontBtns(onChange) {
     function step(d) {
@@ -1101,7 +1134,7 @@
       '<p class="muted small">Page-to-Screen is like the real BSF/CRPF exam: print the passage, keep the paper beside the keyboard, type without seeing the passage on screen.</p>' +
       '<div class="row row-wrap">' + landscapeBtnHtml() + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
       backspaceBtnHtml(r.backspaceDefault, false, r.backspace) + s2sBtnHtml() + fontBtnsHtml() + '</div>' +
-      '<p class="muted small">⇕ <strong>S2S (Screen-to-Screen)</strong> — upar matter dikhega, neeche aapki typing hogi, bilkul exam jaisa. A-/A+ se font chota-bada karo.</p>' +
+      '<p class="muted small">⇕ <strong>S2S (Screen-to-Screen)</strong> — the passage stays above and your typing below, just like the exam. Use A-/A+ to change font size.</p>' +
       '<p class="muted small" id="backspaceNote">⌫ <strong>Backspace</strong> — exam default is ' +
       backspaceLabel(r.backspaceDefault) + '; ON/OFF is your practice choice (candidate par depend karega) and is remembered. ' +
       'Your choice does not change the official exam rule — confirm it from your notification / admit card.</p>' +
@@ -1170,21 +1203,21 @@
       '<span class="typing-timer" id="typingTimer" aria-label="Time remaining">' + fmtTime(totalSec) + '</span>' +
       '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
       backspaceBtnHtml(r.backspaceDefault, !!opts.backspaceLocked, r.backspace) + '</span>' +
-      '<span class="typing-tools">' + (mode === 'screen' ? s2sBtnHtml() : '') + fontBtnsHtml() + '</span>' +
+      '<span class="typing-tools">' + (mode === 'screen' ? s2sBtnHtml() : '') + keyboardBtnHtml() + fontBtnsHtml() + '</span>' +
       '</div>' +
       (opts.race ? '<div class="race-progress" aria-hidden="true"><div class="race-progress-fill" id="raceProgressFill"></div></div>' : '') +
       '<div class="typing-stage' + (mode === 'screen' ? ' s2s-stage' : '') + '">' +
       (mode === 'page'
         ? '<div class="typed-box" id="typedBox" title="Click here and start typing">' +
           '<span class="page-mode-note">📄 Page-to-Screen — type from your printed page</span></div>'
-        : '<div class="s2s-pane s2s-top"><div class="s2s-label">📖 Matter (upar dekho)</div>' +
+        : '<div class="s2s-pane s2s-top"><div class="s2s-label">📖 Passage</div>' +
           '<div class="passage-box" id="passageBox" title="Click here and start typing">' +
           expected.map(function (w, i) { return '<span class="word' + (i === 0 ? ' current' : '') + '" data-i="' + i + '">' + esc(w) + '</span>'; }).join(' ') +
           '</div></div><div class="s2s-divider"></div>' +
-          '<div class="s2s-pane s2s-bottom"><div class="s2s-label">⌨️ Yahan Type Karo</div>' +
+          '<div class="s2s-pane s2s-bottom"><div class="s2s-label">⌨️ Type Here</div>' +
           '<div class="typed-box s2s-typed" id="typedBox" title="Click here and start typing"></div></div>') +
       '</div>' +
-      '<textarea class="typing-input" id="typingInput" inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
+      '<textarea class="typing-input" id="typingInput" inputmode="' + typingInputMode() + '" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area"></textarea>' +
       '<div class="typing-actions">' +
       '<button class="btn btn-ghost typing-quit" id="quitBtn">✕ Quit Test</button>' +
       '<button class="btn btn-primary typing-submit" id="submitBtn">Submit Test</button>' +
@@ -1229,6 +1262,7 @@
     function focusOnce() { if (document.body.contains(input)) focusInput(); }
     /* NO forced fullscreen — immersive layout hi kaafi hai. */
     focusInput();
+    bindKeyboardToggle(input, focusInput);
     /* Mobile keyboard: layout sirf visible area (keyboard ke upar) mein
        fit ho. Android par innerHeight bhi shrink hota hai, isliye
        baseline = sabse badi dekhi height; usse 120px kam = keyboard. */

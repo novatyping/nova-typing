@@ -27,15 +27,43 @@
     });
     return pdfLoading;
   }
-  /* PDF download: chunked async + progress + double-tap guard. */
+  /* PDF v1.8.41: async click gesture ke bahar mobile par block hota tha.
+     Preload + chhoti PDF sync save + fallback tap-link + visible error. */
+  function preloadPdf() { ensurePdf().catch(function () {}); }
+  function pdfFallbackLink(name, blob, btn) {
+    try {
+      var old = document.getElementById('pdfFallbackLink');
+      if (old) old.remove();
+      var a = document.createElement('a');
+      a.id = 'pdfFallbackLink'; a.href = blob._novaUrl || URL.createObjectURL(blob);
+      a.download = name; a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'btn btn-primary';
+      a.textContent = '⬇️ Tap here to open / save PDF';
+      a.style.cssText = 'display:block;margin:12px auto;max-width:420px;text-align:center';
+      if (btn && btn.parentNode) btn.parentNode.insertBefore(a, btn.nextSibling);
+      else document.body.appendChild(a);
+      setTimeout(function () { if (a.isConnected) a.remove(); }, 180000);
+      return a;
+    } catch (e) { return null; }
+  }
   function downloadPdf(name, pages, btn) {
     if (pdfBusy) { toast('PDF ban raha hai — ek second rukiye…'); return Promise.reject(new Error('pdf busy')); }
+    if (window.NovaPdf && pages && pages.length <= 3) {
+      try {
+        var blob = window.NovaPdf.buildPdf(pages);
+        if (!blob || blob.size < 800) throw new Error('pdf empty');
+        window.NovaPdf.saveBlob(name, blob);
+        pdfFallbackLink(name, blob, btn);
+        toast('✅ PDF downloaded — na aaye to neeche wale button par tap karein.');
+        return Promise.resolve(blob);
+      } catch (err) {
+        toast('⚠️ PDF nahi ban saka — dobara tap karein.');
+        return Promise.reject(err);
+      }
+    }
     pdfBusy = true;
     var oldHtml = btn ? btn.innerHTML : null;
-    if (btn) {
-      btn.disabled = true; btn.classList.add('pdf-preparing');
-      btn.innerHTML = '⏳ Preparing PDF…';
-    }
+    if (btn) { btn.disabled = true; btn.classList.add('pdf-preparing'); btn.innerHTML = '⏳ Preparing PDF…'; }
     function restore() {
       pdfBusy = false;
       if (btn && btn.isConnected) {
@@ -48,14 +76,12 @@
         if (btn && btn.isConnected) btn.innerHTML = '⏳ Preparing PDF… ' + pct + '%';
       });
     }).then(function (blob) {
-      restore();
-      toast('✅ PDF downloaded — print karke page-to-screen practice karein.');
+      restore(); pdfFallbackLink(name, blob, btn);
+      toast('✅ PDF downloaded — na aaye to "Tap here" button dabayein.');
       return blob;
     }).catch(function (err) {
       restore();
-      if (!err || err.message !== 'pdf busy') {
-        toast('PDF nahi ban saka — internet check karke dobara try karein.');
-      }
+      if (!err || err.message !== 'pdf busy') toast('⚠️ PDF nahi ban saka — internet check karke dobara tap karein.');
       throw err;
     });
   }
@@ -399,7 +425,7 @@
     if (!recoveryHandling && /(access_token|error_code)=/.test(location.hash)) {
       recoveryHandling = true;
       if (isLoggedIn()) Store.heartbeat();
-  setInterval(function () { if (isLoggedIn() && !document.hidden) Store.heartbeat(); }, 60000);
+  setInterval(function () { if (isLoggedIn() && !document.hidden) Store.heartbeat(); }, 120000); /* traffic: 2-min heartbeat */
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && isLoggedIn()) Store.heartbeat();
   });
@@ -1816,6 +1842,7 @@
            subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId + ' | ' + testDate,
            body: lines.join('\n') }], e.currentTarget);
     });
+    if (typeof preloadPdf === 'function') preloadPdf(); /* result PDF gesture */
     $('#shareBtn').addEventListener('click', function () {
       var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Actual Accuracy ' + actualAccuracy.toFixed(2) + '%, Exam Accuracy ' + examAccuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
       if (navigator.share) navigator.share({ title: 'Nova Typing Result', text: text }).catch(function () {});

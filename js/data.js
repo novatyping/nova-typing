@@ -1076,9 +1076,6 @@
     };
   });
 
-  /* ------------------------------------------------------------------ */
-  /* Steno dictations                                                    */
-  /* ------------------------------------------------------------------ */
 
   var STENO_DICTATIONS = [
     { id: 'steno-en-60-1', title: 'English Dictation 60 WPM — Beginner Set 1', speedWpm: 60, lang: 'en', topic: 'General', difficulty: 'Easy', text: buildFromBank(EASY.concat(MEDIUM), 'steno-en-60-1', 240) },
@@ -1092,9 +1089,6 @@
     { id: 'steno-hi-100-1', title: 'हिंदी श्रुतलेख 100 शब्द प्रति मिनट — सेट 1', speedWpm: 100, lang: 'hi', topic: 'Hindi Steno', difficulty: 'Hard', text: buildFromBank(HINDI_BANK, 'steno-hi-100-1', 400) }
   ];
 
-  /* ------------------------------------------------------------------ */
-  /* Daily-news style typing matter (BSF HCM oriented, original)         */
-  /* ------------------------------------------------------------------ */
 
   var NEWS = [
     {
@@ -1138,9 +1132,6 @@
     return pool.slice(0, 3);
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Games + notice                                                      */
-  /* ------------------------------------------------------------------ */
 
   var GAMES = {
     wordRainWords: [
@@ -1156,15 +1147,6 @@
     fallingLetters: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Exam Updates hub (v1.8.18) — vacancies / admit cards / results.    */
-  /* Dawar: Updates mein daily passages nahi (exam folders mein unique  */
-  /* passages waise hi aate hain); yahan new vacancies, admit card aur  */
-  /* results honge — Defence, SSC, Railway, State aur Central exams.   */
-  /* Sirf VERIFIED items; koi invented date/vacancy nahi. Apply hamesha */
-  /* official website par hota hai — button wahi redirect karta hai.   */
-  /* Naya item add karna ho to bas is array mein ek entry daal do.      */
-  /* ------------------------------------------------------------------ */
 
   var EXAM_UPDATES = [
     {
@@ -1240,24 +1222,12 @@
     date: '2026-12-30'
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Passage topics (v1.8.32, Dawar): har exam folder mein passages    */
-  /* ek jaise nahi hone chahiye. Pehle har passage ke start mein wahi  */
-  /* exam signature line thi ("The Border Security Force guards..."),  */
-  /* isliye sab same lagta tha. Ab har passage ek topic/genre se       */
-  /* shuru hota hai — news, story, biography, science, economy,        */
-  /* environment, sports, history, geography, technology, health,      */
-  /* education, agriculture, defence, culture — opening mein jagah/    */
-  /* naam seed se badalta hai, body mein topic se judi sentences pehle  */
-  /* aati hain, aur closing bhi har baar alag hoti hai.                */
-  /* ------------------------------------------------------------------ */
 
   var PLACES = ['Srinagar','Jammu','Kupwara','Baramulla','Anantnag','Leh','Kargil','Jaipur','Lucknow','Patna','Indore','Nagpur','Kochi','Madurai','Guwahati','Shillong','Dehradun','Shimla','Amritsar','Ludhiana','Surat','Rajkot','Bhopal','Raipur','Ranchi','Bhubaneswar','Mysuru','Mangaluru','Varanasi','Prayagraj','Agra','Meerut','Kanpur','Gwalior','Udaipur','Jodhpur','Kota','Ajmer','Aligarh','Bareilly','Gorakhpur','Siliguri','Durgapur','Asansol','Warangal','Vijayawada','Salem','Kozhikode'];
   var NAMES = ['Aarav','Meera','Kabir','Ananya','Rohan','Priya','Arjun','Sneha','Vikram','Kavita','Imran','Farah','Joseph','Maria','Gurpreet','Harleen','Nikhil','Divya','Sameer','Ritu','Manoj','Sunita','Rakesh','Pooja','Aditya','Neha','Sanjay','Rekha','Vivek','Shalini','Amit','Geeta','Rajesh','Anita','Kiran','Deepak','Seema','Ashok','Mamta','Naveen','Jyoti','Suraj','Preeti','Rahul','Nisha','Varun','Ishita','Mohd Arif'];
   var HINDI_PLACES = ['श्रीनगर','जम्मू','कुपवाड़ा','बारामूला','जयपुर','लखनऊ','पटना','इंदौर','नागपुर','कोच्चि','गुवाहाटी','देहरादून','शिमला','अमृतसर','सूरत','भोपाल','रांची','मैसूर','वाराणसी','आगरा','कानपुर','उदयपुर','जोधपुर','अलीगढ़'];
   var HINDI_NAMES = ['आरव','मीरा','कबीर','अनन्या','रोहन','प्रिया','अर्जुन','स्नेहा','विक्रम','कविता','इमरान','फ़राह','गुरप्रीत','हरलीन','निखिल','दिव्या','समीर','ऋतु','मनोज','सुनीता','राकेश','पूजा','आदित्य','नेहा'];
 
-  /* [genre, title, keywords, opening] — opening mein {P}=jagah {N}=naam */
   var TOPICS = [
     ['News','River Cleanup Drive','river water clean pollution environment','Residents of {P} joined a river cleanup drive early on Sunday, removing plastic waste from the banks before sunrise.'],
     ['Story','The Night Train','train travel journey station','When the night train finally rolled into {P}, {N} clutched a small bag and searched the platform for a familiar face.'],

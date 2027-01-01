@@ -485,16 +485,16 @@
           count('attempts'),
           count('attempts', 'created_at', todayIso),
           sb.from('presence').select('name,email,page,last_seen')
-            .gte('last_seen', liveSince).order('last_seen', { ascending: false })
+            .gte('last_seen', liveSince).order('last_seen', { ascending: false }).limit(100)
             .then(function (r) { return r.error ? null : (r.data || []); }),
           sb.from('profiles').select('name,email,created_at')
             .order('created_at', { ascending: false }).limit(200)
             .then(function (r) { return r.error ? [] : (r.data || []); }),
           sb.from('login_events').select('created_at')
-            .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+            .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()).limit(5000)
             .then(function (r) { return r.error ? [] : (r.data || []); }),
           sb.from('attempts').select('created_at')
-            .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+            .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()).limit(5000)
             .then(function (r) { return r.error ? [] : (r.data || []); }),
           sb.from('presence').select('name,email,page,last_seen')
             .order('last_seen', { ascending: false }).limit(50)

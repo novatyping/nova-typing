@@ -433,11 +433,20 @@
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
-    /* Mobile par download shuru hone mein waqt lag sakta hai; 4s mein
-       revoke karne se kuch phones par khaali/blank file save hoti thi.
-       Anchor + URL 60s rakho (v1.8.39). */
+    /* Mobile par download shuru hone mein waqt lag sakta hai; anchor +
+       URL 60s rakho (v1.8.39). URL return karo taaki caller fallback
+       "tap to open" link bhi de sake (v1.8.41). */
     setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 60000);
+    blob._novaUrl = url;
     return blob;
+  }
+  /* Fallback: PDF naye tab mein kholo (iOS / in-app browser jahan
+     download attribute ignore hota hai). */
+  function openBlob(blob) {
+    var url = blob._novaUrl || URL.createObjectURL(blob);
+    var w = window.open(url, '_blank');
+    if (!w) { window.location.href = url; }
+    return url;
   }
 
   function download(filename, pages) {
@@ -454,7 +463,8 @@
 
   global.NovaPdf = {
     buildPdf: buildPdf, buildPdfAsync: buildPdfAsync,
-    download: download, downloadAsync: downloadAsync, wrap: wrap,
+    download: download, downloadAsync: downloadAsync, saveBlob: saveBlob,
+    openBlob: openBlob, wrap: wrap,
     hasDevanagari: hasDevanagari, textWidth: textWidth,
     wrapPassage: wrapPassage, todayLabel: todayLabel
   };

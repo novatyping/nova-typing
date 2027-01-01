@@ -2215,12 +2215,14 @@
       timeTakenSec: Math.round(d.mins * 60) });
   });
 
-  var attemptsSyncState = { loading: false, error: '' };
-  function syncAttemptsThen(rerender) {
+  var attemptsSyncState = { loading: false, error: '', lastSyncAt: 0 };
+  function syncAttemptsThen(rerender, force) {
     if (attemptsSyncState.loading) return;
+    if (!force && attemptsSyncState.lastSyncAt && Date.now() - attemptsSyncState.lastSyncAt < 30000) return;
     attemptsSyncState.loading = true;
     Store.fetchMyAttempts().then(function () {
       attemptsSyncState.loading = false;
+      attemptsSyncState.lastSyncAt = Date.now();
       if (attemptsSyncState.error) { attemptsSyncState.error = ''; rerender(); }
       else rerender();
     }).catch(function (e) {
@@ -2231,14 +2233,15 @@
   }
   function attemptsSyncHtml() {
     if (attemptsSyncState.error) return '<div class="empty-state card card-pad center">⚠️ ' +
-      esc(attemptsSyncState.error) + ' <button class="btn btn-ghost" id="attemptsRetry">🔄 Retry</button></div>';
+      esc(attemptsSyncState.error) + ' <button class="btn btn-ghost" id="attemptsRetry">🔄 Retry</button>' +
+      (/session/i.test(attemptsSyncState.error) ? ' <a class="btn btn-primary" href="#/login">Log in again</a>' : '') + '</div>';
     if (attemptsSyncState.loading) return '<p class="muted small center">Loading your results…</p>';
     return '';
   }
   function bindAttemptsRetry(rerender) {
     var b = $('#attemptsRetry');
     if (b) b.addEventListener('click', function () {
-      attemptsSyncState.error = ''; syncAttemptsThen(rerender); rerender();
+      attemptsSyncState.error = ''; syncAttemptsThen(rerender, true); rerender();
     });
   }
 
@@ -2265,8 +2268,7 @@
       (Store.supabaseConfigured() ? '' : '<button class="btn btn-ghost" id="recoveryCodeBtn">🔑 ' + (Store.hasRecoveryCode() ? 'New Recovery Code' : 'Create Recovery Code') + '</button>') +
       '<button class="btn btn-danger" id="logoutBtn">Logout</button></div></div>' +
 
-      /* My Typing Progress — everything profile-related lives here,
-         separate from Home (which shows only name + Profile entry). */
+      /* My Typing Progress */
       '<h2 class="section-title">📈 My Typing Progress</h2>' +
       '<div class="stat-grid">' +
       statCard('Tests today', todayAttempts.length) +
@@ -2275,10 +2277,10 @@
       statCard('Current streak', Store.streak().count + ' days') +
       '</div>' +
       coachHtml() +
+      attemptsSyncHtml() + todaysAnalysisHtml(mine) + averagesHtml(mine) +
       '<div class="card card-pad"><h3 class="section-title">Net Speed Trend (last 20 tests)</h3>' +
       graphSvg(mine.slice(-20).map(function (a) { return a.netWpm; }), 'Net WPM') +
       '<div class="row row-wrap center"><a class="btn btn-primary" href="#/analytics">📊 My Results &amp; Analytics</a></div></div>' +
-      attemptsSyncHtml() + averagesHtml(mine) + todaysAnalysisHtml(mine) +
 
       /* Owner Site Traffic: live students, logins, signups, tests. */
       (isOwner()
@@ -2286,7 +2288,7 @@
           '<div id="ownerTraffic" class="muted small">Loading traffic…</div>' +
           '<div class="row row-wrap"><button class="btn btn-ghost" id="ownerTrafficRefresh">🔄 Refresh</button></div></div>'
         : '') +
-      /* Owner Notice Control: only the owner account sees this. */
+      /* Owner Notice Control. */
       (isOwner()
         ? '<div class="card card-pad owner-notice"><h2 class="section-title">📢 Notice Control (Owner Only)</h2>' +
           '<p class="muted small">Only your account (' + esc(u.email) + ') can post, edit or delete the notice. Every student sees only the current notice on Home and the Notice Board.</p>' +
@@ -2298,9 +2300,7 @@
           '<button class="btn btn-danger" id="ownerDeleteNotice">🗑️ Delete Current Notice</button></div>'
         : '') +
 
-      /* Owner Social Links manager: only the owner account sees this.
-         YouTube / Telegram / WhatsApp links students tap in About and
-         the footer are handled from here. */
+      /* Owner Social Links manager (owner only). */
       (isOwner()
         ? '<div class="card card-pad owner-social"><h2 class="section-title">🔗 Social Links (Owner Only)</h2>' +
           '<p class="muted small">Only your account (' + esc(u.email) + ') can handle these three links. ' +
@@ -2321,8 +2321,7 @@
       '</section>';
     renderSocialLinks();
     bindAttemptsRetry(function () { if (location.hash.indexOf('profile') >= 0) renderProfile(user()); });
-    if (!attemptsSyncState.loading && !attemptsSyncState.error && !attemptsSyncState.doneProfile) {
-      attemptsSyncState.doneProfile = true;
+    if (!attemptsSyncState.loading && !attemptsSyncState.error) {
       syncAttemptsThen(function () { if (location.hash.indexOf('profile') >= 0) renderProfile(user()); });
     }
     $('#logoutBtn').addEventListener('click', function () {
@@ -2535,11 +2534,10 @@
         return '<div class="rule-row"><span>' + esc(ex ? ex.name : id) + ' (' + arr.length + ' tests)</span><strong>' + avg.toFixed(1) + ' WPM avg</strong></div>' +
           '<div class="progress-track"><div class="progress-fill" style="width:' + Math.min(100, avg / 60 * 100) + '%"></div></div>';
       }).join('') : '<p class="muted">No tests yet.</p>') + '</div>' +
-      attemptsSyncHtml() + averagesHtml(mine) + todaysAnalysisHtml(mine) +
+      attemptsSyncHtml() + todaysAnalysisHtml(mine) + averagesHtml(mine) +
       '</section>';
     bindAttemptsRetry(function () { if (location.hash.indexOf('analytics') >= 0) routeAnalytics(); });
-    if (!attemptsSyncState.loading && !attemptsSyncState.error && !attemptsSyncState.doneAnalytics) {
-      attemptsSyncState.doneAnalytics = true;
+    if (!attemptsSyncState.loading && !attemptsSyncState.error) {
       syncAttemptsThen(function () { if (location.hash.indexOf('analytics') >= 0) routeAnalytics(); });
     }
   }

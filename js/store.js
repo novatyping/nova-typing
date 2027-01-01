@@ -223,11 +223,7 @@
     return out;
   }
 
-  /* Cloud attempts merge (v1.8.39): profile pehle sirf local attempts
-     padhta tha, isliye doosre device (computer) par diye test phone
-     profile mein nahi dikhte the — cloud insert hota tha, fetch kabhi
-     nahi. Ab cloud rows local mein merge/cache hoti hain, dedupe
-     cloudId ya (label+net+mistakes+~2min time) se. */
+  /* Cloud attempts merge: cross-device results, dedupe cloudId/time. */
   function cloudRowToAttempt(r, userId) {
     return { id: 'cloud-' + r.id, cloudId: r.id, userId: userId,
       at: Date.parse(r.created_at) || Date.now(), examId: r.exam_id || '',
@@ -252,10 +248,18 @@
   }
 
   /* v1.8.40 today analysis + averages. */
+  function attemptTime(a) {
+    var v = a && a.at;
+    if (v instanceof Date) return v.getTime();
+    if (typeof v === 'string' && /^\d+$/.test(v.trim())) v = +v;
+    var t = (typeof v === 'number') ? v : Date.parse(v);
+    return isFinite(t) ? t : 0;
+  }
   function todaysAttempts(list, now) {
     var t = todayStr(now || new Date());
     return (list || []).filter(function (a) {
-      return a && a.at && todayStr(new Date(a.at)) === t;
+      var at = attemptTime(a);
+      return !!at && todayStr(new Date(at)) === t;
     });
   }
   function attemptAverages(list) {
@@ -275,7 +279,7 @@
 
   var Store = {
     LS: LS, hash: hash, uid: uid, todayStr: todayStr,
-    todaysAttempts: todaysAttempts, attemptAverages: attemptAverages,
+    todaysAttempts: todaysAttempts, attemptAverages: attemptAverages, attemptTime: attemptTime,
     ownerEmail: ownerEmail,
     isOwner: isOwner,
     supabaseConfigured: supabaseConfigured,
@@ -554,16 +558,20 @@
       if (!sess) return [];
       return all.filter(function (a) { return a.userId === sess.id; });
     },
-    /* Cloud se apne attempts laakar local mein merge karo (owner samet
-       sab users; RLS "attempts own" sirf apni rows deta hai).
-       Error par reject — UI message+retry dikhaye, silent empty nahi. */
+    /* Cloud attempts merge (sab users); auth verify, error=reject. */
     fetchMyAttempts: function () {
       var sess = currentUser();
       if (!sess) return Promise.resolve([]);
       if (!supabaseConfigured()) return Promise.resolve(Store.myAttempts());
       return loadSupabase().then(function (sb) {
         if (!sb) throw new Error('Cloud results could not load. Check internet and tap Retry.');
-        return sb.from('attempts').select('*').eq('user_id', sess.id)
+        if (!sb.auth || !sb.auth.getSession) throw new Error('Login session could not be verified. Please log in again, then tap Retry.');
+        return sb.auth.getSession().then(function (sr) {
+          var authUser = sr && sr.data && sr.data.session && sr.data.session.user;
+          if ((sr && sr.error) || !authUser || authUser.id !== sess.id) {
+            throw new Error('Login session expired — please log in again, then tap Retry.');
+          }
+          return sb.from('attempts').select('*').eq('user_id', sess.id)
           .order('created_at', { ascending: false }).limit(200)
           .then(function (r) {
             if (r.error) throw new Error('Cloud results could not load. Tap Retry.');
@@ -571,6 +579,7 @@
             LS.set('attempts', merged);
             return Store.myAttempts();
           });
+        });
       });
     },
 
@@ -931,6 +940,7 @@
       mergeAttempts: mergeAttempts,
       cloudRowToAttempt: cloudRowToAttempt,
       todaysAttempts: todaysAttempts,
+      attemptTime: attemptTime,
       attemptAverages: attemptAverages,
       todayStr: todayStr,
       DETAIL_MAX_COUNT: DETAIL_MAX_COUNT,

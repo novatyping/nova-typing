@@ -1,4 +1,3 @@
-/* ============================================================ Nova Typi */
 
 /* ---------- Variables ---------- */
 :root{
@@ -70,7 +69,6 @@ html[data-theme="light"]{
   --focus:#2563eb;
   color-scheme:light;
 }
-
 /* ---------- Reset / base ---------- */
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -122,7 +120,6 @@ p{margin:0 0 1rem}
 ::selection{background:rgba(236,72,153,.45);color:#fff}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:8px}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-
 /* ---------- Keyframes ---------- */
 @keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-36px,42px) scale(1.08)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
@@ -132,7 +129,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @keyframes shimmer{from{background-position:0% 50%}to{background-position:200% 50%}}
 @keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes caretBlink{0%,100%{opacity:1}50%{opacity:.25}}
-
 /* ---------- Layout ---------- */
 .app-header{
   position:sticky;top:0;z-index:60;height:var(--header-h);
@@ -214,7 +210,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .small{font-size:.86rem}
 .center{text-align:center}
 .hidden{display:none!important}
-
 /* ---------- Buttons & forms ---------- */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
@@ -278,7 +273,6 @@ html[data-theme="light"] .badge-green{color:#15803d}
 html[data-theme="light"] .badge-red{color:#b91c1c}
 html[data-theme="light"] .badge-amber{color:#b45309}
 html[data-theme="light"] .badge-blue{color:#1d4ed8}
-
 /* ---------- Home ---------- */
 .hero{position:relative;text-align:center;padding:clamp(26px,6vw,52px) clamp(16px,4vw,40px);overflow:hidden}
 .hero::before{content:"";position:absolute;inset:-40% -10% auto;height:80%;background:radial-gradient(closest-side,rgba(236,72,153,.28),transparent);pointer-events:none}
@@ -321,7 +315,6 @@ html[data-theme="light"] .streak-pill{color:#b45309}
   background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.42);color:var(--text-2);
 }
 .notice-bar::before{content:"📢";flex-shrink:0}
-
 /* ---------- Folders / tests ---------- */
 .folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px}
 .folder-card{
@@ -354,7 +347,6 @@ html[data-theme="light"] .streak-pill{color:#b45309}
 }
 .test-row:hover{transform:translateX(4px) translateY(-2px);box-shadow:var(--shadow);border-color:var(--border-strong);text-decoration:none}
 .test-num{width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:grid;place-items:center;font-weight:950;color:#fff;background:var(--grad-cb);box-shadow:0 10px 20px rgba(59,130,246,.32),inset 0 1px 0 rgba(255,255,255,.35)}
-/* Branded matter rows v1.8.35: badge | white strip black naam+ID | actions */
 .matter-row{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:12px;padding:12px;border-left:5px solid #2563eb}
 .test-badge{width:74px;height:58px;flex:none;align-content:center;text-align:center;line-height:1.05}
 .test-badge small{font-size:.66rem;font-weight:950;letter-spacing:.14em}
@@ -366,7 +358,6 @@ html[data-theme="light"] .streak-pill{color:#b45309}
 .row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .lock-free{font-size:.8rem;font-weight:900;color:#4ade80;white-space:nowrap}
 html[data-theme="light"] .lock-free{color:#15803d}
-
 /* ---------- Typing ---------- */
 .typing-wrap{display:flex;flex-direction:column;gap:15px;animation:fadeUp .5s ease both}
 .stats-bar{
@@ -425,7 +416,6 @@ html[data-theme="light"] .word.extra{color:#7e22ce}
 .rule-row:last-child{border-bottom:0}
 .rule-locked{opacity:.62}
 .rule-locked::after{content:"🔒 Locked";font-size:.78rem;font-weight:850;color:var(--amber);white-space:nowrap}
-
 /* ---------- Result ---------- */
 .progress-track{height:14px;border-radius:999px;background:rgba(143,154,196,.24);border:1px solid var(--border);overflow:hidden;box-shadow:inset 0 2px 5px rgba(0,0,0,.18)}
 .progress-fill{
@@ -477,7 +467,6 @@ table.data-table tbody tr:last-child td{border-bottom:0}
   box-shadow:var(--shadow-sm);transition:transform .18s ease,box-shadow .18s ease;
 }
 .leader-row:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-
 /* ---------- Live room ---------- */
 .room-code{
   font-family:var(--font-mono);font-size:clamp(2rem,9vw,3.4rem);font-weight:950;letter-spacing:.28em;text-align:center;
@@ -501,7 +490,6 @@ table.data-table tbody tr:last-child td{border-bottom:0}
 }
 .participant-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)}
 .participant-row+.participant-row{margin-top:9px}
-
 /* ---------- Misc ---------- */
 .back-btn{
   position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));z-index:90;
@@ -554,7 +542,6 @@ html[data-theme="light"] .modal{background:#fff}
   position:relative;z-index:1;margin-top:10px;padding:30px 18px calc(96px + env(safe-area-inset-bottom));
   text-align:center;color:var(--muted);border-top:1px solid var(--border);font-size:.92rem;line-height:1.7;
 }
-/* Social links (v1.8.3): three separate brand buttons, never mixed — You */
 .social-row{display:flex;justify-content:center;align-items:stretch;gap:12px;flex-wrap:wrap;margin:14px 0}
 .social-row-left{justify-content:flex-start}
 .social-btn{
@@ -591,7 +578,6 @@ html[data-theme="light"] .modal{background:#fff}
 .empty-state::before{content:"🌱";display:block;font-size:2.2rem;margin-bottom:9px}
 .divider{height:1px;border:0;margin:24px 0;background:linear-gradient(90deg,transparent,var(--border-strong),transparent)}
 .print-only{display:none!important}
-
 /* ---------- Responsive ---------- */
 @media (max-width:900px){
   .grid-tiles{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
@@ -647,8 +633,6 @@ html[data-theme="light"] .modal{background:#fff}
   .tile-sub{font-size:.8rem}
   .stat-live{flex-basis:44%}
 }
-
-/* ---------- White exam typing screen (real-exam look) ---------- Whenev */
 html[data-theme] .typing-wrap{
   background:#ffffff;color:#111827;border:1px solid #d7dae3;border-radius:var(--radius-lg);
   padding:clamp(16px,3.5vw,30px);box-shadow:0 24px 50px rgba(0,0,0,.35);
@@ -674,7 +658,6 @@ html[data-theme] .typing-wrap .passage-box.page-mode::after{color:#475569}
 html[data-theme] .typing-wrap .muted{color:#64748b}
 html[data-theme] .typing-wrap .kbd-hint{color:#64748b}
 html[data-theme] .typing-wrap .timer-warn{color:#dc2626!important}
-
 .test-audio-btn{font-weight:850}
 html[data-theme] .typing-wrap .test-audio-btn{background:#eef2ff;border:1.5px solid #a5b4fc;color:#312e81}
 html[data-theme] .typing-wrap .test-audio-btn.active{background:var(--grad-cb);border-color:transparent;color:#fff}
@@ -684,14 +667,12 @@ html[data-theme] .exam-white{background:#ffffff;color:#111827;border:1px solid #
 html[data-theme] .exam-white .muted{color:#64748b}
 html[data-theme] .exam-white .input{background:#ffffff;color:#111827;border:1.5px solid #cbd5e1}
 html[data-theme] .exam-white .input::placeholder{color:#94a3b8}
-
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   body::before,body::after{animation:none}
   .tile:hover,.folder-card:hover,.btn:hover,.social-btn:hover{transform:none}
 }
-
 /* ---------- Print ---------- */
 @media print{
   @page{size:A4;margin:16mm 14mm}
@@ -725,7 +706,6 @@ html[data-theme] .exam-white .input::placeholder{color:#94a3b8}
   a{color:#000;text-decoration:none}
   .card,.result-hero,.rstat,.compare-panel,.passage-box,.info-item{break-inside:avoid;page-break-inside:avoid}
 }
-
 /* ---------- Login-first trust screen ---------- */
 .auth-page{max-width:760px;margin:0 auto;display:grid;gap:18px}
 .auth-hero{position:relative;text-align:center;padding:clamp(26px,6vw,46px) clamp(18px,5vw,42px);overflow:hidden}
@@ -742,7 +722,6 @@ html[data-theme] .exam-white .input::placeholder{color:#94a3b8}
 .auth-dev{text-align:center;margin:14px 0 0;color:var(--muted);font-size:.92rem}
 body.auth-locked .notice-bar{display:none!important}
 @media (prefers-reduced-motion:reduce){.auth-logo{animation:none}}
-
 /* ---------- Forgot / reset password ---------- */
 .auth-forgot-row{text-align:right;margin:6px 0 0}
 .auth-link{color:var(--accent,#a855f7);font-weight:850;text-decoration:none}
@@ -750,9 +729,6 @@ body.auth-locked .notice-bar{display:none!important}
 .auth-success{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.12);color:var(--text);font-weight:750;text-align:center}
 .auth-note{margin:0 0 16px;padding:12px 14px;border-radius:14px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);font-size:.94rem}
 .recovery-code{margin:14px auto;padding:16px 12px;max-width:420px;border-radius:16px;border:2px dashed var(--border-strong);background:var(--surface);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(1.25rem,5vw,1.7rem);font-weight:900;letter-spacing:.08em;text-align:center;word-break:break-all}
-
-/* ---------- v1.8.0: Home/Profile, folder sections, compact Live Room,
-   Nova Word Blaster, landscape full screen ---------- */
 .home-hero{padding-bottom:clamp(18px,4vw,30px)}
 .home-notice{margin:0 0 8px;border-color:rgba(245,158,11,.5)}
 .home-notice .section-title{margin-top:0}
@@ -763,7 +739,6 @@ body.auth-locked .notice-bar{display:none!important}
 .folder-section .section-title:first-child{margin-top:0}
 #folderDailyList{margin-top:14px}
 #folderTestList{margin-top:14px}
-
 .live-choice{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 16px}
 .live-choice-btn{
   display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 14px;cursor:pointer;
@@ -775,7 +750,6 @@ body.auth-locked .notice-bar{display:none!important}
 .live-choice-btn:hover{transform:translateY(-3px)}
 .live-choice-btn.active{border-color:var(--pink,#ec4899);box-shadow:0 16px 34px rgba(236,72,153,.32)}
 @media (max-width:480px){.live-choice{gap:10px}.live-choice-btn{padding:16px 8px;font-size:1rem}}
-
 /* Nova Word Blaster */
 .game-hud{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;padding:12px;margin:14px 0 10px;
   border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);font-weight:800}
@@ -823,7 +797,6 @@ body.auth-locked .notice-bar{display:none!important}
   .game-arena{height:52vh;min-height:320px}
   .game-hud{gap:6px 12px;font-size:.92rem;padding:10px}
 }
-
 /* Landscape full screen (mobile typing) */
 .rotate-hint{display:none;color:var(--muted);font-size:.86rem;font-weight:750}
 body.nova-landscape .container{max-width:none;padding:10px 12px 90px}
@@ -842,8 +815,6 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
   .game-arena{height:calc(100vh - 215px);min-height:230px}
   .hero{padding:16px}
 }
-
-
 .notice-bar{
   margin:10px auto 0;max-width:1180px;width:calc(100% - 28px);
   background:linear-gradient(120deg,rgba(245,158,11,.22),rgba(168,85,247,.16),rgba(34,197,94,.14));
@@ -858,8 +829,6 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
   50%{box-shadow:0 6px 30px rgba(245,158,11,.34)}
 }
 @media (prefers-reduced-motion:reduce){.notice-bar{animation:none}}
-
-
 .notice-bar{overflow:hidden;animation:newsGlow 2.6s ease-in-out 4}
 .notice-bar .news-track{
   display:inline-block;white-space:nowrap;padding-left:100%;
@@ -877,8 +846,6 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
   .notice-bar{animation:none}
   .notice-bar .news-track{animation:none;white-space:normal;padding-left:0}
 }
-
-/* ---------- Cozy typing: caret, highlight toggle ---------- */
 .typing-caret{
   display:inline-block;width:3px;height:1.15em;margin:0 1px;vertical-align:-.18em;
   border-radius:2px;background:var(--caret);
@@ -892,8 +859,6 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
 .highlight-toggle[aria-pressed="true"]{border-color:var(--caret);color:var(--text)}
 .typed-box{cursor:text}
 .typed-box .typed-placeholder{color:var(--muted);font-size:1rem}
-
-/* ---------- Result page (clean redesign v1.8.14) ---------- One hero, f */
 .result-page{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
 .result-hero{
   padding:clamp(28px,6vw,44px) clamp(20px,5vw,40px);border-radius:var(--radius-lg);
@@ -918,7 +883,6 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
 .result-hero-progress{max-width:520px;margin:20px auto 0;background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.30)}
 .result-hero-progress .progress-fill{background:#fff;box-shadow:none}
 .result-hero-progress-label{margin:9px 0 0;font-size:.88rem;font-weight:700;opacity:.92}
-
 .result-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .rstat{
   display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;
@@ -931,7 +895,6 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
 .rstat-value{font-size:clamp(1.7rem,5vw,2.3rem);font-weight:950;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--text)}
 .rstat-value small{font-size:.45em;font-weight:850;color:var(--muted);letter-spacing:.04em}
 .rstat-caption{font-size:.76rem;line-height:1.45;color:var(--muted)}
-
 .result-card{padding:clamp(20px,4vw,30px)}
 .result-card-title{
   margin:0 0 16px;font-size:1.15rem;font-weight:900;letter-spacing:.01em;
@@ -966,7 +929,6 @@ html[data-theme="light"] .calc-table tr.calc-verdict-bad .calc-value{color:#b91c
 .result-note{margin:14px 2px 0;line-height:1.6}
 .result-perfect{margin:4px 0;font-size:1.05rem;font-weight:850;text-align:center;padding:14px 0}
 .result-actions{justify-content:center;padding-top:4px}
-
 details.result-detail{padding:0;overflow:hidden}
 details.result-detail>summary{
   cursor:pointer;list-style:none;padding:19px 22px;font-weight:900;font-size:1.05rem;
@@ -977,7 +939,6 @@ details.result-detail>summary::after{content:"▾";color:var(--muted);font-size:
 details.result-detail[open]>summary::after{content:"▴"}
 details.result-detail>.detail-body{padding:0 22px 22px;display:flex;flex-direction:column;gap:14px}
 details.result-detail>.detail-body h4{margin:6px 0 0;font-size:.95rem;font-weight:900}
-
 @media (max-width:640px){
   .result-page{gap:16px}
   .result-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
@@ -985,8 +946,6 @@ details.result-detail>.detail-body h4{margin:6px 0 0;font-size:.95rem;font-weigh
   table.result-table th,table.result-table td{padding:11px 13px}
   .result-actions .btn{flex:1 1 42%}
 }
-
-/* ---------- Immersive typing screen (v1.8.15) ---------- Dawar: during  */
 body.typing-immersive{overflow:hidden}
 body.typing-immersive .app-header,
 body.typing-immersive .footer,
@@ -1076,7 +1035,6 @@ html[data-theme="light"] .typing-immersive-wrap .word.wrong{color:#b04a3a}
 }
 html[data-theme="light"] .typing-actions .typing-quit{color:#b91c1c;background:rgba(239,68,68,.06)}
 .typing-actions .typing-quit:hover{background:rgba(239,68,68,.16)}
-/* Landscape (setup-screen button still available before the test): immer */
 body.nova-landscape .container{padding:0}
 body.nova-landscape .typing-immersive-wrap{min-height:100dvh}
 body.nova-landscape .passage-box,
@@ -1109,8 +1067,6 @@ body.nova-landscape .typed-box{max-height:none}
   body.typing-immersive .container{height:auto}
   html[data-theme] .typing-immersive-wrap{height:auto;max-height:none;background:#fff}
 }
-
-/* Exam Updates hub (v1.8.18): vacancies / admit cards / results */
 .updates-chips{margin:8px 0}
 .updates-list{display:grid;gap:14px;margin:14px 0}
 .update-card{display:grid;gap:8px}
@@ -1123,14 +1079,11 @@ html[data-theme="dark"] .update-count{color:#4ade80}
 .update-actions{margin-top:4px}
 .update-actions .btn{flex:1 1 160px;text-align:center}
 .update-expired{opacity:.55;filter:grayscale(.6)}
-
 /* Festival / holiday greeting */
 html[data-festival]{
   --grad-vp:linear-gradient(135deg,var(--fest-1) 0%,var(--fest-3) 100%);
   --grad-brand:linear-gradient(90deg,var(--fest-1),var(--fest-3) 55%,var(--fest-2));
 }
-/* Header ke neeche festival rangon ki patti (tri-colour dinon par
-   saffron/white/green saaf dikhega) */
 html[data-festival] .app-header{
   border-bottom:3px solid transparent;
   border-image:linear-gradient(90deg,var(--fest-1) 0 33%,var(--fest-2) 33% 66%,var(--fest-3) 66% 100%) 1;
@@ -1141,7 +1094,6 @@ html[data-festival] body::before{background:radial-gradient(circle at 35% 35%,va
 html[data-festival] body::after{background:radial-gradient(circle at 35% 35%,var(--fest-3),var(--fest-1) 68%,transparent 72%)}
 html[data-festival] .chip.active{background:var(--grad-vp)}
 html[data-festival] .section-title::after{background:linear-gradient(90deg,var(--fest-1),transparent)}
-
 /* Home banner: overlay ke baad bhi pura din greeting dikhe */
 .festival-banner{
   display:flex;align-items:center;gap:12px;margin:0 0 18px;
@@ -1154,7 +1106,6 @@ html[data-festival] .section-title::after{background:linear-gradient(90deg,var(-
 }
 .festival-banner-emoji{font-size:1.9rem;line-height:1;flex:0 0 auto}
 .festival-banner-text{font-size:.98rem;line-height:1.45}
-
 /* Full-screen greeting overlay */
 .festival-overlay{
   position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;
@@ -1183,19 +1134,14 @@ html[data-festival] .section-title::after{background:linear-gradient(90deg,var(-
   .festival-card,.festival-emoji{animation:none!important}
 }
 @media print{.festival-overlay,.festival-banner{display:none!important}}
-
-/* ============================================================ Performan */
 /* Long lists: off-screen cards ka layout/paint skip */
 .tile,.update-card,.result-detail{content-visibility:auto;contain-intrinsic-size:auto 160px}
-/* Typing immersive: animated orbs band — GPU sirf typing ke liye */
 body.typing-immersive::before,body.typing-immersive::after{display:none}
 body.typing-immersive .brand-name{animation:none}
 @media (max-width:820px){
-  /* background-attachment:fixed mobile scroll jank ki badi wajah hai */
+  /* background-attachment fixed + blur mobile par lag; halka */
   body{background-attachment:scroll}
-  /* blur(70px) wale bade orbs: gradient khud soft hai, filter hatao */
   body::before,body::after{filter:none;animation:none;opacity:.4}
-  /* har card par backdrop-blur = scroll lag; rang waisa hi rakha */
   .card{backdrop-filter:none;-webkit-backdrop-filter:none}
   .app-header{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
   .page{animation-duration:.32s}
@@ -1207,10 +1153,7 @@ body.typing-immersive .brand-name{animation:none}
   html{scroll-behavior:auto}
   body::before,body::after,.brand-name,.tile,.page{animation:none!important;transition:none!important}
 }
-
 /* v1.8.22 Dawar screenshot fixes */
-
-
 .page-title{color:var(--text)}
 section:fullscreen,[data-landscape-target]:fullscreen{
   background:var(--bg);color:var(--text);overflow-y:auto;padding:14px;
@@ -1218,9 +1161,6 @@ section:fullscreen,[data-landscape-target]:fullscreen{
 section:fullscreen .page-title,
 body.nova-landscape .page-title{color:var(--text)}
 body.nova-landscape .container{max-width:none}
-
-/* Exam passage: white screen, black text — bilkul exam jaisa.
-   Cozy cream override; dark theme mein bhi passage white/black. */
 html[data-theme] .typing-immersive-wrap .passage-box,
 html[data-theme] .typing-immersive-wrap .typed-box,
 html[data-theme] .typing-wrap .passage-box,
@@ -1248,8 +1188,6 @@ html[data-theme] .typing-wrap .word.extra{color:#7e22ce}
   color:#000000;text-decoration:none;
 }
 .typed-box .typed-placeholder,.page-mode-note{color:#475569}
-
-/* Caret: current word ke bilkul LEFT edge par clear vertical bar, letter */
 .typing-caret{
   display:inline-block;width:3px;height:1.15em;
   margin:0 2px 0 0;vertical-align:-.18em;
@@ -1257,8 +1195,6 @@ html[data-theme] .typing-wrap .word.extra{color:#7e22ce}
   animation:caretBlink 1.05s ease-in-out infinite;
 }
 @media (prefers-reduced-motion:reduce){.typing-caret{animation:none}}
-
-/* Top bar fit: timer + 4 toggles phone width mein, cut kabhi nahi. Pehle */
 .typing-topbar{flex-wrap:wrap;row-gap:6px}
 .typing-toggles{
   flex:1 1 auto;min-width:0;overflow:visible;flex-wrap:wrap;
@@ -1285,30 +1221,24 @@ html[data-theme] .typing-wrap .word.extra{color:#7e22ce}
     background:#ffffff;color:#000000;
   }
 }
-
-/* v1.8.23 PDF download fix: Preparing state, double-tap guard */
 .btn[disabled]{opacity:.65;cursor:wait;pointer-events:none}
 .btn.pdf-preparing{position:relative}
-
-/* v1.8.24 Steno AI Dictator: sliders + score cards mobile-fit */
 input[type=range]{accent-color:var(--cyan,#06b6d4);max-width:150px;vertical-align:middle}
 #stenoScore .stat-card{flex:1 1 120px}
 @media (max-width:640px){
   input[type=range]{max-width:110px}
   #stenoScore .stat-card{flex:1 1 42%}
 }
-
 /* v1.8.25 Steno daily matter + upload your own matter */
 .daily-matter-card{border:2px solid var(--cyan,#06b6d4)}
 .file-input{max-width:100%;padding:10px}
 #dailyRecent .chip{min-height:38px}
 #matterInfo{font-weight:600}
-
-/* v1.8.26 S2S split screen (Dawar: upar matter, neeche typing — TypingBa */
 .typing-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .font-tools{display:inline-flex;align-items:center;gap:4px}
 .font-btn{min-width:40px;min-height:38px;padding:6px 8px;font-weight:900}
 .font-px{font-size:.78rem;font-weight:800;color:var(--text-2);min-width:34px;text-align:center}
+/* v1.8.26 S2S split screen */
 .s2s-toggle[aria-pressed="true"]{border-color:#2563eb;color:var(--text)}
 html[data-theme] .typing-immersive-wrap .passage-box,
 html[data-theme] .typing-immersive-wrap .typed-box{font-size:var(--typing-font,20px)}
@@ -1331,7 +1261,6 @@ html[data-theme] .typing-immersive-wrap .typed-box{font-size:var(--typing-font,2
 }
 .s2s-typed{border-style:solid;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;cursor:text}
 .typing-caret-bottom{margin:0 0 0 1px}
-/* Single-screen (S2S OFF): purana layout — sirf matter, poori stage */
 .s2s-off .s2s-label,.s2s-off .s2s-divider,.s2s-off .s2s-bottom{display:none}
 .s2s-off .s2s-top{flex:1 1 auto}
 @media (max-width:640px){
@@ -1353,8 +1282,7 @@ body.nova-landscape .s2s-stage .s2s-typed{max-height:none}
 /* Recent test tap = analysis (v1.8.27) */
 a.recent-test-row{color:inherit;cursor:pointer}
 a.recent-test-row:active{transform:scale(.99)}
-
-/* v1.8.28 Dawar screenshot fixes: highlight OFF, caret right, toggles fit, S2S keyboard. */
+/* v1.8.28 Dawar screenshot fixes */
 html[data-theme] .typing-wrap.highlight-off .word.current,
 html[data-theme] .typing-immersive-wrap.highlight-off .word.current{
   background:transparent!important;border-bottom-color:transparent!important;color:#000000!important;
@@ -1367,10 +1295,8 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.wrong,
 html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
   color:#000000!important;text-decoration:none!important;background:transparent!important;
 }
-/* Caret: word ke right edge par clear neeli bar, dono modes mein */
 .typing-caret{width:3px;height:1.2em;margin:0 0 0 2px;background:#2563eb;box-shadow:0 0 0 1px rgba(37,99,235,.25)}
 .typing-caret-bottom{margin:0 0 0 2px}
-
 .typing-stage.s2s-stage{min-height:0}
 .s2s-top{flex:55 1 0;min-height:96px}
 .s2s-bottom{flex:45 1 0;min-height:72px}
@@ -1396,7 +1322,6 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
   .s2s-label{font-size:.72rem;padding:1px 4px 3px}
   .s2s-divider{margin:4px 2px;height:4px}
 }
-
 .keyboard-open{gap:6px;padding-top:6px;padding-bottom:6px}
 .keyboard-open .typing-topbar{row-gap:4px}
 .keyboard-open .typing-toggles .chip{min-height:32px}
@@ -1408,8 +1333,7 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
 .keyboard-open .s2s-top{flex:55 1 0;min-height:84px}
 .keyboard-open .s2s-bottom{flex:45 1 0;min-height:60px}
 .keyboard-open .typing-actions .btn{min-height:44px;font-size:.95rem}
-
-/* v1.8.29: purani cached CSS/JS wajah thi; highlight OFF, toggles 2x2. */
+/* v1.8.29: purani cached CSS/JS wajah thi */
 html[data-theme] .typing-wrap.highlight-off .word.current,
 html[data-theme] .typing-immersive-wrap.highlight-off .word.current,
 html[data-theme] .typing-wrap.highlight-off.s2s-off .word.current,
@@ -1433,8 +1357,7 @@ html[data-theme] .typing-wrap.highlight-off.s2s-on .word.current{
   }
   .keyboard-open .typing-toggles .chip{min-height:33px;font-size:.82rem}
 }
-
-/* v1.8.30 Dawar: ek hi cursor — S2S upar nahi, sirf neeche; black patla. */
+/* v1.8.30 Dawar: ek hi cursor */
 .s2s-on .passage-box .typing-caret{display:none!important}
 .typing-wrap .typing-caret,.typing-immersive-wrap .typing-caret,.typing-caret{
   width:2px;height:1.1em;margin:0 1px;background:#000000!important;
@@ -1442,8 +1365,40 @@ html[data-theme] .typing-wrap.highlight-off.s2s-on .word.current{
 }
 .typing-caret-bottom{margin:0 1px}
 .typed-box .typed-placeholder{margin-left:2px}
-
 /*v34 acc switch*/
 .acc-switch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
 .acc-switch-btn{border:2px solid var(--border,#cbd5e1);background:var(--surface,#fff);color:var(--text,#111);border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-size:.9rem}
 .acc-switch-btn.active{background:linear-gradient(135deg,#2563eb,#9333ea);color:#fff;border-color:transparent}
+/*v36 mobile keyboard + landscape desktop-like*/
+.typing-immersive-wrap{box-sizing:border-box}
+.keyboard-open .typing-topbar{flex-wrap:nowrap;min-height:34px;gap:6px}
+.keyboard-open .typing-title{display:none}
+.keyboard-open .typing-timer{font-size:1rem;padding:5px 10px}
+.keyboard-open .typing-toggles{order:0;flex:1 1 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.keyboard-open .typing-toggles .chip{min-height:31px;padding:4px 2px;font-size:.72rem}
+.keyboard-open .typing-tools{order:0;margin-left:0}
+.keyboard-open .font-px{display:none}
+.keyboard-open .passage-box,.keyboard-open .typed-box{font-size:min(var(--typing-font,20px),19px)!important}
+.keyboard-open .typing-actions .btn{min-height:42px}
+@media (orientation:landscape) and (min-width:700px) and (max-height:560px){
+ html[data-theme] .typing-immersive-wrap{gap:6px;padding:8px 14px}
+ .typing-topbar{flex-wrap:nowrap;min-height:36px;gap:8px}
+ .typing-title{display:block;flex:0 1 220px}
+ .typing-toggles{order:0;flex:1 1 auto;display:flex;gap:5px}
+ .typing-toggles .chip{min-height:34px;padding:5px 9px;font-size:.8rem}
+ .typing-tools{order:0;margin-left:0}
+ .s2s-on .typing-stage{flex-direction:row}
+ .s2s-on .s2s-top{flex:55 1 0;min-height:0}
+ .s2s-on .s2s-bottom{flex:45 1 0;min-height:0}
+ .s2s-on .s2s-divider{width:5px;height:auto;margin:2px 6px}
+ html[data-theme] .typing-immersive-wrap .passage-box,html[data-theme] .typing-immersive-wrap .typed-box{font-size:clamp(18px,3.6vh,24px);line-height:1.6;padding:14px 22px}
+ .typing-actions .btn{min-height:44px}
+}
+/*v36 desktop scroll perf*/
+html{scroll-behavior:smooth}
+body.is-scrolling::before,body.is-scrolling::after{animation-play-state:paused}
+body.is-scrolling .app-header{backdrop-filter:none;-webkit-backdrop-filter:none}
+.card,.tile,.matter-row,.exam-card,.update-card{content-visibility:auto;contain-intrinsic-size:auto 120px}
+.passage-box,.typed-box{contain:layout paint;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.race-progress-fill{will-change:width}
+@media (hover:none){html{scroll-behavior:auto}}

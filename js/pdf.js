@@ -171,10 +171,12 @@
   /* ---------------- drawing primitives ---------------- */
   function num(n) { return Math.round(n * 100) / 100; }
   function text(x, y, str, size, bold, col) {
-    return num((col || BLACK)[0]) + ' ' + num((col || BLACK)[1]) + ' ' +
+    /* Tm (absolute matrix) + explicit Tr/Tz: strict/old mobile viewers
+       Td-relative text kabhi blank dikhate hain (v1.8.42). */
+    return 'q ' + num((col || BLACK)[0]) + ' ' + num((col || BLACK)[1]) + ' ' +
       num((col || BLACK)[2]) + ' rg\n' +
-      'BT /' + (bold ? 'F2' : 'F1') + ' ' + num(size) + ' Tf ' +
-      num(x) + ' ' + num(y) + ' Td (' + esc(str) + ') Tj ET\n';
+      'BT /' + (bold ? 'F2' : 'F1') + ' ' + num(size) + ' Tf 0 Tr 100 Tz ' +
+      '1 0 0 1 ' + num(x) + ' ' + num(y) + ' Tm (' + esc(str) + ') Tj ET Q\n';
   }
   function centered(y, str, size, bold, maxW) {
     var f = fitText(str, size, bold, maxW || (INNER_R - INNER_X), Math.min(9, size));
@@ -356,11 +358,18 @@
     var pageIds = contentIds.map(function (cid) {
       return addObj('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + PAGE_W + ' ' + PAGE_H + '] ' +
         '/Contents ' + cid + ' 0 R ' +
-        '/Resources << /Font << /F1 ' + fontId + ' 0 R /F2 ' + fontBoldId + ' 0 R >> >> >>');
+        '/Resources << /ProcSet [/PDF /Text] /Font << /F1 ' + fontId + ' 0 R /F2 ' + fontBoldId + ' 0 R >> >> >>');
     });
     var pagesObjId = addObj('<< /Type /Pages /Kids [' +
       pageIds.map(function (i) { return i + ' 0 R'; }).join(' ') + '] /Count ' + pageIds.length + ' >>');
     var catalogId = addObj('<< /Type /Catalog /Pages ' + pagesObjId + ' 0 R >>');
+    var now = new Date();
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    var stamp = 'D:' + now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate()) +
+      p2(now.getHours()) + p2(now.getMinutes()) + p2(now.getSeconds());
+    var infoId = addObj('<< /Title (Nova Typing) /Creator (Nova Typing) ' +
+      '/Producer (Nova Typing) /CreationDate (' + stamp + ') /ModDate (' + stamp + ') >>');
+    var fileId = '<' + (stamp.replace(/\D/g, '') + '4e6f7661547970696e67').slice(0, 32) + '>';
     /* Binary marker line: kuch mobile PDF viewers iske bina file ko
        text samajh kar blank/corrupt dikhate hain (v1.8.39). Offsets
        isi string par bante hain, isliye marker pehle jodna zaroori. */
@@ -376,7 +385,7 @@
       out += ('0000000000' + offsets[i]).slice(-10) + ' 00000 n \n';
     }
     out += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root ' + catalogId +
-      ' 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
+      ' 0 R /Info ' + infoId + ' 0 R /ID [' + fileId + fileId + '] >>\nstartxref\n' + xrefPos + '\n%%EOF\n';
     /* Latin-1 bytes: Blob string UTF-8 encode karta hai, jisse binary
        marker ke bytes badal kar xref offsets galat ho jate. */
     var bytes = new Uint8Array(out.length);

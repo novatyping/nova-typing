@@ -85,6 +85,25 @@
       throw err;
     });
   }
+  function downloadResultImage(filename,title,subtitle,lines){
+    var cv=document.createElement('canvas');cv.width=1240;cv.height=1754;
+    var c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1240,1754);
+    c.strokeStyle='#111';c.lineWidth=3;c.strokeRect(48,48,1144,1614);
+    c.fillStyle='#111';c.textAlign='center';c.font='bold 52px Georgia,serif';
+    c.fillText(String(title).slice(0,52),620,150);c.font='38px Georgia,serif';
+    c.fillText(String(subtitle||''),620,215);
+    c.beginPath();c.moveTo(100,260);c.lineTo(1140,260);c.stroke();
+    c.textAlign='left';c.font='40px Georgia,serif';var y=340;
+    (lines||[]).slice(0,26).forEach(function(ln){if(y<1534){c.fillText(String(ln).slice(0,64),100,y);y+=58;}});
+    c.textAlign='center';c.font='34px Georgia,serif';
+    c.fillText('Nova Typing - nova-typing.vercel.app',620,1694);
+    return new Promise(function(res,rej){cv.toBlob(function(b){
+      if(!b)return rej(new Error('image'));
+      var u=URL.createObjectURL(b),a=document.createElement('a');
+      a.href=u;a.download=filename;document.body.appendChild(a);a.click();
+      setTimeout(function(){a.remove();URL.revokeObjectURL(u);},60000);res(b);
+    },'image/png');});
+  }
   function hasDevanagari(text) { return /[\u0900-\u097F]/.test(text || ''); }
   var Fest = window.NovaFestival || null; /* festival greeting + theme (v1.8.19) */
   var todayFestival = null;
@@ -1797,6 +1816,7 @@
       '<button class="btn btn-primary" id="againBtn">↺ Take Test Again</button>' +
       '<a class="btn btn-ghost" href="#/folders">Back to Practice</a>' +
       '<button class="btn btn-ghost" id="resultPdfBtn">⬇️ Result PDF</button>' +
+      '<button class="btn btn-ghost" id="resultImgBtn">🖼️ Result Image</button>' +
       '<button class="btn btn-ghost" id="shareBtn">📤 Share Result</button>' +
       '<a class="btn btn-ghost" href="#/analytics">View Analytics</a>' +
       '<button class="btn btn-ghost" id="rankBtn">🏆 Check My Rank</button>' +
@@ -1825,8 +1845,8 @@
       var top = mine.length ? Math.max(1, Math.round(rank / mine.length * 100)) : 100;
       $('#rankOut').textContent = 'Your rank among your ' + mine.length + ' tests: #' + rank + ' · Top ' + top + '% · Net ' + res.netWpm.toFixed(2) + ' WPM';
     });
-    $('#resultPdfBtn').addEventListener('click', function (e) {
-      var lines = [
+    function resultLines() {
+      return [
         'Status: ' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED'),
         'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + requiredLabel,
         'Actual Accuracy: ' + actualAccuracy.toFixed(2) + '%   Exam Accuracy (after rebate): ' + examAccuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph) +
@@ -1837,10 +1857,19 @@
         '', 'Error Breakdown:'
       ].concat(breakdownRows.map(function (m) { return '- ' + m.label + ': ' + m.occurrences + ' (' + m.points + ' points)'; }))
         .concat(['', 'Original Passage:', cfg.text, '', 'Your Typed Text:', data.typed]);
+    }
+    $('#resultPdfBtn').addEventListener('click', function (e) {
+      var lines = resultLines();
       downloadPdf('Nova-Typing-Result-' + resultId + '.pdf',
         [{ kind: 'detail', title: 'Typing Test Result - ' + cfg.title,
            subtitle: (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId + ' | ' + testDate,
            body: lines.join('\n') }], e.currentTarget);
+    });
+    $('#resultImgBtn').addEventListener('click', function () {
+      downloadResultImage('Nova-Typing-Result-' + resultId + '.png','Typing Test Result',
+        (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED') + ' | ' + resultId,resultLines().slice(0,8))
+        .then(function(){toast('✅ Result image downloaded.');})
+        .catch(function(){toast('⚠️ Image nahi ban saki — PDF try karein.');});
     });
     if (typeof preloadPdf === 'function') preloadPdf(); /* result PDF gesture */
     $('#shareBtn').addEventListener('click', function () {

@@ -94,8 +94,6 @@
   }
 
   function isSingularPluralPair(a, b) {
-    // One form is the other plus a trailing "s" or "es"
-    // (book/books, class/classes, box/boxes, go/goes).
     return (
       a === b + 's' || a === b + 'es' ||
       b === a + 's' || b === a + 'es'
@@ -137,7 +135,6 @@
         var best = cost[i - 1][j - 1] + weights[cat] + EPS * i;
         var bestChoice = 'pair';
 
-        // Adjacent swapped pair: expected[i-2..i-1] typed in reverse order.
         if (i >= 2 && j >= 2 &&
             expected[i - 2] === typed[j - 1] &&
             expected[i - 1] === typed[j - 2] &&
@@ -155,7 +152,6 @@
       }
     }
 
-    // Reconstruct backwards, then reverse.
     var entries = [];
     i = n; j = m;
     while (i > 0 || j > 0) {
@@ -235,7 +231,6 @@
         }
       }
       if (at === -1) {
-        // Append before the unattempted tail (or at the very end).
         at = entries.length;
         for (var t = 0; t < entries.length; t++) {
           if (entries[t].unattempted) { at = t; break; }
@@ -329,8 +324,6 @@
     var cascading = !!options.cascading;
     var fullMistakesOnly = !!options.fullMistakesOnly; // CAPF: every error = 1
     var weights = weightsFor(fullMistakesOnly);
-    // durationMin is the actual minutes used; fall back to 1 if missing
-    // or invalid so speeds never divide by zero.
     var durationMin = Number(options.durationMin);
     if (!isFinite(durationMin) || durationMin <= 0) durationMin = 1;
     var requiredWpm = options.requiredWpm == null ? 35 : Number(options.requiredWpm);
@@ -366,8 +359,6 @@
         }
       });
       basis = lastAligned + 1;
-      // Unattempted tail: missing entries beyond the last aligned
-      // expected token carry no points and are excluded from the summary.
       entries.forEach(function (entry) {
         if (entry.category === 'missing' &&
             entry._expectedIndex != null &&
@@ -379,7 +370,6 @@
       insertPseudos(entries, spacingAndIndentation(originalText, typedText, weights));
     }
 
-    // ---- Tallies -------------------------------------------------------
     var weightedPoints = 0;
     var fullMistakes = 0;
     var halfMistakes = 0;
@@ -404,7 +394,6 @@
     var wordsTyped = typed.length;
     var wrongWords = Math.max(0, wordsTyped - correctWords);
 
-    // ---- Allowance, penalty, penalized flags ---------------------------
     var allowanceBasis = basis;
     var allowedPoints = (netCorrectMode || errorLimitMode) ? 0
       : fixedAllowanceMode ? allowedMistakesFixed
@@ -439,19 +428,15 @@
         entry.penalized = false;
         return;
       }
-      // Earliest mistakes consume the allowance first; a mistake is
-      // penalized if any part of it falls beyond the allowance.
       entry.penalized = allowanceLeft < entry.points;
       allowanceLeft = Math.max(0, allowanceLeft - entry.points);
     });
 
-    // ---- Speed ----------------------------------------------------------
     var totalKeystrokesGiven = originalText.length;
     var grossWpm = grossWordUnits / durationMin;
     var netWpm = netWordUnits / durationMin;
     var kdph = keystrokesTyped * 60 / durationMin;
 
-    // ---- Accuracy -------------------------------------------------------
     var accuracy = correctWords / Math.max(1, wordsTyped) * 100;
     var weightedErrorRate;
     if (allowanceBasis > 0) {
@@ -476,7 +461,6 @@
           : (excessPoints > 0 ? 100 : 0)))
       : actualAccuracy;
 
-    // ---- Qualification --------------------------------------------------
     /* Units gate uses the same unit as net speed for each mode:
        penalty/error-limit = keystroke word units, net-correct = words. */
     var penaltyMode = !netCorrectMode && !errorLimitMode;
@@ -492,7 +476,6 @@
                     (!requiredAccuracy || accuracy >= requiredAccuracy - 1e-9) &&
                     (!errorLimitPct || weightedErrorRate <= errorLimitPct + 1e-9);
 
-    // ---- Mistake summary (always 9 rows) --------------------------------
     var mistakeSummary = SUMMARY_DEFS.map(function (def) {
       var row = {
         type: def.type,
@@ -512,7 +495,6 @@
       return row;
     });
 
-    // ---- Token views ------------------------------------------------------
     var tokens = entries.map(function (entry) {
       return {
         expected: entry.expected,
@@ -536,14 +518,10 @@
 
     var typedTokens = [];
     entries.forEach(function (entry) {
-      // Every real typed token, in order. Empty cascading tokens and
-      // spacing/indentation pseudo-entries are not typed words.
       if (entry._typedIndex != null && entry.typed) {
         typedTokens.push({ text: entry.typed, category: entry.category });
       }
     });
-    // typedTokens must cover every typed token even if alignment ever
-    // dropped one; fall back to the raw token list in that case.
     if (typedTokens.length !== typed.length) {
       typedTokens = typed.map(function (text) {
         var found = null;

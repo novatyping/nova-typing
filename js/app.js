@@ -249,8 +249,8 @@
      the passage: qualification stays possible and honest. */
   function practiceRules(exam, lang, text) {
     var r = rulesFor(exam, lang);
-    var units = r.scoringMode === 'error-limit' ? text.length / 5
-      : text.trim().split(/\s+/).length;
+    var units = r.scoringMode === 'net-correct' ? text.trim().split(/\s+/).length
+      : text.length / 5; /* penalty/error-limit net = keystroke units */
     var fit = Math.floor(units / r.requiredWpm);
     if (fit >= 1 && fit < r.durationMin) r.durationMin = fit;
     return r;
@@ -1517,18 +1517,21 @@
       rows += calcRow('Total Mistakes', pts(res.weightedPoints) + ' points', mistakeCaption());
       rows += calcRow('Permissible Mistakes', pts(res.allowedPoints),
         fixedAllow ? 'First ' + r.allowedMistakes + ' mistakes are free'
-          : r.freeErrorPct + '% of words reached — free, no penalty');
-      rows += calcRow('Beyond Permissible', pts(res.excessPoints), 'Total mistakes − permissible');
+          : r.freeErrorPct + '% of ' + num(sc.allowanceBasis) + ' words reached — free, no penalty');
+      rows += calcRow('Beyond Permissible', pts(res.excessPoints),
+        'Total mistakes − permissible (0 if within limit)');
       rows += calcRow('Penalty Words Deducted', '−' + pts(penaltyWords),
-        'Beyond permissible × ' + r.penaltyPerExcess + ' words',
+        'Beyond permissible × ' + r.penaltyPerExcess + ' words' +
+          (penaltyWords === 0 ? ' — within permissible, no deduction' : ''),
         penaltyWords > 0 ? 'calc-bad' : '');
-      rows += calcRow('Net Words', pts(res.netWordUnits), 'Words reached − extra words − penalty');
+      rows += calcRow('Net Word Units', pts(res.netWordUnits),
+        'Gross word units − penalty words');
     }
 
     rows += calcRow('Time Taken', fmtTime(timeTakenSec), r.durationMin + ' minute test');
     rows += calcRow('Net Speed', res.netWpm.toFixed(2) + ' WPM',
       netCorrect ? 'Correct words ÷ minutes'
-        : errLimit ? 'Correct keystrokes ÷ 5 ÷ minutes' : 'Net words ÷ minutes');
+        : errLimit ? 'Correct keystrokes ÷ 5 ÷ minutes' : 'Net word units ÷ minutes');
     rows += calcRow('KDPH', num(Math.round(res.kdph)), 'Key depressions per hour');
     rows += calcRow('Required Speed', requiredLabel, '');
     rows += calcRow('Verdict', res.qualified ? '✓ QUALIFIED' : '✗ NOT QUALIFIED', '',
@@ -1541,9 +1544,9 @@
       : errLimit
       ? 'Net speed counts only correct key depressions, and weighted errors must stay within the error limit.'
       : fixedAllow
-      ? 'Qualification is decided only after penalty words are subtracted from your net speed.'
+      ? 'Mistakes within the permissible limit are free — net speed then equals gross speed. Only excess mistakes deduct penalty words from gross word units.'
       : (r.fullMistakesOnly ? 'Every error = 1 full mistake (no half mistakes). ' : '') +
-        'Qualification is decided only after penalty words are subtracted from your net speed.';
+        'Mistakes within the permissible limit are free — net speed then equals gross speed. Only excess mistakes deduct penalty words from gross word units.';
 
     /* ---------- Error breakdown (only categories that occurred) ---------- */
     var breakdownRows = (res.mistakeSummary || []).filter(function (m) { return m.occurrences > 0; });
@@ -1577,7 +1580,7 @@
       '<div class="result-stats">' +
       statCard('Net WPM', res.netWpm.toFixed(2), '',
         netCorrect ? 'Correct words ÷ minutes'
-          : errLimit ? 'Correct keys ÷ 5 ÷ minutes' : 'Net words ÷ minutes') +
+          : errLimit ? 'Correct keys ÷ 5 ÷ minutes' : 'Net word units ÷ minutes') +
       statCard('Gross WPM', res.grossWpm.toFixed(2), '', 'Keystrokes ÷ 5 ÷ minutes') +
       statCard('Accuracy', displayAccuracy.toFixed(2), '%', '100 − (mistakes ÷ words reached × 100)') +
       statCard('Total Mistakes', pts(res.weightedPoints), 'points', mistakeCaption()) +

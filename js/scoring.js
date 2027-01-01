@@ -421,9 +421,17 @@
       }
     });
     var correctKeyUnits = correctKeystrokes / 5;
+    /* Gross is keystroke-based (1 word unit = 5 key depressions).
+       Penalty modes (CAPF 5% rebate, UPSSSC fixed allowance) deduct
+       ONLY the excess-mistake penalty from those same gross units:
+       mistakes within the permissible limit => penalty 0 => net = gross.
+       (v1.8.33 Dawar bug: net used token count while gross used
+       keystrokes/5, so net fell far below gross even with 0 penalty.) */
+    var keystrokesTyped = typedText.length;
+    var grossWordUnits = keystrokesTyped / 5;
     var netWordUnits = netCorrectMode ? correctWords
       : errorLimitMode ? correctKeyUnits
-      : Math.max(0, referenceAlignedUnits - wordUnitsDeducted);
+      : Math.max(0, grossWordUnits - wordUnitsDeducted);
 
     var allowanceLeft = allowedPoints;
     entries.forEach(function (entry) {
@@ -438,9 +446,7 @@
     });
 
     // ---- Speed ----------------------------------------------------------
-    var keystrokesTyped = typedText.length;
     var totalKeystrokesGiven = originalText.length;
-    var grossWordUnits = keystrokesTyped / 5;
     var grossWpm = grossWordUnits / durationMin;
     var netWpm = netWordUnits / durationMin;
     var kdph = keystrokesTyped * 60 / durationMin;
@@ -456,10 +462,14 @@
     var weightedAccuracy = Math.max(0, 100 - weightedErrorRate);
 
     // ---- Qualification --------------------------------------------------
+    /* Units gate uses the same unit as net speed for each mode:
+       penalty/error-limit = keystroke word units, net-correct = words. */
+    var penaltyMode = !netCorrectMode && !errorLimitMode;
     var requiredUnits = Math.min(
-      errorLimitMode ? Math.floor(originalText.length / 5) : expected.length,
+      penaltyMode || errorLimitMode ? Math.floor(originalText.length / 5) : expected.length,
       Math.ceil(requiredWpm * durationMin));
     var completedUnits = errorLimitMode ? Math.floor(correctKeyUnits)
+      : penaltyMode ? Math.floor(netWordUnits)
       : allowanceBasis - fullMistakeExpectedTokens;
     /* Qualification is decided ONLY on post-penalty net speed: */
     var qualified = netWpm >= requiredWpm - 1e-9 &&

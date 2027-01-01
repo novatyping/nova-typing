@@ -1402,3 +1402,8 @@ body.is-scrolling .app-header{backdrop-filter:none;-webkit-backdrop-filter:none}
 .passage-box,.typed-box{contain:layout paint;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .race-progress-fill{will-change:width}
 @media (hover:none){html{scroll-behavior:auto}}
+
+/*v37 ext kb*/
+.keyboard-toggle{white-space:nowrap}
+@media(pointer:fine){.keyboard-toggle{display:none}}
+@media(max-width:640px){.keyboard-toggle{min-height:34px;padding:5px 8px;font-size:.78rem}}

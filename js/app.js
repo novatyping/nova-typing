@@ -3,8 +3,6 @@
 (function () {
   'use strict';
   var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore;
-  /* PDF engine (17KB) lazy-loads on first PDF tap only (perf v1.8.20) —
-     boot par har student ko iska weight nahi uthana padta. */
   var pdfLoading = null, pdfBusy = false;
   function ensurePdf() {
     if (window.NovaPdf) return Promise.resolve(window.NovaPdf);
@@ -27,8 +25,6 @@
     });
     return pdfLoading;
   }
-  /* PDF v1.8.41: async click gesture ke bahar mobile par block hota tha.
-     Preload + chhoti PDF sync save + fallback tap-link + visible error. */
   function preloadPdf() { ensurePdf().catch(function () {}); }
   function pdfFallbackLink(name, blob, btn) {
     try {
@@ -114,8 +110,6 @@
   var lastResult = null, lastTestConfig = null;
   var devUnlocked = sessionStorage.getItem('nova_dev') === '1';
   var activeRoomCleanup = null; // closes the live-room channel on route change
-  /* Test Audio preference (owner's own 10-minute typing sound file
-     during a test). Falls back to the older header 'sound' preference. */
   var soundOn = Store.LS.get('testAudio', Store.LS.get('sound', true));
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -125,7 +119,6 @@
   function every(ms, fn) { var t = setInterval(fn, ms); timers.push(t); return t; }
   function after(ms, fn) { var t = setTimeout(fn, ms); timers.push(t); return t; }
   function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
-  /* Scroll smoothness: scroll ke dauraan heavy blur/animation pause */
   var scrollTick=false,scrollTimer=null;
   window.addEventListener('scroll',function(){
     if(!scrollTick){scrollTick=true;requestAnimationFrame(function(){scrollTick=false;
@@ -141,9 +134,6 @@
   function userName() { var u = user(); return u ? u.name : 'Aspirant'; }
   function isLoggedIn() { return !!user(); }
   function isOwner() { return !!(Store.isOwner && Store.isOwner(user())); }
-  /* Time-based greeting (student's local time, neutral English):
-     5am–12pm Good Morning, 12pm–5pm Good Afternoon,
-     5pm–9pm Good Evening, 9pm–5am Good Night. */
   function greeting(date) {
     var h = (date || new Date()).getHours();
     if (h >= 5 && h < 12) return 'Good Morning';
@@ -152,7 +142,6 @@
     return 'Good Night';
   }
 
-  /* SOCIAL LINKS: owner-managed; empty = Coming soon. */
   var SOCIAL_DEFS = [
     { key: 'youtube', label: 'YouTube', sub: 'Watch lectures',
       icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 8.8v6.4L15.5 12z" fill="#fff"/></svg>' },
@@ -178,9 +167,6 @@
   function socialRowHtml() {
     return SOCIAL_DEFS.map(socialBtnHtml).join('');
   }
-  /* Refresh every social row on the page (footer, About, owner preview)
-     from the current links. Home intentionally has no social card:
-     the same three buttons already live at the end in the footer. */
   function renderSocialLinks() {
     $all('[data-social-row]').forEach(function (row) { row.innerHTML = socialRowHtml(); });
   }
@@ -193,9 +179,6 @@
     }).catch(function () { renderSocialLinks(); return socialLinks; });
   }
 
-  /* Compact Share App action in the header (top-right, just left of
-     the profile icon). Uses the phone share sheet where available;
-     otherwise copies the live link and confirms with a toast. */
   function copyShareLink(text) {
     function done() { toast('Link copied — share it with friends.'); }
     function fallbackCopy() {
@@ -219,14 +202,11 @@
     var text = 'Nova Typing — free typing practice for BSF HCM, CRPF HCM, SSC and other exams. Practice here:';
     if (navigator.share) {
       navigator.share({ title: 'Nova Typing', text: text, url: url }).catch(function (err) {
-        /* Student cancelled the share sheet: do nothing. Any other
-           share failure falls back to copying the link. */
         if (!err || err.name !== 'AbortError') copyShareLink(text + ' ' + url);
       });
     } else copyShareLink(text + ' ' + url);
   }
 
-  /* Landscape: sirf wide layout toggle, NO orientation lock / forced fullscreen. */
   function landscapeBtnHtml() {
     return '<button type="button" class="btn btn-ghost btn-sm landscape-btn" data-landscape>📱 Landscape Layout</button>' +
       '<span class="rotate-hint" data-rotate-hint>↻ Phone sideways ghumao — wide layout ready hai.</span>';
@@ -234,7 +214,6 @@
   function exitLandscape() {
     document.body.classList.remove('nova-landscape');
     $all('[data-landscape]').forEach(function (b) { b.textContent = '📱 Landscape Layout'; });
-    /* Safety: agar kisi purane version se fullscreen atka ho to saaf exit. */
     try {
       if (document.fullscreenElement && document.exitFullscreen) {
         var xp = document.exitFullscreen();
@@ -271,7 +250,6 @@
       durationMin: exam.durationMin,
       requiredWpm: lang === 'hi' ? exam.requiredWpmHi : exam.requiredWpmEn,
       cascading: !!exam.cascading,
-      /* Exam default stays as configured (CAPF OFF, SSC ON, JKSSB */
       backspaceDefault: exam.backspace || 'off',
       backspace: effectiveBackspace(exam.backspace || 'off'),
       freeErrorPct: exam.freeErrorPct != null ? exam.freeErrorPct : 5,
@@ -296,9 +274,6 @@
     if (extra) for (var k in extra) o[k] = extra[k];
     return o;
   }
-  /* Short practice passages (daily/news) cannot reach the required word
-     units in the full exam duration, so scale the practice duration to
-     the passage: qualification stays possible and honest. */
   function practiceRules(exam, lang, text) {
     var r = rulesFor(exam, lang);
     var units = r.scoringMode === 'net-correct' ? text.trim().split(/\s+/).length
@@ -307,16 +282,12 @@
     if (fit >= 1 && fit < r.durationMin) r.durationMin = fit;
     return r;
   }
-  /* AR Typing Platform-style passage PDF metadata (see js/pdf.js):
-     bordered serif page, 3-line header, line character counts. */
   function pdfDate(iso) {
     if (!iso) { var d = new Date(), pp = function (n) { return (n < 10 ? '0' : '') + n; }; return pp(d.getDate()) + '-' + pp(d.getMonth() + 1) + '-' + d.getFullYear(); }
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
     return m ? m[3] + '-' + m[2] + '-' + m[1] : iso;
   }
   function examDifficulty(exam, testNo) {
-    /* Single source of truth in data.js: the label always matches the
-       bank the passage was actually built from. */
     return D.difficultyForTest(exam.id, testNo);
   }
 
@@ -2773,7 +2744,8 @@
     if (!isHost) participants.push({ name: me, host: false, clientId: myClientId });
     var bots = demo ? ['Aamir', 'Priya', 'Rahul', 'Sana'].slice(0, 2 + Math.floor(Math.random() * 3)) : [];
     bots.forEach(function (b) { participants.push({ name: b, bot: true }); });
-    var channel = null;
+    var channel = null, pendingMsgs = [];
+    function roomSend(msg) { if (channel) channel.send(msg); else if (cloud) pendingMsgs.push(msg); }
     var raceStarted = false, countdownTarget = 0, countdownTimer = null;
     var results = []; var progressMap = {}; var lastProgressSent = 0;
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
@@ -2851,6 +2823,7 @@
       if (fresh.instructions && fresh.instructions !== room.instructions) {
         room.instructions = fresh.instructions;
         var el = $('#instrText'); if (el) el.textContent = fresh.instructions;
+        if (!isHost) addChat(room.host, '📋 Instructions: ' + fresh.instructions, false);
       }
       if (!isHost && fresh.status === 'racing' && fresh.startAt) beginCountdown(fresh.startAt);
     }
@@ -2862,9 +2835,10 @@
             mergeParticipants([{ client_id: msg.clientId, name: msg.from, is_host: !!msg.isHost }]);
             addChat('Nova', msg.from + ' room mein aa gaya hai.', false);
           }
-          if (msg.type === 'instructions') {
+          if (msg.type === 'instructions' && msg.clientId !== myClientId) {
             room.instructions = msg.text;
             var el = $('#instrText'); if (el) el.textContent = msg.text;
+            addChat(msg.from || room.host, '📋 Instructions: ' + msg.text, false);
           }
           if (msg.type === 'matter' && !isHost && msg.passage) {
             room.passage = msg.passage;
@@ -2880,6 +2854,7 @@
           }
         });
         activeRoomCleanup = function () { if (channel) channel.close(); channel = null; };
+        pendingMsgs.splice(0).forEach(function (m) { if (channel) channel.send(m); });
         if (channel) channel.send({ type: 'join', from: me, clientId: myClientId, isHost: isHost });
         Store.upsertParticipant(room.code, { clientId: myClientId, name: me, isHost: isHost })
           .then(function () { return Store.fetchParticipants(room.code); })
@@ -2904,19 +2879,31 @@
       var v = $('#chatInput').value.trim(); if (!v) return;
       $('#chatInput').value = '';
       addChat(me, v, true);
-      if (channel) channel.send({ type: 'chat', from: me, clientId: myClientId, text: v });
+      roomSend({ type: 'chat', from: me, clientId: myClientId, text: v });
     }
     $('#chatSend').addEventListener('click', sendChat);
     $('#chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
-    var instrSend = $('#instrSend');
-    if (instrSend) instrSend.addEventListener('click', function () {
-      var v = $('#instrInput').value.trim(); if (!v) return;
+    function sendInstructions() {
+      var v = $('#instrInput').value.trim() ||
+        ('Test instructions: ' + exam.name + ' pattern, ' + room.durationMin + ' minutes. Qualify: ' +
+        (room.targetWpm || exam.requiredWpmEn) + ' net WPM' + (room.targetAccuracy ? ' + ' + room.targetAccuracy + '% accuracy' : '') +
+        '. ' + (room.rebatePct != null ? room.rebatePct : 5) + '% mistakes free, cascading ' +
+        ((room.cascading != null ? room.cascading : exam.cascading) ? 'ON' : 'OFF') + ', backspace ' +
+        backspaceLabel(room.backspace || exam.backspace) + '. Type carefully, race starts on GO!');
+      $('#instrInput').value = '';
       room.instructions = v;
       $('#instrText').textContent = v;
-      addChat(room.host, 'Instructions: ' + v, true);
-      if (channel) channel.send({ type: 'instructions', text: v });
-      if (cloud) Store.updateRoom(room.code, { instructions: v });
-    });
+      addChat(room.host, '📋 Instructions: ' + v, true);
+      roomSend({ type: 'instructions', from: room.host, clientId: myClientId, text: v });
+      if (cloud) Store.loadSupabase().then(function () { return Store.updateRoom(room.code, { instructions: v }); })
+        .then(function (ok) { toast(ok ? '📋 Instructions sent to all students.' : '⚠️ Instructions chat mein bhej di hain, save nahi ho sakin — dobara bhejo.'); })
+        .catch(function () { toast('⚠️ Instructions save nahi ho sakin — dobara bhejo.'); });
+      else toast('📋 Instructions sent.');
+    }
+    var instrSend = $('#instrSend');
+    if (instrSend) instrSend.addEventListener('click', sendInstructions);
+    var instrInput = $('#instrInput');
+    if (instrInput) instrInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') sendInstructions(); });
     var editBtn = $('#editMatterBtn');
     if (editBtn) editBtn.addEventListener('click', function () {
       var v = $('#editMatter').value.trim();
@@ -2925,8 +2912,8 @@
       addChat(room.host, '🔔 Matter updated — please download/print the new matter before the start.', true);
       /* Full new matter to every mate (broadcast + room row for polling),
          not just a truncated note. */
-      if (channel) channel.send({ type: 'matter', from: room.host, passage: v });
-      if (cloud) Store.updateRoom(room.code, { passage: v });
+      roomSend({ type: 'matter', from: room.host, passage: v });
+      if (cloud) Store.loadSupabase().then(function () { Store.updateRoom(room.code, { passage: v }); });
       toast('Matter updated for all mates.');
     });
     $('#downloadRoomPdf').addEventListener('click', function (e) {
@@ -2957,10 +2944,10 @@
     }
     function hostStart(at) {
       room.status = 'racing'; room.startAt = at;
-      if (channel) channel.send({ type: 'start', at: at });
+      roomSend({ type: 'start', at: at });
       /* Persist start so guests who missed the broadcast (or join late)
          still start from the room row via polling. */
-      if (cloud) Store.updateRoom(room.code, { status: 'racing', start_at: new Date(at).toISOString() });
+      if (cloud) Store.loadSupabase().then(function () { Store.updateRoom(room.code, { status: 'racing', start_at: new Date(at).toISOString() }); });
       beginCountdown(at);
     }
     var startBtn = $('#startRaceBtn');
@@ -2990,7 +2977,7 @@
             if (row.finished_at && row.net_wpm != null) collectResult({ clientId: row.client_id, name: row.name,
               netWpm: +row.net_wpm, grossWpm: +row.gross_wpm, accuracy: +row.accuracy, qualified: !!row.qualified });
           });
-          renderLeaderboard(room, exam, results, lastResult || { result: { netWpm: 0, grossWpm: 0, accuracy: 0, qualified: false }, cfg: { exam: exam, title: room.title }, rules: r, attempt: {}, typed: '' }, cloud, collectResult);
+          renderLeaderboard(room, exam, results, lastResult || { result: { netWpm: 0, grossWpm: 0, accuracy: 0, qualified: false }, cfg: { exam: exam, title: room.title }, rules: r, attempt: {}, typed: '' }, cloud, collectResult, participants, myClientId);
         });
         return;
       }
@@ -3016,20 +3003,22 @@
           var mine = { clientId: myClientId, name: me, netWpm: data.result.netWpm, grossWpm: data.result.grossWpm, accuracy: data.result.accuracy,
             qualified: data.result.qualified && (!room.targetAccuracy || data.result.accuracy >= room.targetAccuracy) };
           collectResult(mine);
-          if (channel) channel.send(Object.assign({ type: 'result' }, mine));
+          roomSend(Object.assign({ type: 'result' }, mine));
           if (cloud) Store.saveRoomResult(room.code, { clientId: myClientId, name: me, isHost: isHost }, mine);
           bots.forEach(function (b) {
             var bw = 28 + Math.random() * 26;
             collectResult({ name: b, netWpm: +bw.toFixed(2), grossWpm: +(bw + 2 + Math.random() * 3).toFixed(2), accuracy: +(88 + Math.random() * 11).toFixed(2), qualified: bw >= exam.requiredWpmEn });
           });
-          renderLeaderboard(room, exam, results, data, cloud, collectResult);
+          renderLeaderboard(room, exam, results, data, cloud, collectResult, participants, myClientId);
         }
       });
     }
   }
-  function renderLeaderboard(room, exam, results, myData, cloud, collectResult) {
+  function renderLeaderboard(room, exam, results, myData, cloud, collectResult, allStudents, myClientId) {
     clearTimers();
     var medals = ['🥇', '🥈', '🥉'];
+    var rankBadges = ['🥇 Rank 1 · Gold', '🥈 Rank 2 · Silver', '🥉 Rank 3 · Bronze'];
+    var pendingNames = (allStudents || []).map(function (x) { return x.name; });
     function sortedResults() {
       return results.slice().sort(function (a, b) { return b.netWpm - a.netWpm || b.accuracy - a.accuracy; });
     }
@@ -3043,15 +3032,23 @@
     function renderBoard() {
       var sorted = sortedResults();
       var body = $('#leaderboardBody'); if (!body) return;
+      var doneNames = {};
+      sorted.forEach(function (p) { doneNames[p.name] = true; });
+      var pending = pendingNames.filter(function (n) { return !doneNames[n]; });
       body.innerHTML = '<div class="podium">' + sorted.slice(0, 3).map(function (p, i) {
         return '<div class="podium-place p' + (i + 1) + '"><div style="font-size:34px">' + medals[i] + '</div>' +
-          '<strong>' + esc(p.name) + '</strong><div>' + p.netWpm.toFixed(2) + ' WPM</div><div class="muted small">' + p.accuracy.toFixed(1) + '% accuracy</div></div>';
+          '<span class="rank-badge rb' + (i + 1) + '">' + rankBadges[i] + '</span>' +
+          '<strong>' + esc(p.name) + (p.clientId && p.clientId === myClientId ? ' (You)' : '') + '</strong><div>' + p.netWpm.toFixed(2) + ' WPM</div><div class="muted small">' + p.accuracy.toFixed(1) + '% accuracy</div></div>';
       }).join('') + '</div>' +
-      '<div class="card card-pad">' + sorted.map(function (p, i) {
-        return '<div class="leader-row"><span>#' + (i + 1) + '</span><strong>' + esc(p.name) + '</strong><span class="spacer"></span>' +
-          '<span>Net ' + p.netWpm.toFixed(2) + ' WPM · ' + p.accuracy.toFixed(1) + '%</span>' +
+      '<div class="card card-pad"><h3 class="section-title">🏆 All Students — Final Rank</h3>' + sorted.map(function (p, i) {
+        return '<div class="leader-row' + (p.clientId && p.clientId === myClientId ? ' leader-me' : '') + '">' +
+          (i < 3 ? '<span class="rank-badge rb' + (i + 1) + '">' + rankBadges[i] + '</span>' : '<span>#' + (i + 1) + '</span>') +
+          '<strong>' + esc(p.name) + (p.clientId && p.clientId === myClientId ? ' (You)' : '') + '</strong><span class="spacer"></span>' +
+          '<span>Net ' + p.netWpm.toFixed(2) + ' · Gross ' + (+p.grossWpm || 0).toFixed(2) + ' WPM · ' + p.accuracy.toFixed(1) + '%</span>' +
           '<span class="badge ' + (p.qualified ? 'badge-green' : 'badge-red') + '">' + (p.qualified ? 'Qualified' : 'Not Qualified') + '</span></div>';
-      }).join('') + '</div>';
+      }).join('') +
+      (pending.length ? '<p class="muted small">⏳ Still typing / result pending: ' + pending.map(esc).join(', ') + '</p>' : '') +
+      '</div>';
     }
     renderBoard();
     window.__novaBoardRefresh = renderBoard;
@@ -3062,6 +3059,7 @@
       every(5000, function () {
         if (++polls > 240) { clearTimers(); return; } /* 20 min tak: early finisher ko late doston ke results bhi milen */
         Store.fetchParticipants(room.code).then(function (rows) {
+          pendingNames = (rows || []).map(function (r) { return r.name; });
           var before = results.length;
           (rows || []).forEach(function (r) {
             if (r.finished_at && r.net_wpm != null) {
@@ -3069,7 +3067,7 @@
                 grossWpm: +r.gross_wpm, accuracy: +r.accuracy, qualified: !!r.qualified });
             }
           });
-          if (results.length !== before) renderBoard();
+          renderBoard();
         });
       });
     }

@@ -669,7 +669,7 @@ html[data-theme] .typing-wrap .passage-box.page-mode::after{color:#475569}
 html[data-theme] .typing-wrap .muted{color:#64748b}
 html[data-theme] .typing-wrap .kbd-hint{color:#64748b}
 html[data-theme] .typing-wrap .timer-warn{color:#dc2626!important}
-/* Test Audio toggle stays clearly visible on setup + white typing screen */
+
 .test-audio-btn{font-weight:850}
 html[data-theme] .typing-wrap .test-audio-btn{background:#eef2ff;border:1.5px solid #a5b4fc;color:#312e81}
 html[data-theme] .typing-wrap .test-audio-btn.active{background:var(--grad-cb);border-color:transparent;color:#fff}
@@ -838,7 +838,7 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
   .hero{padding:16px}
 }
 
-/* ---------- News banner (v1.8.6): BSF HCM result/typing news, eye-catching ---------- */
+
 .notice-bar{
   margin:10px auto 0;max-width:1180px;width:calc(100% - 28px);
   background:linear-gradient(120deg,rgba(245,158,11,.22),rgba(168,85,247,.16),rgba(34,197,94,.14));
@@ -854,7 +854,7 @@ body.nova-landscape .game-arena{height:calc(100vh - 230px);min-height:260px}
 }
 @media (prefers-reduced-motion:reduce){.notice-bar{animation:none}}
 
-/* ---------- News ticker (v1.8.7): right-to-left twice, then stops ---------- */
+
 .notice-bar{overflow:hidden;animation:newsGlow 2.6s ease-in-out 4}
 .notice-bar .news-track{
   display:inline-block;white-space:nowrap;padding-left:100%;
@@ -1232,7 +1232,7 @@ body.typing-immersive .brand-name{animation:none}
    4) Top toggles phone width mein fit, kabhi cut nahi.
    5) Setup page title contrast har theme mein. */
 
-/* Setup / page title: hamesha theme text colour, kabhi dark-blue-on-black nahi */
+
 .page-title{color:var(--text)}
 section:fullscreen,[data-landscape-target]:fullscreen{
   background:var(--bg);color:var(--text);overflow-y:auto;padding:14px;
@@ -1395,7 +1395,7 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
 /* Caret: word ke right edge par clear neeli bar, dono modes mein */
 .typing-caret{width:3px;height:1.2em;margin:0 0 0 2px;background:#2563eb;box-shadow:0 0 0 1px rgba(37,99,235,.25)}
 .typing-caret-bottom{margin:0 0 0 2px}
-/* S2S panes: hamesha dono visible, top 55% bottom 45% available height */
+
 .typing-stage.s2s-stage{min-height:0}
 .s2s-top{flex:55 1 0;min-height:96px}
 .s2s-bottom{flex:45 1 0;min-height:72px}
@@ -1421,7 +1421,7 @@ html[data-theme] .typing-immersive-wrap.highlight-off .word.extra{
   .s2s-label{font-size:.72rem;padding:1px 4px 3px}
   .s2s-divider{margin:4px 2px;height:4px}
 }
-/* Keyboard open (visualViewport chota): sab compact, dono panes visible */
+
 .keyboard-open{gap:6px;padding-top:6px;padding-bottom:6px}
 .keyboard-open .typing-topbar{row-gap:4px}
 .keyboard-open .typing-toggles .chip{min-height:32px}
@@ -1467,3 +1467,8 @@ html[data-theme] .typing-wrap.highlight-off.s2s-on .word.current{
 }
 .typing-caret-bottom{margin:0 1px}
 .typed-box .typed-placeholder{margin-left:2px}
+
+/*v34 acc switch*/
+.acc-switch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+.acc-switch-btn{border:2px solid var(--border,#cbd5e1);background:var(--surface,#fff);color:var(--text,#111);border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-size:.9rem}
+.acc-switch-btn.active{background:linear-gradient(135deg,#2563eb,#9333ea);color:#fff;border-color:transparent}

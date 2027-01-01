@@ -517,11 +517,18 @@
     else if (preview || document.getElementById('typingInput')) startTestAudio();
     toast('Test audio ' + (soundOn ? 'ON — 10-minute typing sound will play during the test' : 'OFF'));
   }
-  function bindTestAudio() {
+  /* preview=false (Live Room lobby/result): sirf apni choice set/persist
+     hoti hai, bg sound race shuru hone par hi chalegi. Har student ki
+     apni pasand hai — host ya doosre joiner se bandhi nahi. */
+  function bindTestAudio(preview) {
     $all('[data-test-audio]').forEach(function (btn) {
       if (btn._testAudioBound) return; btn._testAudioBound = true;
-      btn.addEventListener('click', function () { setSound(!soundOn, true); });
+      btn.addEventListener('click', function () { setSound(!soundOn, preview !== false); });
     });
+  }
+  function liveSoundRowHtml() {
+    return '<div class="row row-wrap center" style="margin:8px 0">' + testAudioBtnHtml() +
+      '<span class="muted small">Your sound choice — only for you. Background + key sound ON/OFF, choice yaad rahegi.</span></div>';
   }
   applySound();
   soundBtn.addEventListener('click', function () { setSound(!soundOn, false); });
@@ -993,6 +1000,24 @@
       if (onChange) onChange(on);
     });
   }
+  /* Hide Text (Dawar v1.8.47): sirf typed text hide, matter waisa hi. */
+  function hideTextOn() { return Store.LS.get('hideTypedText', false) === true; }
+  function hideTextBtnHtml() {
+    var on = hideTextOn();
+    return '<button class="chip hidetext-toggle" id="hideTextToggle" aria-pressed="' + on + '" aria-label="Hide Text: ' + (on ? 'ON' : 'OFF') + '" title="Hide Text — typed words hide ho jayenge, passage/matter waisa hi dikhega">🙈 Hide Text ' + (on ? 'ON' : 'OFF') + '</button>';
+  }
+  function bindHideTextToggle(onChange) {
+    var btn = $('#hideTextToggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var on = !hideTextOn();
+      Store.LS.set('hideTypedText', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = '🙈 Hide Text ' + (on ? 'ON' : 'OFF');
+      btn.setAttribute('aria-label', 'Hide Text: ' + (on ? 'ON' : 'OFF'));
+      if (onChange) onChange(on);
+    });
+  }
   /* S2S split (Dawar/TypingBaba): upar matter, neeche typing. */
   function s2sOn() { return Store.LS.get('s2sLayout', true) !== false; }
   function s2sBtnHtml() {
@@ -1152,6 +1177,12 @@
     bindAutoScrollToggle();
     bindS2sToggle();
     bindFontBtns();
+    bindHideTextToggle(function (on) {
+      var wrap = $('#typingWrap');
+      if (wrap) wrap.classList.toggle('hide-typed', on);
+      toast(on ? 'Hide Text ON — typed words hidden, passage visible' : 'Hide Text OFF');
+      focusInput();
+    });
     bindBackspaceToggle(r.backspaceDefault, r.backspace, function (eff) {
       r.backspace = eff;
       r.backspaceExplicit = false;
@@ -1179,13 +1210,13 @@
     var totalSec = Math.round(r.durationMin * 60);
     var startAt = opts.fixedStartAt || null, finished = false, backspaceCount = 0;
     var s2s = mode === 'screen' && s2sOn();
-    app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') +
+    app.innerHTML = '<section class="typing-wrap typing-immersive-wrap' + (highlightOn() ? '' : ' highlight-off') + (hideTextOn() ? ' hide-typed' : '') +
       (mode === 'screen' ? ' s2s-stage' : '') + (s2s ? ' s2s-on' : ' s2s-off') +
       '" style="--typing-font:' + typingFontPx() + 'px" id="typingWrap" data-landscape-target>' +
       '<div class="typing-topbar">' +
       '<span class="typing-title" title="' + esc(cfg.title) + '">' + esc(cfg.title) + '</span>' +
       '<span class="typing-timer" id="typingTimer" aria-label="Time remaining">' + fmtTime(totalSec) + '</span>' +
-      '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() +
+      '<span class="typing-toggles">' + testAudioBtnHtml() + highlightBtnHtml() + autoScrollBtnHtml() + hideTextBtnHtml() +
       backspaceBtnHtml(r.backspaceDefault, !!opts.backspaceLocked, r.backspace) + '</span>' +
       '<span class="typing-tools">' + (mode === 'screen' ? s2sBtnHtml() : '') + keyboardBtnHtml() + fontBtnsHtml() + '</span>' +
       '</div>' +
@@ -2463,6 +2494,7 @@
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       '<p class="page-sub">Race with friends. Choose one option below. ' +
       (Store.supabaseConfigured() ? 'Live rooms run in real time.' : 'Demo mode on this device — real multi-device rooms activate when the developer connects Supabase.') + '</p>' +
+      liveSoundRowHtml() +
       '<div class="live-choice">' +
       '<button type="button" class="live-choice-btn active" id="liveJoinTab"><span class="tile-icon">🚪</span><strong>Join Room</strong><span class="muted small">Enter a room code</span></button>' +
       '<button type="button" class="live-choice-btn" id="liveCreateTab"><span class="tile-icon">🏁</span><strong>Create Room</strong><span class="muted small">Set matter &amp; rules</span></button>' +
@@ -2645,6 +2677,7 @@
     }
     $('#joinRoomBtn').addEventListener('click', doJoin);
     $('#joinCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') doJoin(); });
+    bindTestAudio(false);
     if (presetCode) doJoin(); // opened from a share link: join straight away
     else if (codeParam) toast('Invite link ka code samajh nahi aaya — code haath se likh do.');
   });
@@ -2667,6 +2700,7 @@
     var chatHistory = []; /* lobby -> race -> result: chat kabhi khatam nahi hoti */
     var results = []; var progressMap = {}; var lastProgressSent = 0;
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
+      liveSoundRowHtml() +
       '<div class="card card-pad center"><p class="muted">Share this code with your friends</p>' +
       '<div class="room-code">' + esc(room.code) + '</div>' +
       '<div class="row row-wrap center"><button class="btn btn-ghost" id="copyCode">📋 Copy Invite Link</button>' +
@@ -2707,6 +2741,7 @@
       }).join('');
     }
     renderParticipants();
+    bindTestAudio(false); /* lobby: har joiner apni sound choice set kare */
     var CHAT_EMOJIS = ['😀','😂','❤️','👍','🔥','🏆','🎉','👏','💪','😎','🙏','⏱️'];
     function emojiBarHtml() {
       return '<div class="emoji-bar">' + CHAT_EMOJIS.map(function (e) {
@@ -2969,6 +3004,7 @@
     }
     app.innerHTML = '<section class="page"><h1 class="page-title center">🏆 Live Room Results</h1>' +
       '<p class="page-sub center">' + esc(room.code) + ' · ' + esc(exam.name) + ' · Final rank by Net WPM and accuracy</p>' +
+      liveSoundRowHtml() +
       '<div id="leaderboardBody"></div>' +
       (cloud ? '<p class="muted small center" id="leaderboardNote">Doston ke results aate hi yahan khud update ho jayenge.</p>' : '') +
       '<div class="row row-wrap center"><button class="btn btn-primary" id="myDetailBtn">My Detailed Result</button>' +
@@ -2978,6 +3014,7 @@
         '<div class="chat-box" id="chatBox">' + chat.history.map(chat.chatHtml).join('') + '</div>' +
         '<div class="row"><input class="input" id="chatInput" placeholder="Type a message…"><button class="btn btn-primary" id="chatSend">Send</button></div>' + chat.emojiBarHtml() + '</div>' : '') +
       '</section>';
+    bindTestAudio(false); /* result: agli race ke liye apni choice badlo */
     if (chat) {
       var cbox = $('#chatBox'); if (cbox) cbox.scrollTop = cbox.scrollHeight;
       var sendResultChat = function () {

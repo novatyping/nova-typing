@@ -2699,6 +2699,11 @@
     var raceStarted = false, countdownTarget = 0, countdownTimer = null;
     var chatHistory = []; /* lobby -> race -> result: chat kabhi khatam nahi hoti */
     var results = []; var progressMap = {}; var lastProgressSent = 0;
+    var CHAT_EMOJIS = ['😀','😂','❤️','👍','🔥','🏆','🎉','👏','💪','😎','🙏','⏱️'];
+    function emojiBarHtml() {
+      return '<div class="emoji-bar">' + (CHAT_EMOJIS || []).map(function (e) {
+        return '<button type="button" class="emoji-btn" data-emoji="' + e + '" aria-label="emoji">' + e + '</button>'; }).join('') + '</div>';
+    }
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       liveSoundRowHtml() +
       '<div class="card card-pad center"><p class="muted">Share this code with your friends</p>' +
@@ -2742,11 +2747,6 @@
     }
     renderParticipants();
     bindTestAudio(false); /* lobby: har joiner apni sound choice set kare */
-    var CHAT_EMOJIS = ['😀','😂','❤️','👍','🔥','🏆','🎉','👏','💪','😎','🙏','⏱️'];
-    function emojiBarHtml() {
-      return '<div class="emoji-bar">' + CHAT_EMOJIS.map(function (e) {
-        return '<button type="button" class="emoji-btn" data-emoji="' + e + '" aria-label="emoji">' + e + '</button>'; }).join('') + '</div>';
-    }
     function bindEmojiBar() {
       $all('.emoji-btn').forEach(function (b) { b.addEventListener('click', function () {
         var inp = $('#chatInput'); if (!inp) return;

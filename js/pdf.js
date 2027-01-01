@@ -49,6 +49,9 @@
     return String(s == null ? '' : s)
       .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
       .replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
+      /* Devanagari Times mein nahi hai: spaces bana kar page blank
+         dikhane ke bajaye saaf placeholder likho (v1.8.39). */
+      .replace(/[\u0900-\u097F]+/g, '[Hindi text]')
       .replace(/[^\x20-\x7E]/g, ' ');
   }
   function esc(s) {
@@ -344,6 +347,7 @@
     var total = streams.length;
     streams = streams.map(function (s, i) { return border() + s + footer(i + 1, total); });
     var contentIds = streams.map(function (stream) {
+      if (stream.slice(-1) !== '\n') stream += '\n';
       return addObj('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
     });
     var fontId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>');
@@ -357,7 +361,10 @@
     var pagesObjId = addObj('<< /Type /Pages /Kids [' +
       pageIds.map(function (i) { return i + ' 0 R'; }).join(' ') + '] /Count ' + pageIds.length + ' >>');
     var catalogId = addObj('<< /Type /Catalog /Pages ' + pagesObjId + ' 0 R >>');
-    var out = '%PDF-1.4\n';
+    /* Binary marker line: kuch mobile PDF viewers iske bina file ko
+       text samajh kar blank/corrupt dikhate hain (v1.8.39). Offsets
+       isi string par bante hain, isliye marker pehle jodna zaroori. */
+    var out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
     var offsets = [0];
     objects.forEach(function (content, idx) {
       offsets.push(out.length);
@@ -370,7 +377,11 @@
     }
     out += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root ' + catalogId +
       ' 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
-    return new Blob([out], { type: 'application/pdf' });
+    /* Latin-1 bytes: Blob string UTF-8 encode karta hai, jisse binary
+       marker ke bytes badal kar xref offsets galat ho jate. */
+    var bytes = new Uint8Array(out.length);
+    for (var bi = 0; bi < out.length; bi++) bytes[bi] = out.charCodeAt(bi) & 0xFF;
+    return new Blob([bytes], { type: 'application/pdf' });
   }
 
   /* pages: [{kind:'cover'|'index'|'passage'|'detail', ...}] -> Blob */
@@ -379,6 +390,10 @@
     (pages && pages.length ? pages : [{ body: '' }]).forEach(function (pg, i) {
       renderPage(normalizePage(pg, i)).forEach(function (s) { streams.push(s); });
     });
+    if (!streams.length || streams.join('').indexOf(' Tj') < 0) {
+      streams = [renderDetail({ kind: 'detail', title: 'Nova Typing',
+        body: 'No content was available for this PDF. Please try again.' })[0]];
+    }
     return assemblePdf(streams);
   }
 
@@ -398,7 +413,14 @@
         renderPage(normalizePage(list[i], i)).forEach(function (s) { streams.push(s); });
       }
       if (onProgress) { try { onProgress(Math.round(i / list.length * 100)); } catch (e) {} }
-      if (i >= list.length) return Promise.resolve(assemblePdf(streams));
+      if (i >= list.length) {
+        if (!streams.length || streams.join('').indexOf(' Tj') < 0) {
+          return Promise.reject(new Error('pdf empty'));
+        }
+        var blob = assemblePdf(streams);
+        if (!blob || blob.size < 800) return Promise.reject(new Error('pdf empty'));
+        return Promise.resolve(blob);
+      }
       return yieldToUi().then(function () { return step(i); });
     }
     return Promise.resolve().then(function () { return step(0); });
@@ -407,9 +429,14 @@
   function saveBlob(filename, blob) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    a.href = url; a.download = filename; a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    /* Mobile par download shuru hone mein waqt lag sakta hai; 4s mein
+       revoke karne se kuch phones par khaali/blank file save hoti thi.
+       Anchor + URL 60s rakho (v1.8.39). */
+    setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 60000);
     return blob;
   }
 

@@ -223,7 +223,7 @@
     return out;
   }
 
-  /* Cloud attempts merge (v1.8.38): profile pehle sirf local attempts
+  /* Cloud attempts merge (v1.8.39): profile pehle sirf local attempts
      padhta tha, isliye doosre device (computer) par diye test phone
      profile mein nahi dikhte the — cloud insert hota tha, fetch kabhi
      nahi. Ab cloud rows local mein merge/cache hoti hain, dedupe

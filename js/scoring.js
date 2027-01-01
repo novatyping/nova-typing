@@ -460,6 +460,21 @@
       weightedErrorRate = weightedPoints > 0 ? 100 : 0;
     }
     var weightedAccuracy = Math.max(0, 100 - weightedErrorRate);
+    /* Two accuracies (Dawar v1.8.34):
+       Actual = har mistake count hoti hai (400 words, 10 mistakes = 97.5%).
+       Exam (after rebate) = sirf permissible se ZYADA mistakes count hoti
+       hain, isliye CAPF 5% / UPSSSC 5-free ke andar exam accuracy 100% —
+       400/30, permissible 20, excess 10 => 97.5%. Jin exams mein rebate
+       nahi (error-limit SSC/DSSSB/KVS, net-correct JKSSB/Delhi/Haryana)
+       wahan exam accuracy = actual hi hai, jhooti 100% kabhi nahi. */
+    var actualAccuracy = weightedAccuracy;
+    if (weightedPoints > 0 && actualAccuracy >= 100) actualAccuracy = 99.99;
+    var accuracyRebate = !netCorrectMode && !errorLimitMode;
+    var examAccuracy = accuracyRebate
+      ? Math.max(0, 100 - (allowanceBasis > 0
+          ? excessPoints / allowanceBasis * 100
+          : (excessPoints > 0 ? 100 : 0)))
+      : actualAccuracy;
 
     // ---- Qualification --------------------------------------------------
     /* Units gate uses the same unit as net speed for each mode:
@@ -568,6 +583,9 @@
       accuracy: round2(accuracy),
       weightedErrorRate: round2(weightedErrorRate),
       weightedAccuracy: round2(weightedAccuracy),
+      actualAccuracy: round2(actualAccuracy),
+      examAccuracy: round2(examAccuracy),
+      accuracyRebate: accuracyRebate,
       requiredUnits: requiredUnits,
       completedUnits: completedUnits,
       qualified: qualified,
@@ -593,6 +611,9 @@
         accuracyDenominator: allowanceBasis,
         weightedErrorRate: round2(weightedErrorRate),
         accuracy: round2(accuracy),
+        actualAccuracy: round2(actualAccuracy),
+        examAccuracy: round2(examAccuracy),
+        accuracyRebate: accuracyRebate,
         grossWpm: round2(grossWpm),
         netWpm: round2(netWpm),
         kdph: round2(kdph)

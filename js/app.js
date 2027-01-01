@@ -1383,7 +1383,9 @@
       var attempt = {
         id: Store.uid(), userId: user().id, at: Date.now(),
         examId: cfg.exam.id, testLabel: cfg.title, durationMin: +mins.toFixed(2),
-        netWpm: result.netWpm, grossWpm: result.grossWpm, accuracy: result.accuracy,
+        netWpm: result.netWpm, grossWpm: result.grossWpm,
+        accuracy: result.actualAccuracy != null ? result.actualAccuracy : result.accuracy,
+        examAcc: result.examAccuracy,
         kdph: result.kdph, qualified: result.qualified, weightedPoints: result.weightedPoints
       };
       var settings = { backspace: r.backspace, backspaceDefault: r.backspaceDefault,
@@ -1431,10 +1433,25 @@
     var timeTakenSec = data.timeTakenSec != null ? data.timeTakenSec : Math.round((sc.timeUsedMin || r.durationMin || 0) * 60);
     var requiredLabel = r.speedLabel || (r.requiredWpm + ' WPM');
 
-    /* Display accuracy: weighted (kabhi false 100% nahi). */
-    var displayAccuracy = res.weightedAccuracy != null ? res.weightedAccuracy
-      : Math.max(0, 100 - (res.weightedErrorRate || 0));
-    if (res.weightedPoints > 0 && displayAccuracy >= 100) displayAccuracy = 99.99;
+    /* Do accuracies (Dawar): Actual = har mistake count; Exam = rebate ke
+       baad sirf excess count (CAPF 5% / UPSSSC 5-free ke andar 100%).
+       Rebate na ho to exam = actual, jhooti 100% kabhi nahi. */
+    var actualAccuracy = res.actualAccuracy != null ? res.actualAccuracy
+      : (res.weightedAccuracy != null ? res.weightedAccuracy
+        : Math.max(0, 100 - (res.weightedErrorRate || 0)));
+    if (res.weightedPoints > 0 && actualAccuracy >= 100) actualAccuracy = 99.99;
+    var examAccuracy = res.examAccuracy != null ? res.examAccuracy : actualAccuracy;
+    var accuracyRebate = !!res.accuracyRebate;
+    var displayAccuracy = actualAccuracy;
+    var accView = 'actual';
+    try { if (localStorage.getItem('nova_accuracy_view') === 'exam') accView = 'exam'; } catch (e) {}
+    function accCaption(view) {
+      if (view === 'exam') return accuracyRebate
+        ? 'Exam Accuracy (after rebate) · 100 − (excess mistakes ÷ words reached × 100)' +
+          (res.excessPoints > 0 ? '' : ' · mistakes permissible ke andar, isliye 100%')
+        : 'Exam Accuracy · is exam mein rebate nahi, actual accuracy hi count hoti hai';
+      return 'Actual Accuracy · 100 − (mistakes ÷ words reached × 100)';
+    }
 
     function num(x) { return (+x).toLocaleString('en-IN'); }
     function pts(x) { return (+x) % 1 === 0 ? String(+x) : (+x).toFixed(1); }
@@ -1528,6 +1545,13 @@
         'Gross word units − penalty words');
     }
 
+    rows += calcRow('Actual Accuracy', actualAccuracy.toFixed(2) + '%',
+      '100 − (mistakes ' + pts(res.weightedPoints) + ' ÷ words reached ' + num(sc.allowanceBasis) + ' × 100)');
+    rows += calcRow('Exam Accuracy (after rebate)', examAccuracy.toFixed(2) + '%',
+      accuracyRebate
+        ? '100 − (excess mistakes ' + pts(res.excessPoints) + ' ÷ words reached ' + num(sc.allowanceBasis) + ' × 100)' +
+          (res.excessPoints > 0 ? '' : ' · permissible ke andar = 100%')
+        : 'Is exam mein rebate nahi — actual accuracy hi exam accuracy hai');
     rows += calcRow('Time Taken', fmtTime(timeTakenSec), r.durationMin + ' minute test');
     rows += calcRow('Net Speed', res.netWpm.toFixed(2) + ' WPM',
       netCorrect ? 'Correct words ÷ minutes'
@@ -1576,13 +1600,21 @@
       '<p class="result-hero-progress-label">Passage progress: ' + res.completedUnits + ' of ' +
       res.requiredUnits + ' required word units (' + pct + '%)</p></div>' +
 
+      /* Accuracy switch: Actual | Exam (after rebate) */
+      '<div class="acc-switch" role="group" aria-label="Accuracy view">' +
+      '<button type="button" class="acc-switch-btn" data-acc-view="actual">Actual Accuracy</button>' +
+      '<button type="button" class="acc-switch-btn" data-acc-view="exam">Exam Accuracy (after rebate)</button>' +
+      '</div>' +
+
       /* 2 — Exactly four big stat cards */
       '<div class="result-stats">' +
       statCard('Net WPM', res.netWpm.toFixed(2), '',
         netCorrect ? 'Correct words ÷ minutes'
           : errLimit ? 'Correct keys ÷ 5 ÷ minutes' : 'Net word units ÷ minutes') +
       statCard('Gross WPM', res.grossWpm.toFixed(2), '', 'Keystrokes ÷ 5 ÷ minutes') +
-      statCard('Accuracy', displayAccuracy.toFixed(2), '%', '100 − (mistakes ÷ words reached × 100)') +
+      '<div class="rstat"><span class="rstat-label" id="accLabel">Actual Accuracy</span>' +
+      '<span class="rstat-value"><span id="accValue">' + displayAccuracy.toFixed(2) + '</span> <small>%</small></span>' +
+      '<span class="rstat-caption" id="accCaption"></span></div>' +
       statCard('Total Mistakes', pts(res.weightedPoints), 'points', mistakeCaption()) +
       '</div>' +
 
@@ -1665,6 +1697,22 @@
       '</div><p class="center muted" id="rankOut"></p></section>';
 
     $('#againBtn').addEventListener('click', function () { setupTest(cfg); });
+    function setAccView(view) {
+      accView = view === 'exam' ? 'exam' : 'actual';
+      try { localStorage.setItem('nova_accuracy_view', accView); } catch (e) {}
+      var v = $('#accValue'), c = $('#accCaption'), l = $('#accLabel');
+      if (v) v.textContent = (accView === 'exam' ? examAccuracy : actualAccuracy).toFixed(2);
+      if (c) c.textContent = accCaption(accView);
+      if (l) l.textContent = accView === 'exam' ? 'Exam Accuracy' : 'Actual Accuracy';
+      (typeof document !== 'undefined' && document.querySelectorAll ? Array.prototype.slice.call(document.querySelectorAll('[data-acc-view]')) : []).forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-acc-view') === accView);
+        b.setAttribute('aria-pressed', b.getAttribute('data-acc-view') === accView ? 'true' : 'false');
+      });
+    }
+    (typeof document !== 'undefined' && document.querySelectorAll ? Array.prototype.slice.call(document.querySelectorAll('[data-acc-view]')) : []).forEach(function (b) {
+      b.addEventListener('click', function () { setAccView(b.getAttribute('data-acc-view')); });
+    });
+    setAccView(accView);
     $('#rankBtn').addEventListener('click', function () {
       var mine = Store.myAttempts().slice().sort(function (a, b) { return b.netWpm - a.netWpm; });
       var rank = mine.findIndex(function (a) { return a.id === data.attempt.id; }) + 1;
@@ -1675,7 +1723,7 @@
       var lines = [
         'Status: ' + (res.qualified ? 'QUALIFIED' : 'NOT QUALIFIED'),
         'Gross Speed: ' + Math.round(res.grossWpm) + ' WPM   Net Speed: ' + res.netWpm.toFixed(2) + ' WPM   Required: ' + requiredLabel,
-        'Accuracy: ' + displayAccuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph) +
+        'Actual Accuracy: ' + actualAccuracy.toFixed(2) + '%   Exam Accuracy (after rebate): ' + examAccuracy.toFixed(2) + '%   KDPH: ' + Math.round(res.kdph) +
         '   Backspace: ' + backspaceLabel(r.backspace || 'off') + ' (count ' + (res.backspaceCount || 0) + ')',
         'Words Typed: ' + res.wordsTyped + '   Correct: ' + res.correctWords + '   Wrong: ' + res.wrongWords,
         'Full Mistakes: ' + res.fullMistakes + (r.fullMistakesOnly ? '   (Every error = 1 full mistake, no half mistakes)' : '   Half Mistakes: ' + res.halfMistakes) + '   Total Points: ' + res.weightedPoints,
@@ -1689,7 +1737,7 @@
            body: lines.join('\n') }], e.currentTarget);
     });
     $('#shareBtn').addEventListener('click', function () {
-      var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Accuracy ' + displayAccuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
+      var text = 'Nova Typing Result: Net ' + res.netWpm.toFixed(2) + ' WPM, Actual Accuracy ' + actualAccuracy.toFixed(2) + '%, Exam Accuracy ' + examAccuracy.toFixed(2) + '% in ' + cfg.title + '. Practice free: ' + location.origin + location.pathname;
       if (navigator.share) navigator.share({ title: 'Nova Typing Result', text: text }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Result copied — share it anywhere.'); });
     });
@@ -1961,7 +2009,9 @@
       '<span class="badge ' + (a.qualified ? 'badge-green' : 'badge-red') + '">' +
       (a.qualified ? 'Qualified' : 'Not Qualified') + '</span>' +
       '<span class="muted small">Net ' + (+a.netWpm).toFixed(1) + ' · Gross ' + Math.round(a.grossWpm) +
-      ' · Acc ' + (+a.accuracy).toFixed(1) + '% · Mistakes ' + a.weightedPoints + '</span></a>';
+      ' · Actual Acc ' + (+a.accuracy).toFixed(1) + '%' +
+      (a.examAcc != null ? ' · Exam Acc ' + (+a.examAcc).toFixed(1) + '%' : '') +
+      ' · Mistakes ' + a.weightedPoints + '</span></a>';
   }
   route('analysis', function (id) {
     Store.pruneTestDetails(); /* naya din = purani detail saaf */
@@ -1975,7 +2025,8 @@
         '<p class="muted small">' + new Date(attempt.at).toLocaleString('en-IN') + '</p>' +
         '<div class="stat-grid">' + statCard('Net WPM', (+attempt.netWpm).toFixed(2)) +
         statCard('Gross WPM', Math.round(attempt.grossWpm)) +
-        statCard('Accuracy', (+attempt.accuracy).toFixed(1) + '%') +
+        statCard('Actual Accuracy', (+attempt.accuracy).toFixed(1) + '%') +
+        (attempt.examAcc != null ? statCard('Exam Accuracy', (+attempt.examAcc).toFixed(1) + '%') : '') +
         statCard('Mistakes', attempt.weightedPoints + ' points') + '</div>' +
         '<p><span class="badge ' + (attempt.qualified ? 'badge-green' : 'badge-red') + '">' +
         (attempt.qualified ? '✓ Qualified' : '✗ Not Qualified') + '</span></p>' +

@@ -2534,7 +2534,8 @@
     return {
       code: row.code, host: row.host_name, examId: row.exam_id,
       durationMin: row.duration_min, passage: row.passage,
-      title: row.title || '', rebatePct: row.rebate_pct,
+      title: String(row.title || '').replace(/ \[auto-share\]$/, ''),
+      autoShare: true, rebatePct: row.rebate_pct,
       cascading: row.cascading, backspace: row.backspace || '',
       pageMode: row.page_mode, targetWpm: row.target_wpm,
       targetAccuracy: row.target_accuracy,
@@ -2651,6 +2652,7 @@
         backspace: $('#roomBackspace').value, pageMode: $('#roomPageMode').value === 'page',
         targetWpm: Math.max(5, +$('#roomTargetWpm').value || 35),
         targetAccuracy: Math.max(0, +$('#roomTargetAcc').value || 0),
+        autoShare: true,
         status: 'waiting', instructions: '', startAt: 0, createdAt: Date.now() };
       var btn = $('#createRoomBtn');
       btn.disabled = true; btn.textContent = 'Creating room…';
@@ -2658,7 +2660,8 @@
       function roomRow() {
         return {
           code: room.code, host_name: room.host, exam_id: exam.id,
-          duration_min: room.durationMin, passage: room.passage, title: room.title,
+          duration_min: room.durationMin, passage: room.passage,
+          title: room.title + ' [auto-share]',
           rebate_pct: room.rebatePct, cascading: room.cascading,
           backspace: room.backspace, page_mode: room.pageMode,
           target_wpm: room.targetWpm, target_accuracy: room.targetAccuracy,
@@ -3067,7 +3070,8 @@
     if (anywayBtn) anywayBtn.addEventListener('click', function () { beginCountdown(Date.now() + 1500); });
     function chatCtx() {
       return { history: chatHistory, me: me, chatHtml: chatHtml, addChat: addChat, emojiBarHtml: emojiBarHtml, bindEmojiBar: bindEmojiBar,
-        isHost: isHost, ejectBtnHtml: ejectBtnHtml, bindEjectButtons: bindEjectButtons,
+        isHost: isHost, autoShare: room.autoShare !== false,
+        ejectBtnHtml: ejectBtnHtml, bindEjectButtons: bindEjectButtons,
         send: function (v) { addChat(me, v, true); roomSend({ type: 'chat', from: me, clientId: myClientId, text: v }); } };
     }
     function startRace() {
@@ -3138,6 +3142,14 @@
       '<p class="page-sub center">' + esc(room.code) + ' · ' + esc(exam.name) + ' · Final rank by Net WPM and accuracy</p>' +
       liveSoundRowHtml() +
       '<div id="leaderboardBody"></div>' +
+      ((chat && (chat.isHost || isOwner())) ?
+        '<div class="card card-pad center" id="shareBoardCard"><h3 class="section-title">📢 Share Leaderboard</h3>' +
+        '<p class="muted small" id="shareBoardStatus">' +
+        (chat.autoShare ? 'Timer zero hote hi final leaderboard Telegram channel par automatic post ho jayega — kuch dabane ki zaroorat nahi.'
+          : '') + '</p>' +
+        '<div class="row row-wrap center"><button class="btn btn-primary" id="shareBoardBtn">📤 Share Leaderboard</button>' +
+        '<button class="btn btn-ghost" id="copyBoardBtn">📋 Copy Text</button>' +
+        '<button class="btn btn-ghost" id="dlBoardBtn">🖼️ Download Image</button></div></div>' : '') +
       (cloud ? '<p class="muted small center" id="leaderboardNote">Doston ke results aate hi yahan khud update ho jayenge.</p>' : '') +
       '<div class="row row-wrap center"><button class="btn btn-primary" id="myDetailBtn">My Detailed Result</button>' +
       '<button class="btn btn-ghost" id="roomPdfBtn">⬇️ Full Result PDF</button>' +
@@ -3156,6 +3168,70 @@
       $('#chatSend').addEventListener('click', sendResultChat); chat.bindEmojiBar();
       $('#chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendResultChat(); });
       chat.addChat('Nova', '🏆 Results aa gaye hain — chat yahin se jaari hai, badhai do sab ko!', false);
+    }
+    var shareBlob = null, shareText = '', shareSig = '', finalToasted = false;
+    function boardText(sorted, pendingCount) {
+      var lines = ['🏆 Nova Typing Live Room Leaderboard', exam.name + ' · ' + new Date().toLocaleDateString('en-IN'), ''];
+      sorted.forEach(function (p, i) {
+        lines.push((medals[i] || ('#' + (i + 1))) + ' Rank ' + (i + 1) + ' — ' + p.name + ' · Net ' +
+          (+p.netWpm || 0).toFixed(2) + ' WPM · Gross ' + (+p.grossWpm || 0).toFixed(2) + ' · ' +
+          (+p.accuracy || 0).toFixed(1) + '% · ' + (p.qualified ? 'Qualified ✅' : 'Not Qualified'));
+      });
+      if (pendingCount) lines.push('', '⏳ ' + pendingCount + ' student(s) ka result pending hai.');
+      lines.push('', '👉 Free practice: ' + (CFG.siteUrl || 'https://nova-typing.vercel.app'),
+        '📢 Join us: https://t.me/novatypingtelegramchannel');
+      return lines.join('\n');
+    }
+    function refreshShareReady(sorted, pendingCount) {
+      var btn = $('#shareBoardBtn'); if (!btn) return;
+      shareText = boardText(sorted, pendingCount);
+      var sig = shareText;
+      var status = $('#shareBoardStatus');
+      if (status) status.textContent = !sorted.length ? 'Results aate hi leaderboard share-ready ho jayega.'
+        : pendingCount ? ('Leaderboard ready hai (' + sorted.length + ' results) — ' + pendingCount + ' pending, final hote hi auto-update hoga.' +
+            ' Timer zero par final Telegram par automatic post hoga.')
+        : ('✅ Final leaderboard ready hai — Rank 1, 2, 3 ke saath poora board.' +
+            ' Telegram channel par automatic post ho jayega.');
+      btn.textContent = pendingCount ? '📤 Share Leaderboard (' + sorted.length + ' results)' : '📤 Share Final Leaderboard';
+      if (!pendingCount && sorted.length && !finalToasted) {
+        finalToasted = true;
+        toast('🏆 Final leaderboard ready — Telegram par automatic post ho jayega.');
+      }
+      if (sig === shareSig || !sorted.length) return;
+      shareSig = sig; shareBlob = null;
+      ensurePdf().then(function (Pdf) {
+        return Pdf.leaderboardImage(sorted, { exam: exam.name, date: new Date().toLocaleDateString('en-IN') });
+      }).then(function (b) { if (shareSig === sig) shareBlob = b; }).catch(function () {});
+    }
+    function copyBoardText() {
+      function done() { toast('Leaderboard text copied — group mein paste kar do.'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareText).then(done).catch(function () { copyShareLink(shareText); });
+      } else copyShareLink(shareText);
+    }
+    function downloadBoardImage() {
+      if (!shareBlob) { toast('Image ban rahi hai — ek second baad dobara dabao.'); return; }
+      var u = URL.createObjectURL(shareBlob), a = document.createElement('a');
+      a.href = u; a.download = 'Nova-Live-Room-' + room.code + '-Leaderboard.png';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 60000);
+      toast('🖼️ Leaderboard image downloaded.');
+    }
+    var shareBoardBtn = $('#shareBoardBtn');
+    if (shareBoardBtn) {
+      preloadPdf();
+      shareBoardBtn.addEventListener('click', function () {
+        var file = shareBlob ? new File([shareBlob], 'Nova-Live-Room-' + room.code + '-Leaderboard.png', { type: 'image/png' }) : null;
+        if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ title: 'Nova Typing Live Room Leaderboard', text: shareText, files: [file] })
+            .catch(function (err) { if (!err || err.name !== 'AbortError') { downloadBoardImage(); copyBoardText(); } });
+        } else if (navigator.share) {
+          navigator.share({ title: 'Nova Typing Live Room Leaderboard', text: shareText })
+            .catch(function (err) { if (!err || err.name !== 'AbortError') copyBoardText(); });
+        } else { downloadBoardImage(); copyBoardText(); }
+      });
+      $('#copyBoardBtn').addEventListener('click', copyBoardText);
+      $('#dlBoardBtn').addEventListener('click', downloadBoardImage);
     }
     function renderBoard() {
       var sorted = sortedResults();
@@ -3184,6 +3260,7 @@
       (pending.length ? '<p class="muted small">⏳ Still typing / result pending: ' + pending.map(esc).join(', ') + '</p>' : '') +
       '</div>';
       if (chat && chat.bindEjectButtons) chat.bindEjectButtons(body);
+      refreshShareReady(sorted, pending.length);
     }
     renderBoard();
     window.__novaBoardRefresh = renderBoard;

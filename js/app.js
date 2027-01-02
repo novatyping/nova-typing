@@ -709,6 +709,7 @@
     var lang = exam.languages.indexOf('hi') >= 0 && exam.languages.length === 1 ? 'hi' : 'en';
     var r = rulesFor(exam, lang);
     var shownTests = exam.testCount; // TEST-1..50 (Extra Tough 1..30), then Load More unlimited
+    var testFilter = 'all'; /* v1.8.51: All / Medium / Hard, original sequence */
     var dailyDate = Store.todayStr();
     var dailyLevel = 'medium';
     app.innerHTML = '<section class="page"><div class="row">' + emblemHtml(exam, 72) +
@@ -729,6 +730,13 @@
       '<div class="folder-section"><h2 class="section-title">📚 Pre-existing Tests — ' + esc(exam.name) + '</h2>' +
       '<div class="row row-wrap"><button class="btn btn-primary" id="printAllBtn">🖨️ Print / Download All ' + exam.testCount + ' Tests (PDF)</button>' +
       '<span class="muted small">Har test ka topic alag hai — news, story, science, sports sab milega.</span></div>' +
+      '<div class="row row-wrap" id="folderTestFilters" style="margin:12px 0 6px" role="group" aria-label="Filter pre-existing tests by difficulty">' +
+      '<strong>Filter:</strong>' +
+      [['all', 'All'], ['medium', 'Medium'], ['hard', 'Hard']].map(function (f) {
+        return '<button type="button" class="chip' + (f[0] === testFilter ? ' active' : '') +
+          '" data-tfilter="' + f[0] + '" aria-pressed="' + (f[0] === testFilter) + '">' + f[1] + '</button>';
+      }).join('') +
+      '<span class="muted small" id="folderTestFilterInfo"></span></div>' +
       '<div class="test-list" id="folderTestList"></div>' +
       '<div class="row center" style="margin-top:14px"><button class="btn btn-ghost" id="loadMoreTests">⬇️ Load More Tests (unlimited, free)</button></div></div>' +
       '</section>';
@@ -778,10 +786,24 @@
         '<button class="btn btn-sm btn-ghost" data-pdf="' + i + '">PDF</button>' +
         '<a class="btn btn-sm btn-primary" href="#/test/' + exam.id + '/' + i + '">Take Test</a>');
     }
+    function testMatchesFilter(i) {
+      if (testFilter === 'all') return true;
+      var level = examDifficulty(exam, i);
+      /* Extra Tough folder ke saare tests Hard filter mein aate hain. */
+      return testFilter === 'hard' ? (level === 'Hard' || level === 'Extra Tough') : level === 'Medium';
+    }
     function renderTests() {
-      var rows = '';
-      for (var i = 1; i <= shownTests; i++) rows += testRow(i);
-      $('#folderTestList').innerHTML = rows;
+      var rows = '', shown = 0;
+      /* Original sequence hi rehti hai: Hard mein TEST 3 pehle, phir
+         TEST 6, TEST 9... Number/Matter ID print se match ke liye same. */
+      for (var i = 1; i <= shownTests; i++) {
+        if (!testMatchesFilter(i)) continue;
+        rows += testRow(i); shown++;
+      }
+      $('#folderTestList').innerHTML = rows ||
+        '<p class="muted">Is filter mein koi test nahi hai.</p>';
+      $('#folderTestFilterInfo').textContent = 'Showing ' + shown + ' of ' + shownTests +
+        ' tests in original order — TEST numbers and Matter IDs unchanged.';
       $all('[data-pdf]').forEach(function (b) {
         b.addEventListener('click', function () {
           var n = +b.getAttribute('data-pdf');
@@ -790,6 +812,17 @@
       });
     }
     renderTests();
+    $all('[data-tfilter]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        testFilter = b.getAttribute('data-tfilter');
+        $all('[data-tfilter]').forEach(function (x) {
+          var on = x === b;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-pressed', on);
+        });
+        renderTests();
+      });
+    });
     $('#loadMoreTests').addEventListener('click', function () {
       shownTests += 50;
       renderTests();

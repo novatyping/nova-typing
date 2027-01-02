@@ -1,11 +1,7 @@
-/* Nova Typing — site configuration.
- Connected to the live Supabase project "Nova Typing" (Mumbai region).
- The anon key below is the public client key; website mein rakhna safe hai
- because Row Level Security protects the database.
- Service-role key kabhi yahan mat daalein. */
+
 window.NOVA_CONFIG = {
 siteName: 'Nova Typing',
-version: '1.8.49',
+version: '1.8.50',
 ownerEmail: 'dawershah229@gmail.com', // sirf ye account Notice Board + Social Links control karega (Profile se)
 developer: 'MrHCM (DAWAR MASOOD)',
 siteUrl: 'https://nova-typing.vercel.app', // live website URL (PDF footer link bhi yahi se aata hai); apna domain lagne par yahan badlein

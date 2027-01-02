@@ -1,5 +1,4 @@
-  /* Nova Typing — standalone website app. Free for every aspirant.
-   Developer: MrHCM (DAWAR MASOOD) */
+  
   (function () {
   'use strict';
   var D = window.NovaData, S = window.NovaScoring, Store = window.NovaStore;
@@ -354,8 +353,7 @@
         }
       });
   }
-  /* Browser-print fallback (Hindi/Devanagari) in the same bordered serif
-     layout: 3-line header, line character counts, centered footer. */
+  
   function printPassage(title, text, opts) {
     opts = opts || {};
     var w = window.open('', '_blank');
@@ -517,9 +515,7 @@
     else if (preview || document.getElementById('typingInput')) startTestAudio();
     toast('Test audio ' + (soundOn ? 'ON — 10-minute typing sound will play during the test' : 'OFF'));
   }
-  /* preview=false (Live Room lobby/result): sirf apni choice set/persist
-     hoti hai, bg sound race shuru hone par hi chalegi. Har student ki
-     apni pasand hai — host ya doosre joiner se bandhi nahi. */
+  
   function bindTestAudio(preview) {
     $all('[data-test-audio]').forEach(function (btn) {
       if (btn._testAudioBound) return; btn._testAudioBound = true;
@@ -546,15 +542,12 @@
       }
       if (testAudioEl.paused) {
         var pr = testAudioEl.play();
-        /* Autoplay blocked ho to pehle keystroke par dobara try hoga
-           (typing screen first keystroke par startTestAudio bulata hai). */
+        
         if (pr && pr.catch) pr.catch(function () {});
       }
     } catch (e) {}
   }
-  /* stopTestAudio() = finish/Back/route change: pause + rewind.
-     stopTestAudio(false) = toggle OFF mid-test: pause only, taake
-     dobara ON karne par wahin se resume ho. */
+  
   function stopTestAudio(reset) {
     if (!testAudioEl) return;
     try {
@@ -589,8 +582,7 @@
     lastNewsKey = key;
     var bar = document.getElementById('noticeBar');
     bar.classList.remove('news-settled');
-    /* Ticker (Dawar, 2026-12-30): text moves right-to-left only twice,
-       then stops and stays fully readable so students are not disturbed. */
+    
     bar.innerHTML = '<span class="news-track"><strong>' + esc(n.title) + '</strong> — ' +
       esc(n.body || '') + ' <a href="#/notice">Read</a></span>';
     bar.classList.remove('hidden');
@@ -609,9 +601,7 @@
       showNewsBanner(n || D.NOTICE_DEFAULT);
     }).catch(function () {});
   }
-  /* ================= HOME (separate from Profile) =================
-     Home top shows only the student name + Profile entry. Progress,
-     coach, streak, results and owner Notice Control live in Profile. */
+  
   route('home', function () {
     var u = user();
     var tiles = [
@@ -1033,9 +1023,7 @@
       if (onChange) onChange(on);
     });
   }
-  /* Mobile external (OTG/Bluetooth) keyboard: virtual keyboard default
-     OFF (inputmode=none) taaki screen na ghire; hardware keys phir bhi
-     textarea mein type karte hain. Touch-only ke liye toggle. */
+  
   function isTouchDevice() {
     return !!((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
       navigator.maxTouchPoints > 0);
@@ -1086,7 +1074,7 @@
     if (m) m.addEventListener('click', function () { step(-2); });
     if (pl) pl.addEventListener('click', function () { step(2); });
   }
-  /* Backspace ON/OFF: candidate choice, persisted; exam default warna; Live Room host-locked. */
+  
   function backspaceLabel(v) {
     return v === 'off' ? 'OFF' : v === 'current' ? 'Current word only' : 'ON';
   }
@@ -1127,9 +1115,7 @@
     backBtn.classList.remove('hidden');
     var exam = cfg.exam, lang = cfg.lang || 'en';
     var r = Object.assign(rulesFor(exam, lang), cfg.rules || {});
-    /* Backspace: exam default vs candidate choice. Self Test form ki
-       explicit choice pehle respect hoti hai; setup toggle dabate hi
-       candidate ki nayi choice lagu + persist ho jati hai. */
+    
     r.backspaceDefault = (cfg.rules && cfg.rules.backspaceDefault) ||
       (cfg.rules && cfg.rules.backspaceExplicit && cfg.rules.backspace) ||
       exam.backspace || 'off';
@@ -1277,9 +1263,7 @@
     /* NO forced fullscreen — immersive layout hi kaafi hai. */
     focusInput();
     bindKeyboardToggle(input, focusInput);
-    /* Mobile keyboard: layout sirf visible area (keyboard ke upar) mein
-       fit ho. Android par innerHeight bhi shrink hota hai, isliye
-       baseline = sabse badi dekhi height; usse 120px kam = keyboard. */
+    
     var vvBase = 0;
     function onVisualViewport() {
       var vv = window.visualViewport, wrap = $('#typingWrap');
@@ -1362,8 +1346,7 @@
         var typedWords = typed.length ? typed.split(' ') : [''];
         var current = Math.min(typedWords.length - 1, wordEls.length - 1);
         currentWordIdx = current;
-        /* Sirf wahi range update karo jo badli hai (aam taur par 1-2 words;
-           backspace/paste par badi range bhi sahi handle hoti hai). */
+        
         var lo = Math.min(prevCurrent < 0 ? 0 : prevCurrent, current);
         var hi = Math.max(prevCurrent, current);
         if (prevCurrent < 0) { lo = 0; hi = current; }
@@ -1377,8 +1360,7 @@
         if (current !== prevCurrent) {
           var cur = wordEls[current];
           syncTopCaret(); /* single: RIGHT side; S2S: upar koi caret nahi */
-          /* Auto Scroll: sirf jab current word nayi line par jaye —
-             har key par smooth-scroll hi sabse bada jank tha. */
+          
           if (cur && autoScrollOn()) {
             var line = cur.offsetTop;
             if (line !== lastScrollLine) {
@@ -1401,8 +1383,7 @@
       }
     }
     function resetRenderState() { prevCurrent = -1; prevStates = []; lastScrollLine = -1; }
-    /* Rotate/resize (landscape <-> portrait): caret current word ke right
-       par hi rahe, auto-scroll nayi line ke hisaab se dobara lage. */
+    
     function onViewportChange() {
       vvBase = 0; /* rotate: nayi baseline */
       lastScrollLine = -1;
@@ -1482,8 +1463,7 @@
         timeTakenSec: Math.round(mins * 60), settings: settings };
       if (!opts.noSave) {
         Store.saveAttempt(attempt);
-        /* Full analysis detail sirf aaj ke liye (space saving, Dawar):
-           kal auto-delete; summary + graph hamesha rehte hain. */
+        
         try { Store.saveTestDetail({ id: attempt.id, userId: attempt.userId, at: attempt.at,
           day: Store.todayStr(new Date(attempt.at)), examId: cfg.exam.id,
           examName: cfg.exam.name, title: cfg.title, lang: cfg.lang || 'en',
@@ -1518,9 +1498,7 @@
     var fixedAllow = r.scoringMode === 'fixed-allowance';
     var timeTakenSec = data.timeTakenSec != null ? data.timeTakenSec : Math.round((sc.timeUsedMin || r.durationMin || 0) * 60);
     var requiredLabel = r.speedLabel || (r.requiredWpm + ' WPM');
-    /* Do accuracies (Dawar): Actual = har mistake count; Exam = rebate ke
-       baad sirf excess count (CAPF 5% / UPSSSC 5-free ke andar 100%).
-       Rebate na ho to exam = actual, jhooti 100% kabhi nahi. */
+    
     var actualAccuracy = res.actualAccuracy != null ? res.actualAccuracy
       : (res.weightedAccuracy != null ? res.weightedAccuracy
         : Math.max(0, 100 - (res.weightedErrorRate || 0)));
@@ -1843,8 +1821,7 @@
     try { sessionStorage.setItem('nova_auth_notice', msg); } catch (e) {}
     if (location.hash === '#/login') navigate(); else location.hash = '#/login';
   }
-  /* Recovery code is shown exactly once (local mode). Student saves it;
-     only its hash is stored. */
+  
   function renderRecoveryCode(code, nextHash, title) {
     app.innerHTML = '<section class="page auth-page">' +
       authHero('Save your recovery code. If you ever forget your password, this code lets you set a new one.') +
@@ -1941,9 +1918,7 @@
       });
     });
   }
-  /* Forgot password: cloud mode sends a reset link to the registered
-     email; local mode (Supabase not connected yet) clearly offers the
-     one-time recovery code instead — no fake "email sent" claim. */
+  
   function renderForgot() {
     var cloud = Store.supabaseConfigured();
     app.innerHTML = '<section class="page auth-page">' +
@@ -2201,7 +2176,6 @@
       '<button class="btn btn-ghost" id="editNameBtn">✏️ Edit Name</button>' +
       (Store.supabaseConfigured() ? '' : '<button class="btn btn-ghost" id="recoveryCodeBtn">🔑 ' + (Store.hasRecoveryCode() ? 'New Recovery Code' : 'Create Recovery Code') + '</button>') +
       '<button class="btn btn-danger" id="logoutBtn">Logout</button></div></div>' +
-      /* My Typing Progress */
       '<h2 class="section-title">📈 My Typing Progress</h2>' +
       '<div class="stat-grid">' +
       statCard('Tests today', todayAttempts.length) +
@@ -2387,9 +2361,7 @@
           toast('Current notice deleted.');
         }).catch(function (err) { toast(err.message || 'Notice could not be deleted.'); });
       });
-      /* Social Links manager: load the latest saved links into the
-         fields (without overwriting anything the owner already typed),
-         then Save validates/normalizes and stores them for students. */
+      
       var socialFields = {
         youtube: $('#ownerSocialYoutube'),
         telegram: $('#ownerSocialTelegram'),
@@ -2487,9 +2459,7 @@
     };
   }
   route('live', function (codeParam) {
-    /* Compact Live Room: only two options — Join Room / Create Room.
-       One form at a time, no long page. All create options live inside
-       the Create form only. */
+    
     var presetCode = Store.normalizeRoomCode(codeParam || '');
     app.innerHTML = '<section class="page"><h1 class="page-title">🏁 Live Room</h1>' +
       '<p class="page-sub">Race with friends. Choose one option below. ' +
@@ -2611,8 +2581,7 @@
           status: 'waiting', host_client_id: Store.clientId()
         };
       }
-      /* Insert must be confirmed before showing a code to share. On a code
-         collision, quietly pick a fresh code and retry. */
+      
       function attempt(triesLeft) {
         Store.createRoom(roomRow()).then(function (res) {
           btn.disabled = false; btn.textContent = 'Create Room';
@@ -2651,7 +2620,11 @@
       Store.joinRoom(code).then(function (row) {
         if (row && Store.supabaseConfigured()) {
           return Store.fetchParticipants(code).then(function (rows) {
-            var already = (rows || []).some(function (x) { return x.client_id === Store.clientId(); });
+            var mineRow = (rows || []).filter(function (x) { return x.client_id === Store.clientId(); })[0];
+            if (mineRow && mineRow.name === '__NOVA_EJECTED__') {
+              throw new Error('Host ne aap ko is room se eject kar diya hai. Is room mein dobara join nahi ho sakta.');
+            }
+            var already = !!mineRow;
             if (!already && (rows || []).length >= 100) {
               throw new Error('Ye room full hai (100 students). Host se naya room banane ko kaho.');
             }
@@ -2699,6 +2672,51 @@
     var raceStarted = false, countdownTarget = 0, countdownTimer = null;
     var chatHistory = []; /* lobby -> race -> result: chat kabhi khatam nahi hoti */
     var results = []; var progressMap = {}; var lastProgressSent = 0;
+    var ejectedIds = {}; var iAmEjected = false; var ejectPoll = null;
+    function ejectBtnHtml(p) {
+      if (!isHost || p.host || (p.clientId && p.clientId === myClientId)) return '';
+      return '<button type="button" class="eject-btn" title="Eject ' + esc(p.name) + '" aria-label="Eject ' + esc(p.name) +
+        '" data-eject-name="' + esc(p.name) + '" data-eject-id="' + esc(p.clientId || '') + '">✕</button>';
+    }
+    function removeParticipant(clientId, name) {
+      participants = participants.filter(function (p) {
+        return clientId ? p.clientId !== clientId : p.name !== name; });
+      results = results.filter(function (r) {
+        return clientId ? r.clientId !== clientId : r.name !== name; });
+      if (clientId) delete progressMap[clientId];
+      renderParticipants();
+      if (window.__novaBoardRefresh) window.__novaBoardRefresh();
+    }
+    function handleEjected() {
+      if (isHost || iAmEjected) return;
+      iAmEjected = true;
+      clearTimers();
+      if (ejectPoll) { clearInterval(ejectPoll); ejectPoll = null; }
+      if (channel) { try { channel.close(); } catch (e) {} channel = null; }
+      app.innerHTML = '<section class="page"><div class="card card-pad center">' +
+        '<div style="font-size:44px">🚫</div><h1 class="page-title">Aap ko room se eject kar diya gaya hai</h1>' +
+        '<p class="muted">Host ne aap ko is Live Room (' + esc(room.code) + ') se bahar kar diya hai. ' +
+        'Is room mein dobara join nahi ho sakta. Agar galti se hua hai to host se naya room banane ko kahen.</p>' +
+        '<a class="btn btn-primary" href="#/live">Back to Live Room</a> <a class="btn btn-ghost" href="#/home">Home</a>' +
+        '</div></section>';
+    }
+    function ejectStudent(name, clientId) {
+      if (!isHost || (clientId && clientId === myClientId)) return;
+      if (!window.confirm(name + ' ko is room se eject kar dein? Woh dobara is room mein join nahi kar sakega.')) return;
+      if (clientId) ejectedIds[clientId] = true;
+      roomSend({ type: 'eject', from: me, clientId: myClientId, targetClientId: clientId || '', targetName: name });
+      if (cloud && clientId) Store.loadSupabase().then(function () { return Store.ejectParticipant(room.code, clientId); });
+      removeParticipant(clientId, name);
+      addChat('Nova', '🚫 ' + name + ' ko host ne room se eject kar diya hai.', false);
+      toast('🚫 ' + name + ' eject ho gaya.');
+    }
+    function bindEjectButtons(scope) {
+      $all('.eject-btn', scope || document).forEach(function (b) {
+        b.addEventListener('click', function () {
+          ejectStudent(b.getAttribute('data-eject-name'), b.getAttribute('data-eject-id'));
+        });
+      });
+    }
     var CHAT_EMOJIS = ['😀','😂','❤️','👍','🔥','🏆','🎉','👏','💪','😎','🙏','⏱️'];
     function emojiBarHtml() {
       return '<div class="emoji-bar">' + (CHAT_EMOJIS || []).map(function (e) {
@@ -2742,8 +2760,10 @@
       $('#pCount').textContent = participants.length;
       $('#pList').innerHTML = participants.map(function (p) {
         return '<div class="participant-row"><span class="avatar">' + esc(p.name.charAt(0).toUpperCase()) + '</span> ' + esc(p.name) +
-          (p.host ? ' <span class="badge badge-amber">HOST</span>' : '') + (p.bot ? ' <span class="badge badge-blue">demo</span>' : '') + '</div>';
+          (p.host ? ' <span class="badge badge-amber">HOST</span>' : '') + (p.bot ? ' <span class="badge badge-blue">demo</span>' : '') +
+          '<span class="spacer"></span>' + ejectBtnHtml(p) + '</div>';
       }).join('');
+      bindEjectButtons($('#pList'));
     }
     renderParticipants();
     bindTestAudio(false); /* lobby: har joiner apni sound choice set kare */
@@ -2780,6 +2800,14 @@
     bots.forEach(function (b, i) { after(1200 + i * 1600, function () { addChat(b, ['Assalamu alaikum, ready!', 'Best of luck everyone!', 'Let us race!'][i % 3], false); }); });
     function mergeParticipants(rows) {
       (rows || []).forEach(function (r) {
+        if (r.name === '__NOVA_EJECTED__') {
+          if (r.client_id === myClientId) { handleEjected(); return; }
+          if (!ejectedIds[r.client_id]) {
+            ejectedIds[r.client_id] = true;
+            removeParticipant(r.client_id, '');
+          }
+          return;
+        }
         var found = participants.some(function (p) {
           return (r.client_id && p.clientId === r.client_id) ||
             (!p.clientId && p.name === r.name && !!p.host === !!r.is_host);
@@ -2823,24 +2851,34 @@
             room.passage = msg.passage;
             addChat(msg.from || room.host, '🔔 Matter updated — please download/print the new matter before the start.', false);
           }
+          if (msg.type === 'eject') {
+            if (msg.targetClientId && msg.targetClientId === myClientId) { handleEjected(); return; }
+            if (msg.targetClientId) ejectedIds[msg.targetClientId] = true;
+            removeParticipant(msg.targetClientId, msg.targetName);
+            addChat('Nova', '🚫 ' + (msg.targetName || 'Ek student') + ' ko host ne room se eject kar diya hai.', false);
+          }
           if (msg.type === 'start' && !isHost) beginCountdown(msg.at);
           if (msg.type === 'result') { collectResult(msg); if (window.__novaBoardRefresh) window.__novaBoardRefresh(); }
           if (msg.type === 'progress' && msg.clientId !== myClientId) {
             if (progressMap[msg.clientId] && progressMap[msg.clientId].pct === msg.pct) return;
             progressMap[msg.clientId] = { name: msg.from, pct: msg.pct };
-            var strip = $('#raceOpponents');
-            if (strip) strip.textContent = Object.keys(progressMap).map(function (k) {
-              return progressMap[k].name + ' ' + progressMap[k].pct + '%'; }).join('  ·  ');
+            renderRaceOpponents();
           }
         });
-        activeRoomCleanup = function () { if (channel) channel.close(); channel = null; };
+        activeRoomCleanup = function () {
+          if (channel) channel.close(); channel = null;
+          if (ejectPoll) { clearInterval(ejectPoll); ejectPoll = null; }
+        };
         pendingMsgs.splice(0).forEach(function (m) { if (channel) channel.send(m); });
         if (channel) channel.send({ type: 'join', from: me, clientId: myClientId, isHost: isHost });
         Store.upsertParticipant(room.code, { clientId: myClientId, name: me, isHost: isHost })
           .then(function () { return Store.fetchParticipants(room.code); })
           .then(mergeParticipants);
-        /* Polling fallback: waiting room stays in sync (participants,
-           matter, instructions, host start) even if a broadcast is missed. */
+        
+        
+        ejectPoll = setInterval(function () {
+          Store.fetchParticipants(room.code).then(mergeParticipants).catch(function () {});
+        }, 4000);
         every(4000, function () {
           if (raceStarted) return;
           Store.fetchParticipants(room.code).then(mergeParticipants);
@@ -2887,8 +2925,7 @@
       if (v.split(/\s+/).filter(Boolean).length < 20) { toast('Matter kam se kam 20 words ka hona chahiye.'); return; }
       room.passage = v;
       addChat(room.host, '🔔 Matter updated — please download/print the new matter before the start.', true);
-      /* Full new matter to every mate (broadcast + room row for polling),
-         not just a truncated note. */
+      
       roomSend({ type: 'matter', from: room.host, passage: v });
       if (cloud) Store.loadSupabase().then(function () { Store.updateRoom(room.code, { passage: v }); });
       toast('Matter updated for all mates.');
@@ -2899,6 +2936,19 @@
         date: pdfDate(), examLabel: exam.short, difficulty: 'Live Room'
       }, e.currentTarget);
     });
+    function renderRaceOpponents() {
+      var strip = $('#raceOpponents'); if (!strip) return;
+      var keys = Object.keys(progressMap);
+      if (!keys.length) {
+        strip.innerHTML = isHost ? participants.filter(function (p) { return !p.host; }).map(function (p) {
+          return '<span class="race-opp">' + esc(p.name) + ejectBtnHtml(p) + '</span>'; }).join(' ') : '';
+      } else {
+        strip.innerHTML = keys.map(function (k) {
+          return '<span class="race-opp">' + esc(progressMap[k].name) + ' ' + progressMap[k].pct + '%' +
+            ejectBtnHtml({ name: progressMap[k].name, clientId: k }) + '</span>'; }).join('  ·  ');
+      }
+      bindEjectButtons(strip);
+    }
     function collectResult(msg) {
       var key = msg.clientId || msg.name;
       if (!results.some(function (x) { return (x.clientId || x.name) === key; })) results.push(msg);
@@ -2921,8 +2971,7 @@
     function hostStart(at) {
       room.status = 'racing'; room.startAt = at;
       roomSend({ type: 'start', at: at });
-      /* Persist start so guests who missed the broadcast (or join late)
-         still start from the room row via polling. */
+      
       if (cloud) Store.loadSupabase().then(function () { Store.updateRoom(room.code, { status: 'racing', start_at: new Date(at).toISOString() }); });
       beginCountdown(at);
     }
@@ -2939,6 +2988,7 @@
     if (anywayBtn) anywayBtn.addEventListener('click', function () { beginCountdown(Date.now() + 1500); });
     function chatCtx() {
       return { history: chatHistory, me: me, chatHtml: chatHtml, addChat: addChat, emojiBarHtml: emojiBarHtml, bindEmojiBar: bindEmojiBar,
+        isHost: isHost, ejectBtnHtml: ejectBtnHtml, bindEjectButtons: bindEjectButtons,
         send: function (v) { addChat(me, v, true); roomSend({ type: 'chat', from: me, clientId: myClientId, text: v }); } };
     }
     function startRace() {
@@ -2946,8 +2996,7 @@
       raceStarted = true;
       clearTimers();
       var r = rulesFor(exam, 'en');
-      /* Fair race: GO se guzra waqt kat jata hai — late join / refresh
-         rejoin par poora time dobara nahi milta. */
+      
       var elapsedSec = countdownTarget ? Math.max(0, (Date.now() - countdownTarget) / 1000) : 0;
       var remainSec = room.durationMin * 60 - elapsedSec;
       if (cloud && remainSec <= 5) {
@@ -2992,6 +3041,7 @@
           renderLeaderboard(room, exam, results, data, cloud, collectResult, participants, myClientId, chatCtx());
         }
       });
+      renderRaceOpponents(); /* host ko race mein bhi eject icon mile */
     }
   }
   function renderLeaderboard(room, exam, results, myData, cloud, collectResult, allStudents, myClientId, chat) {
@@ -3041,21 +3091,23 @@
           (i < 3 ? '<span class="rank-badge rb' + (i + 1) + '">' + rankBadges[i] + '</span>' : '<span>#' + (i + 1) + '</span>') +
           '<strong>' + esc(p.name) + (p.clientId && p.clientId === myClientId ? ' (You)' : '') + '</strong><span class="spacer"></span>' +
           '<span>Net ' + p.netWpm.toFixed(2) + ' · Gross ' + (+p.grossWpm || 0).toFixed(2) + ' WPM · ' + p.accuracy.toFixed(1) + '%</span>' +
-          '<span class="badge ' + (p.qualified ? 'badge-green' : 'badge-red') + '">' + (p.qualified ? 'Qualified' : 'Not Qualified') + '</span></div>';
+          '<span class="badge ' + (p.qualified ? 'badge-green' : 'badge-red') + '">' + (p.qualified ? 'Qualified' : 'Not Qualified') + '</span>' +
+          (chat && chat.ejectBtnHtml ? chat.ejectBtnHtml({ name: p.name, clientId: p.clientId || '' }) : '') + '</div>';
       }).join('') +
       (pending.length ? '<p class="muted small">⏳ Still typing / result pending: ' + pending.map(esc).join(', ') + '</p>' : '') +
       '</div>';
+      if (chat && chat.bindEjectButtons) chat.bindEjectButtons(body);
     }
     renderBoard();
     window.__novaBoardRefresh = renderBoard;
     if (cloud && collectResult) {
-      /* Friends may finish after you: keep pulling saved results for a
-         while (broadcast results also land in the same list). */
+      
       var polls = 0;
       every(5000, function () {
         if (++polls > 240) { clearTimers(); return; } /* 20 min tak: early finisher ko late doston ke results bhi milen */
         Store.fetchParticipants(room.code).then(function (rows) {
-          pendingNames = (rows || []).map(function (r) { return r.name; });
+          pendingNames = (rows || []).filter(function (r) { return r.name !== '__NOVA_EJECTED__'; })
+            .map(function (r) { return r.name; });
           var before = results.length;
           (rows || []).forEach(function (r) {
             if (r.finished_at && r.net_wpm != null) {
@@ -3375,8 +3427,7 @@
           setStatus('▶️ Resumed — phrase ' + (phraseIdx + 1) + ' / ' + phrases.length);
           speakNext();
         } else if (playing) {
-          /* Mobile par speechSynthesis.pause() unreliable hai:
-             cancel karke current phrase se resume karte hain. */
+          
           paused = true;
           speechSynthesis.cancel();
           setStatus('⏸️ Paused at phrase ' + (phraseIdx + 1) + ' / ' + phrases.length + '. Pause dabakar resume karo.');
@@ -3479,7 +3530,7 @@
       });
     }
   });
-  /* ================= MATCH CODE / SPEED LAB / LESSONS / GAMES / HINDI / SELF TEST ================= */
+  
   route('match', function () {
     app.innerHTML = '<section class="page"><h1 class="page-title">✅ Match Code Checker</h1>' +
       '<p class="page-sub">Paste the original passage and your typed text. Get word-by-word checking with full/half mistakes.</p>' +
@@ -4075,8 +4126,7 @@
     } catch (e) {}
     return origSave(attempt);
   };
-  /* SW registration + social-link refresh first paint ke baad (idle) —
-     boot par network/CPU ka bojh kam, app turant khulti hai. */
+  
   function whenIdle(fn) {
     if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 2500 });
     else setTimeout(fn, 600);
@@ -4100,10 +4150,8 @@
     }
     refreshSocialLinks();
   });
-  /* If the student arrived from an email password-reset link, establish
-     the recovery session first, then route (to #/reset-password). */
-  /* Festival theme pura din; greeting overlay din mein ek baar,
-     app open karte hi (splash ke baad). Preview: ?festival=republic-day */
+  
+  
   if (Fest) { try { todayFestival = Fest.init(); } catch (e) {} }
   try { Store.pruneTestDetails(); } catch (e) {} /* purane din ki detail auto-delete */
   renderSocialLinks();       // footer buttons with cached/default links

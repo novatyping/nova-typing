@@ -45,8 +45,7 @@ function normalizeRoomCode(input) {
 function makeRoomCode() {
   return 'NOVA-' + Math.floor(100000 + Math.random() * 900000);
 }
-/* Stable per-device id so a student is one participant row per room,
-   even after refresh/rejoin. */
+
 function clientId() {
   var id = LS.get('client_id', '');
   if (!id) { id = uid(); LS.set('client_id', id); }
@@ -828,9 +827,22 @@ var Store = {
   },
   upsertParticipant: function (code, p) {
     if (!supa) return Promise.resolve(false);
-    return supa.from('room_participants').upsert({
+    /* Ejected student ka ban-record overwrite na ho (rejoin blocked). */
+    return supa.from('room_participants').select('name').eq('code', code)
+      .eq('client_id', p.clientId).maybeSingle().then(function (r) {
+        if (r.data && r.data.name === '__NOVA_EJECTED__') return false;
+        return supa.from('room_participants').upsert({
       code: code, client_id: p.clientId, name: p.name, is_host: !!p.isHost
-    }, { onConflict: 'code,client_id' }).then(function (r) {
+        }, { onConflict: 'code,client_id' }).then(function (r2) { return !r2.error; });
+      }).catch(function () { return false; });
+  },
+  
+  ejectParticipant: function (code, clientId) {
+    if (!supa || !clientId) return Promise.resolve(false);
+    return supa.from('room_participants').update({
+      name: '__NOVA_EJECTED__', net_wpm: null, gross_wpm: null,
+      accuracy: null, qualified: false, finished_at: new Date().toISOString()
+    }).eq('code', code).eq('client_id', clientId).then(function (r) {
       return !r.error;
     }).catch(function () { return false; });
   },

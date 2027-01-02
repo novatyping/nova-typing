@@ -260,8 +260,7 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;')
     .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-/* Home par chhota banner — overlay dekhne ke baad bhi pura din
-   theme + greeting yaad rahe. */
+
 function bannerHtml(festival, date) {
   if (!festival) return '';
   return '<div class="festival-banner" role="status">' +

@@ -1,4 +1,3 @@
-/* Nova Typing — data layer. */
 (function (global) {
 'use strict';
 var CFG = global.NOVA_CONFIG || {};
@@ -7,7 +6,7 @@ var LS = {
   set: function (k, v) { try { localStorage.setItem('nova_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del: function (k) { try { localStorage.removeItem('nova_' + k); } catch (e) {} }
 };
-function hash(str) { // simple non-crypto hash for local-only PIN/password storage
+function hash(str) {
   var h = 5381; str = String(str);
   for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
   return 'h' + h.toString(36);
@@ -19,9 +18,8 @@ function validatePassword(password) {
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return 'Password must contain at least one letter and one number.';
   return '';
 }
-/* Local-mode recovery code: shown once to the student at signup, only its */
 function makeRecoveryCode() {
-  var alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alike 0/O/1/I/L
+  var alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   var bytes = new Uint8Array(12);
   if (global.crypto && global.crypto.getRandomValues) global.crypto.getRandomValues(bytes);
   else for (var i = 0; i < 12; i++) bytes[i] = Math.floor(Math.random() * 256);
@@ -30,7 +28,6 @@ function makeRecoveryCode() {
   return out;
 }
 function normalizeCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
-/* ---------- live room codes ---------- */
 function normalizeRoomCode(input) {
   var s = String(input || '').trim().toUpperCase();
   if (!s) return '';
@@ -45,7 +42,6 @@ function normalizeRoomCode(input) {
 function makeRoomCode() {
   return 'NOVA-' + Math.floor(100000 + Math.random() * 900000);
 }
-
 function clientId() {
   var id = LS.get('client_id', '');
   if (!id) { id = uid(); LS.set('client_id', id); }
@@ -68,14 +64,13 @@ function loadSupabase() {
       try { supa = global.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { detectSessionInUrl: false } }); } catch (e) { supa = null; }
       resolve(supa);
     };
-    s.onerror = function () { supaReady = null; resolve(null); }; // allow retry after a transient CDN/network failure
+    s.onerror = function () { supaReady = null; resolve(null); };
     document.head.appendChild(s);
   });
   return supaReady;
 }
-/* ---------- session / profile ---------- */
 function currentUser() {
-  var u = LS.get('session', null); // {id,name,email,guest,avatar}
+  var u = LS.get('session', null);
   return (u && !u.guest && u.id && u.id !== 'guest') ? u : null;
 }
 function claimGuestAttempts(userId) {
@@ -91,7 +86,6 @@ function isOwner(u) {
   u = u || currentUser();
   return !!(u && ownerEmail() && String(u.email || '').trim().toLowerCase() === ownerEmail());
 }
-/* ---------- social links (owner-managed) ---------- */
 var SOCIAL_KEYS = { youtube: 'social_youtube', telegram: 'social_telegram', whatsapp: 'social_whatsapp' };
 function socialError(label, hint) {
   return new Error(label + ' link sahi nahi hai. ' + hint);
@@ -102,7 +96,6 @@ function parseSocialUrl(s) {
   if (!/^https?:\/\//i.test(v)) return null;
   try { return new URL(v); } catch (e) { return null; }
 }
-/* Normalize one owner-entered social value to a safe https URL. */
 function normalizeSocialLink(kind, input) {
   var s = String(input == null ? '' : input).trim();
   if (!s) return '';
@@ -143,7 +136,7 @@ function normalizeSocialLink(kind, input) {
     }
     if (/^\+?[\d\s()-]+$/.test(s)) {
       var digits = s.replace(/\D/g, '');
-      if (digits.length === 10 && /^[6-9]/.test(digits)) digits = '91' + digits; // Indian mobile without country code
+      if (digits.length === 10 && /^[6-9]/.test(digits)) digits = '91' + digits;
       else if (digits.length === 11 && digits.charAt(0) === '0') digits = '91' + digits.slice(1);
       if (digits.length >= 7 && digits.length <= 15) return 'https://wa.me/' + digits;
     }
@@ -162,8 +155,8 @@ function normalizeSocialLinks(input) {
 function defaultSocialLinks() {
   var out = { youtube: 'https://youtube.com/@upcominghcm', telegram: 'https://t.me/novatypingtelegramchannel', whatsapp: '' };
   ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
-    if (!String(CFG[k] || '').trim()) return; // empty config = keep built-in default / Coming soon
-    try { out[k] = normalizeSocialLink(k, CFG[k]); } catch (e) { /* keep built-in default */ }
+    if (!String(CFG[k] || '').trim()) return;
+    try { out[k] = normalizeSocialLink(k, CFG[k]); } catch (e) {  }
   });
   return out;
 }
@@ -171,12 +164,11 @@ function mergeSocialLinks(base, patch) {
   var out = { youtube: base.youtube, telegram: base.telegram, whatsapp: base.whatsapp };
   if (patch) ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(patch, k)) {
-      try { out[k] = normalizeSocialLink(k, patch[k]); } catch (e) { /* ignore a bad stored value */ }
+      try { out[k] = normalizeSocialLink(k, patch[k]); } catch (e) {  }
     }
   });
   return out;
 }
-/* Parse a Supabase password-recovery redirect in every shape it can */
 function parseRecoveryParams(hash, search) {
   var out = {};
   var candidates = [];
@@ -198,7 +190,6 @@ function parseRecoveryParams(hash, search) {
   });
   return out;
 }
-/* Test-detail retention (v1.8.27, Dawar): full analysis detail sirf */
 var DETAIL_MAX_COUNT = 30, DETAIL_MAX_BYTES = 1200000;
 function pruneDetailMap(map, today, maxCount, maxBytes) {
   var list = Object.keys(map || {}).map(function (k) { return map[k]; })
@@ -212,7 +203,6 @@ function pruneDetailMap(map, today, maxCount, maxBytes) {
   }
   return out;
 }
-/* Cloud attempts merge: cross-device results, dedupe cloudId/time. */
 function cloudRowToAttempt(r, userId) {
   return { id: 'cloud-' + r.id, cloudId: r.id, userId: userId,
     at: Date.parse(r.created_at) || Date.now(), examId: r.exam_id || '',
@@ -235,7 +225,6 @@ function mergeAttempts(local, cloudRows, userId) {
   });
   return out.sort(function (x, y) { return (x.at || 0) - (y.at || 0); }).slice(-500);
 }
-/* v1.8.40 today analysis + averages. */
 function attemptTime(a) {
   var v = a && a.at;
   if (v instanceof Date) return v.getTime();
@@ -263,6 +252,31 @@ function attemptAverages(list) {
   function avg(k) { return counts[k] ? sums[k] / counts[k] : null; }
   return { count: (list || []).length, net: avg('netWpm'),
     gross: avg('grossWpm'), accuracy: avg('accuracy') };
+}
+function userKey(base) {
+  var u = currentUser();
+  return u && u.email ? base + '_' + String(u.email).trim().toLowerCase() : null;
+}
+function perUserGet(base, legacyKey, dflt) {
+  var k = userKey(base);
+  if (!k) return dflt;
+  var v = LS.get(k, null);
+  if (v != null) return v;
+  var legacy = legacyKey ? LS.get(legacyKey, null) : null;
+  if (legacy != null) { LS.set(k, legacy); LS.del(legacyKey); return legacy; }
+  return dflt;
+}
+function queuePending(list, attempt) {
+  var out = (list || []).filter(function (a) { return a && a.id !== attempt.id; });
+  out.push(attempt); return out.slice(-100);
+}
+function removePending(list, id) {
+  return (list || []).filter(function (a) { return a && a.id !== id; });
+}
+function attemptRow(sess, attempt) {
+  return { user_id: sess.id, exam_id: attempt.examId, test_label: attempt.testLabel,
+    net_wpm: attempt.netWpm, gross_wpm: attempt.grossWpm, accuracy: attempt.accuracy,
+    kdph: attempt.kdph, qualified: attempt.qualified, mistakes: attempt.weightedPoints };
 }
 var Store = {
   LS: LS, hash: hash, uid: uid, todayStr: todayStr,
@@ -306,7 +320,7 @@ var Store = {
       users[email] = u; saveLocalUsers(users);
       var sess = { id: u.id, name: u.name, email: u.email, guest: false, avatar: '' };
       claimGuestAttempts(u.id); setSession(sess);
-      sess.recoveryCode = code; // shown once by the UI, never stored in session
+      sess.recoveryCode = code;
       return sess;
     });
   },
@@ -332,7 +346,6 @@ var Store = {
       claimGuestAttempts(u.id); setSession(sess); return sess;
     });
   },
-  /* ---------- forgot password ---------- */
   requestPasswordReset: function (email) {
     email = String(email || '').trim().toLowerCase();
     if (!supabaseConfigured()) return Promise.resolve({ mode: 'local' });
@@ -362,7 +375,7 @@ var Store = {
     }
     delete attempts[email]; LS.set('resetAttempts', attempts);
     u.pass = hash(newPassword);
-    var fresh = makeRecoveryCode(); // old code is one-time; issue a new one
+    var fresh = makeRecoveryCode();
     u.recoveryHash = recoveryHash(email, fresh);
     users[email] = u; saveLocalUsers(users);
     setSession(null);
@@ -384,7 +397,6 @@ var Store = {
     saveLocalUsers(users);
     return Promise.resolve({ recoveryCode: code });
   },
-  /* Email reset link landing: Supabase redirects back with tokens in the */
   _recoverySession: false,
   hasRecoverySession: function () { return Store._recoverySession; },
   handleRecoveryRedirect: function () {
@@ -395,7 +407,7 @@ var Store = {
     if (!isRecovery && !accessToken && !code && !rp.error && !rp.error_code) return Promise.resolve(false);
     if (!supabaseConfigured()) {
       history.replaceState(null, '', global.location.pathname + '#/reset-password');
-      return Promise.resolve(true); // screen explains the link cannot work yet
+      return Promise.resolve(true);
     }
     return loadSupabase().then(function (sb) {
       var done = function (ok) {
@@ -429,7 +441,6 @@ var Store = {
       });
     });
   },
-  /* ---------- owner Site Traffic (v1.8.9) ---------- */
   recordLogin: function () {
     var sess = currentUser(); if (!sess) return;
     loadSupabase().then(function (sb) {
@@ -503,28 +514,50 @@ var Store = {
       return sess;
     });
   },
-  /* ---------- attempts / history (never wiped on update) ---------- */
   attempts: function () { return LS.get('attempts', []); },
+  pendingAttempts: function () { return LS.get('pendingAttempts', []); },
+  uploadAttempt: function (sb, sess, attempt) {
+    return sb.from('attempts').insert(attemptRow(sess, attempt))
+      .select('id').single().then(function (r) {
+        if (r && !r.error && r.data) {
+          var all = Store.attempts();
+          all.forEach(function (x) { if (x.id === attempt.id) x.cloudId = r.data.id; });
+          LS.set('attempts', all);
+          LS.set('pendingAttempts', removePending(Store.pendingAttempts(), attempt.id));
+          return true;
+        }
+        return false;
+      }).catch(function () { return false; });
+  },
+  retryPendingAttempts: function (sbOverride) {
+    var sess = currentUser();
+    if (!sess || sess.guest || !supabaseConfigured()) return Promise.resolve(0);
+    var mine = Store.pendingAttempts().filter(function (a) { return a.userId === sess.id; });
+    if (!mine.length) return Promise.resolve(0);
+    var getSb = sbOverride ? Promise.resolve(sbOverride) : loadSupabase();
+    return getSb.then(function (sb) {
+      if (!sb) return 0;
+      var chain = Promise.resolve(0);
+      mine.forEach(function (attempt) {
+        chain = chain.then(function (done) {
+          return Store.uploadAttempt(sb, sess, attempt)
+            .then(function (ok) { return done + (ok ? 1 : 0); });
+        });
+      });
+      return chain;
+    }).catch(function () { return 0; });
+  },
   saveAttempt: function (attempt) {
     var all = Store.attempts();
     all.push(attempt);
     LS.set('attempts', all.slice(-500));
     Store.touchStreak();
     var sess = currentUser();
-    if (sess && !sess.guest) {
+    if (sess && !sess.guest && supabaseConfigured()) {
+      LS.set('pendingAttempts', queuePending(Store.pendingAttempts(), attempt));
       loadSupabase().then(function (sb) {
-        if (sb) sb.from('attempts').insert({
-          user_id: sess.id, exam_id: attempt.examId, test_label: attempt.testLabel,
-          net_wpm: attempt.netWpm, gross_wpm: attempt.grossWpm, accuracy: attempt.accuracy,
-          kdph: attempt.kdph, qualified: attempt.qualified, mistakes: attempt.weightedPoints
-        }).select('id').single().then(function (r) {
-          if (r && !r.error && r.data) {
-            var all2 = Store.attempts();
-            all2.forEach(function (x) { if (x.id === attempt.id) x.cloudId = r.data.id; });
-            LS.set('attempts', all2);
-          }
-        }).catch(function () {});
-      });
+        if (sb) return Store.uploadAttempt(sb, sess, attempt);
+      }).catch(function () {});
     }
     return attempt;
   },
@@ -534,7 +567,6 @@ var Store = {
     if (!sess) return [];
     return all.filter(function (a) { return a.userId === sess.id; });
   },
-  /* Cloud attempts merge (sab users); auth verify, error=reject. */
   fetchMyAttempts: function () {
     var sess = currentUser();
     if (!sess) return Promise.resolve([]);
@@ -547,7 +579,8 @@ var Store = {
         if ((sr && sr.error) || !authUser || authUser.id !== sess.id) {
           throw new Error('Login session expired — please log in again, then tap Retry.');
         }
-        return sb.from('attempts').select('*').eq('user_id', sess.id)
+        return Store.retryPendingAttempts(sb).then(function () {
+          return sb.from('attempts').select('*').eq('user_id', sess.id)
         .order('created_at', { ascending: false }).limit(200)
         .then(function (r) {
           if (r.error) throw new Error('Cloud results could not load. Tap Retry.');
@@ -555,10 +588,10 @@ var Store = {
           LS.set('attempts', merged);
           return Store.myAttempts();
         });
+        });
       });
     });
   },
-  /* ---------- aaj-ki test detail (analysis) ---------- */
   pruneTestDetails: function () {
     var map = LS.get('testDetails', {});
     var pruned = pruneDetailMap(map, todayStr());
@@ -572,8 +605,8 @@ var Store = {
     map[detail.id] = detail;
     map = pruneDetailMap(map, todayStr());
     if (LS.set('testDetails', map)) return true;
-    /* Quota full: purani details aadhi karo, phir sirf nayi — kabhi crash nahi. */
     var ids = Object.keys(map).sort(function (a, b) { return (map[b].at || 0) - (map[a].at || 0); });
+    /* Quota full */
     var half = {}; ids.slice(0, Math.max(1, Math.ceil(ids.length / 2))).forEach(function (id) { half[id] = map[id]; });
     if (LS.set('testDetails', half)) return true;
     var only = {}; only[detail.id] = detail;
@@ -585,17 +618,21 @@ var Store = {
     return (d && sess && d.userId === sess.id) ? d : null;
   },
   hasTestDetail: function (id) { return !!Store.getTestDetail(id); },
-  /* ---------- streak / coach / target ---------- */
-  streak: function () { return LS.get('streak', { count: 0, lastDay: '' }); },
+  streak: function () { return perUserGet('streak', 'streak', { count: 0, lastDay: '' }); },
   touchStreak: function () {
+    var k = userKey('streak'); if (!k) return Store.streak();
     var s = Store.streak(), today = todayStr();
     if (s.lastDay === today) return s;
     var y = new Date(); y.setDate(y.getDate() - 1);
     s.count = (s.lastDay === todayStr(y)) ? s.count + 1 : 1;
-    s.lastDay = today; LS.set('streak', s); return s;
+    s.lastDay = today; LS.set(k, s); return s;
   },
-  coachDone: function () { return LS.get('coach_' + todayStr(), []); },
-  setCoachDone: function (arr) { LS.set('coach_' + todayStr(), arr); },
+  coachDone: function () {
+    return perUserGet('coach_' + todayStr(), 'coach_' + todayStr(), []);
+  },
+  setCoachDone: function (arr) {
+    var k = userKey('coach_' + todayStr()); if (k) LS.set(k, arr);
+  },
   chasingTarget: function () {
     var mine = Store.myAttempts().filter(function (a) { return a.netWpm > 0; });
     if (!mine.length) return { wpm: 36, accuracy: 90 };
@@ -604,7 +641,6 @@ var Store = {
     var avgA = recent.reduce(function (s, a) { return s + a.accuracy; }, 0) / recent.length;
     return { wpm: Math.round(avgW + 2), accuracy: Math.min(99, Math.round(avgA + 1)) };
   },
-  /* ---------- notices: owner-only control, students read current ---------- */
   notice: function () { return LS.get('notice', null); },
   fetchNotice: function () {
     return loadSupabase().then(function (sb) {
@@ -615,12 +651,11 @@ var Store = {
           var n = { id: r.data[0].id, title: r.data[0].title, body: r.data[0].body, date: r.data[0].created_at };
           LS.set('notice', n); return n;
         }
-        LS.del('notice'); // owner deleted it: do not resurrect a stale local copy
+        LS.del('notice');
         return null;
       }).catch(function () { return Store.notice(); });
     });
   },
-  /* Post a new current notice (no id) or edit the current one (with id). */
   saveNotice: function (n) {
     if (!isOwner()) return Promise.reject(new Error('Only the owner account can control the Notice Board.'));
     var title = String((n && n.title) || '').trim(), body = String((n && n.body) || '').trim();
@@ -651,7 +686,6 @@ var Store = {
     });
   },
   setNotice: function (n) { return Store.saveNotice(n); },
-  /* ---------- social links: owner manages, students open ---------- */
   normalizeSocialLink: normalizeSocialLink,
   socialLinks: function () {
     return mergeSocialLinks(defaultSocialLinks(), LS.get('socialLinks', null));
@@ -663,7 +697,7 @@ var Store = {
       return sb.from('site_settings').select('key,value')
         .in('key', [SOCIAL_KEYS.youtube, SOCIAL_KEYS.telegram, SOCIAL_KEYS.whatsapp])
         .then(function (r) {
-          if (r.error || !r.data || !r.data.length) return fallback; // table not run yet / nothing saved
+          if (r.error || !r.data || !r.data.length) return fallback;
           var patch = {};
           r.data.forEach(function (row) {
             ['youtube', 'telegram', 'whatsapp'].forEach(function (k) {
@@ -676,7 +710,6 @@ var Store = {
         }).catch(function () { return fallback; });
     }).catch(function () { return fallback; });
   },
-  /* Resolves {links, cloud, warning}. cloud=false means the links are */
   saveSocialLinks: function (input) {
     if (!isOwner()) return Promise.reject(new Error('Only the owner account can manage social links.'));
     var links;
@@ -736,7 +769,6 @@ var Store = {
       });
     });
   },
-  /* ---------- live rooms ---------- */
   normalizeRoomCode: normalizeRoomCode,
   makeRoomCode: makeRoomCode,
   clientId: clientId,
@@ -745,7 +777,7 @@ var Store = {
       if (!sb) {
         if (supabaseConfigured()) throw roomError('offline',
           'Room server se connect nahi ho raha. Internet check karke dobara try karo.');
-        return null; // demo mode: caller runs a this-device-only room
+        return null;
       }
       function attempt(payload, degraded) {
         return sb.from('rooms').insert(payload).select().single().then(function (r) {
@@ -754,7 +786,6 @@ var Store = {
           if (err.code === '23505' || /duplicate key/i.test(msg)) {
             throw roomError('duplicate', 'Room code pehle se use ho raha hai.');
           }
-          /* Older database without the v1.8.1 columns (schema.sql not */
           if (!degraded && (err.code === '42703' || err.code === 'PGRST204' ||
               /column .* does not exist|Could not find the .* column/i.test(msg))) {
             return attempt({
@@ -775,7 +806,6 @@ var Store = {
       });
     });
   },
-  /* Read one room by any shape of code. Resolves row or null (not found). */
   fetchRoom: function (input) {
     var code = normalizeRoomCode(input);
     if (!code) return Promise.reject(roomError('invalid-code',
@@ -784,7 +814,7 @@ var Store = {
       if (!sb) {
         if (supabaseConfigured()) throw roomError('offline',
           'Room server se connect nahi ho raha. Internet check karke dobara try karo.');
-        return null; // demo mode
+        return null;
       }
       return sb.from('rooms').select('*').eq('code', code).maybeSingle().then(function (r) {
         if (r.error) {
@@ -805,7 +835,7 @@ var Store = {
         throw roomError('not-found',
           'Ye room nahi mila. Code dobara check karo, ya host se naya invite link mango — ho sakta hai room khatam ho gaya ho.');
       }
-      return row; // null only in demo mode
+      return row;
     });
   },
   updateRoom: function (code, patch) {
@@ -827,7 +857,6 @@ var Store = {
   },
   upsertParticipant: function (code, p) {
     if (!supa) return Promise.resolve(false);
-    /* Ejected student ka ban-record overwrite na ho (rejoin blocked). */
     return supa.from('room_participants').select('name').eq('code', code)
       .eq('client_id', p.clientId).maybeSingle().then(function (r) {
         if (r.data && r.data.name === '__NOVA_EJECTED__') return false;
@@ -836,7 +865,6 @@ var Store = {
         }, { onConflict: 'code,client_id' }).then(function (r2) { return !r2.error; });
       }).catch(function () { return false; });
   },
-  
   ejectParticipant: function (code, clientId) {
     if (!supa || !clientId) return Promise.resolve(false);
     return supa.from('room_participants').update({
@@ -855,6 +883,13 @@ var Store = {
   },
   saveRoomResult: function (code, p, result) {
     if (!supa) return Promise.resolve(false);
+    return supa.from('room_participants').select('name').eq('code', code)
+      .eq('client_id', p.clientId).maybeSingle().then(function (cur) {
+        if (cur.data && cur.data.name === '__NOVA_EJECTED__') return false;
+        return Store._saveRoomResult(code, p, result);
+      }).catch(function () { return false; });
+  },
+  _saveRoomResult: function (code, p, result) {
     var patch = {
       name: p.name, is_host: !!p.isHost,
       net_wpm: result.netWpm, gross_wpm: result.grossWpm,
@@ -869,7 +904,6 @@ var Store = {
           { onConflict: 'code,client_id' }).then(function (r2) { return !r2.error; });
       }).catch(function () { return false; });
   },
-  /* Rooms are one-race only; clear day-old rooms so codes stay fresh. */
   cleanupOldRooms: function () {
     if (!supa) return;
     var cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -899,7 +933,6 @@ var Store = {
   }
 };
 global.NovaStore = Store;
-/* Node export for logic tests (tests/room-code.test.js). */
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     normalizeRoomCode: normalizeRoomCode,
@@ -915,6 +948,7 @@ if (typeof module !== 'undefined' && module.exports) {
     attemptTime: attemptTime,
     attemptAverages: attemptAverages,
     todayStr: todayStr,
+    Store: Store, queuePending: queuePending, removePending: removePending,
     DETAIL_MAX_COUNT: DETAIL_MAX_COUNT,
     DETAIL_MAX_BYTES: DETAIL_MAX_BYTES
   };

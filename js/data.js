@@ -1,4 +1,3 @@
-/*x*/
 (function (root, factory) {
 'use strict';
 var api = factory();
@@ -10,9 +9,6 @@ if (root) {
 }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
 'use strict';
-/*x*/
-/*x*/
-/*x*/
 function hashSeed(str) {
   var h = 0x811c9dc5;
   var s = String(str);
@@ -39,7 +35,6 @@ function wordCount(text) {
   var t = String(text).trim();
   return t ? t.split(/\s+/).length : 0;
 }
-/*x*/
 function shuffled(arr, rand) {
   var out = arr.slice();
   for (var i = out.length - 1; i > 0; i--) {
@@ -48,11 +43,9 @@ function shuffled(arr, rand) {
   }
   return out;
 }
-/*x*/
 function buildFromBank(bank, seedStr, targetWords) {
   return buildFromBankEx(bank, seedStr, targetWords, null).text;
 }
-/*x*/
 function buildFromBankEx(bank, seedStr, targetWords, exclude, prefer) {
   var target = Math.max(10, targetWords || 350);
   var rand = rngFor(seedStr);
@@ -63,7 +56,6 @@ function buildFromBankEx(bank, seedStr, targetWords, exclude, prefer) {
   var guard = 0;
   while (total < target && guard++ < 100) {
     var order = shuffled(bank, rand);
-/*x*/
     order.sort(function (a, b) {
       var ea = (exclude && exclude[a]) || used[a] ? 2 : (prefer && prefer[a] ? 0 : 1);
       var eb = (exclude && exclude[b]) || used[b] ? 2 : (prefer && prefer[b] ? 0 : 1);
@@ -73,7 +65,6 @@ function buildFromBankEx(bank, seedStr, targetWords, exclude, prefer) {
       if (order[i] === last) continue;
       if (used[order[i]] && total + wordCount(order[i]) <= target + 40 &&
           bank.length > parts.length + 4) {
-/*x*/
         var freshLeft = bank.some(function (x) { return !used[x] && !(exclude && exclude[x]); });
         if (freshLeft) continue;
       }
@@ -85,10 +76,6 @@ function buildFromBankEx(bank, seedStr, targetWords, exclude, prefer) {
   }
   return { text: parts.join(' '), used: used };
 }
-/*x*/
-/*x*/
-/*x*/
-/*x*/
 var EXAMS = [
   {
     id: 'bsf-hcm', name: 'BSF Head Constable (Ministerial)', short: 'BSF HCM',
@@ -238,9 +225,6 @@ function getExam(id) {
   }
   return null;
 }
-/*x*/
-/*x*/
-/*x*/
 var EASY = [
   'India is a large country with many states and many languages.',
   'Good habits help a student learn fast and stay calm in exams.',
@@ -551,15 +535,6 @@ var HINDI_BANK = [
   'पर्यटन से स्थानीय लोगों को रोजगार मिलता है और सांस्कृतिक आदान प्रदान भी बढ़ता है।',
   'नियमित अभ्यास से टंकण गति बढ़ती है और त्रुटियों में निरंतर कमी आती है।'
 ];
-/*x*/
-/*x*/
-/*x*/
-/*x*/
-/*x*/
-/*x*/
-/*x*/
-/*x*/
-/*x*/
 EASY.push(
   'My mother cooks fresh food for us every morning.',
   'The cat sat near the door and looked at us.',
@@ -684,13 +659,11 @@ var HINDI_HARD_NEW = [
   'चावल उत्पादन 135.75 मिलियन टन, गेहूँ उत्पादन 112.74 मिलियन टन तथा दलहन उत्पादन 26.05 मिलियन टन अनुमानित किया गया है, जो पिछले वर्ष की तुलना में अधिक है।',
   'अंततः संस्थागत विश्वसनीयता पारदर्शी प्रक्रियाओं, तर्कसंगत निर्णयों, समयबद्ध शिकायत निवारण तथा भय अथवा पक्षपात रहित स्वतंत्र निगरानी व्यवस्था पर निर्भर करती है।'
 ];
-/*x*/
 function hindiSentenceWords(s) { return wordCount(s); }
 var HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
 var HINDI_MEDIUM = HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 12 && hindiSentenceWords(s) <= 17; });
 var HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
 if (HINDI_MEDIUM.length < 12) HINDI_MEDIUM = HINDI_BANK.slice();
-/*x*/
 EASY.push(
   'The bus came late because of heavy rain in the town.',
   'She keeps her room neat and her books in order.',
@@ -810,10 +783,8 @@ HINDI_HARD_NEW.push(
   'नवाचार पारिस्थितिकी तंत्र वहाँ फलता फूलता है जहाँ विश्वविद्यालय, अनुसंधान संस्थान, उद्योग और सरकार सहयोग करते हैं तथा युवा उद्यमियों को मार्गदर्शन, वित्त और नए विचारों के परीक्षण के अवसर प्राप्त होते हैं।',
   'नगरों में ठोस अपशिष्ट प्रबंधन हेतु स्रोत पर पृथक्करण, वैज्ञानिक प्रसंस्करण, अनौपचारिक श्रमिकों की भागीदारी तथा जल निकायों और खुले स्थानों में कचरा डालने की कठोर रोकथाम आवश्यक है।'
 );
-/* Rebuild Hindi pools after expansion. */
 HINDI_EASY = HINDI_EASY_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) <= 12; }));
 HINDI_HARD = HINDI_HARD_NEW.concat(HINDI_BANK.filter(function (s) { return hindiSentenceWords(s) >= 17; }));
-/*x*/
 EASY.push(
   'The children of our village go to school together every morning.',
   'My grandfather tells us good stories in the evening after dinner.',
@@ -911,9 +882,6 @@ var BANKS = {
   hindiMedium: HINDI_MEDIUM,
   hindiHard: HINDI_HARD
 };
-/*x*/
-/*x*/
-/*x*/
 var LESSONS = [
   {
     id: 'home-row-1', title: 'Home Row Basics', description: 'Place fingers on A S D F and J K L ; and type without looking down.',
@@ -988,9 +956,6 @@ var LESSONS = [
     ]
   }
 ];
-/*x*/
-/*x*/
-/*x*/
 var SPEED_TEXTS = [
   {
     id: 'speed-morning', title: 'A Morning Walk',
@@ -1025,11 +990,6 @@ var SPEED_TEXTS = [
     text: 'Planting a tree is one of the easiest gifts we can give to the future. A small sapling, watered and protected for a few years, grows into shade for travellers, homes for birds, and clean air for everyone nearby. Trees hold the soil during heavy rain and cool the surroundings in summer. If every student plants one tree each year and cares for it sincerely, our towns and villages will become greener within a generation.'
   }
 ];
-/*x*/
-/*x*/
-/*x*/
-/*x*/
-/*x*/
 var HINDI_PASSAGE_TITLES = [
   'भारत की एकता', 'शिक्षा का महत्व', 'किसान और कृषि', 'पर्यावरण संरक्षण',
   'युवा शक्ति', 'स्वास्थ्य और स्वच्छता', 'डिजिटल भारत', 'हमारे वीर सैनिक'
@@ -1082,7 +1042,6 @@ var NEWS = [
     body: 'The meteorological department has issued a weather advisory for hill districts, forecasting snowfall and a sharp fall in temperature during the coming days. Travellers have been advised to check road conditions before beginning their journey and to carry warm clothing, food and essential medicines. District administration stated that snow clearance machines have been stationed at vulnerable points and control rooms will function round the clock. Farmers were advised to protect livestock and stored fodder, while students appearing in examinations were asked to leave early and keep official helpline numbers saved in their mobile phones.'
   }
 ];
-/* dailyNews(dateStr) -> [3 items] */
 function dailyNews(dateStr) {
   var rand = rngFor('daily-news:' + String(dateStr || ''));
   var pool = NEWS.slice();
@@ -1346,7 +1305,6 @@ function hardDetail(combo, hindi) {
     .replace('{F}', String(12 + ((combo * 37) % 480)))
     .replace('{G}', String((18 + ((combo * 13) % 640)) / 10));
 }
-/* Opening + (Hard detail) + body + varied closing. */
 function wrapTopic(topic, body, levelKey, combo) {
   var hindi = topic.hindi;
   if (levelKey === 'hindiEasy') {
@@ -1463,7 +1421,6 @@ function difficultyForTest(examId, testNo) {
   }
   return n % 5 === 0 ? 'Hard' : 'Medium';
 }
-/* passageBySeed(seedStr, level, targetWords) -> string */
 var HINT_TOPICS = { court: 41, parliament: 41, constitution: 41, governance: 41,
   economy: 4, banking: 4, education: 11, health: 10, agriculture: 12,
   science: 3, technology: 9, defence: 13, transport: 36, social: 38,
@@ -1492,7 +1449,6 @@ var DEFENCE_IDS = {
   'bsf-hcm': true, 'crpf-hcm': true, 'cisf-hcm': true, 'itbp-hcm': true,
   'ssb-hcm': true, 'delhi-police-hcm': true
 };
-/* passageFor(examId, testNo) -> string */
 function passageFor(examId, testNo) {
   var exam = getExam(examId);
   var n = parseInt(testNo, 10);
@@ -1571,7 +1527,7 @@ function dailyPassages(dateStr, examId) {
       levelKey = cfg.level;
     }
     var list = [];
-    var usedToday = {}; /* no sentence repeats across the 4 passages */
+    var usedToday = {};
     for (var i = 1; i <= 4; i++) {
       var seed = 'daily:' + date + ':' + (examId || 'general') + ':' + cfg.level + ':' + i;
       var combo = dayNum * 13 + levelIdx * 4 + (i - 1) + examIndex(examId) * 61;

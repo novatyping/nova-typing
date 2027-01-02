@@ -1,4 +1,3 @@
-/* Nova Typing — festival / holiday greeting + theme system (v1.8.19, loading-screen greeting v1.8.21) */
 (function (root, factory) {
 'use strict';
 var api = factory();
@@ -10,13 +9,6 @@ if (root) {
 }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
 'use strict';
-/* ------------------------------------------------------------------ */
-/* Festival definitions                                                */
-/* effect: fireworks | confetti | petals | snow | glow (diya/stars)   */
-/* colors: [primary, secondary, accent] — theme + particles dono ke   */
-/* liye. Wording neutral/inclusive hai, sirf greeting, koi preaching  */
-/* nahi.                                                               */
-/* ------------------------------------------------------------------ */
 var FESTIVALS = [
   { id: 'new-year', name: 'New Year', emoji: '🎆', effect: 'fireworks',
     greeting: 'Happy New Year {year}',
@@ -127,7 +119,6 @@ var FESTIVALS = [
     message: 'Merry Christmas! Wishing you joy, warmth and a bright new year ahead. 🎄',
     colors: ['#dc2626', '#16a34a', '#f59e0b'] }
 ];
-/* Fixed-date holidays: har saal wahi date (month 1-12, day). */
 var FIXED = {
   '01-01': 'new-year',
   '01-14': 'makar-sankranti',
@@ -140,18 +131,16 @@ var FIXED = {
   '11-14': 'childrens-day',
   '12-25': 'christmas'
 };
-/* Movable festivals: lunar calendar se date har saal badalti hai. */
 var MOVABLE = {
-  /* ---- 2027 (verified, DoPT list) ---- */
   '2027-03-06': 'maha-shivratri',
-  '2027-03-10': 'eid-fitr',        /* chaand par depend, ±1 din */
+  '2027-03-10': 'eid-fitr',
   '2027-03-23': 'holi',
   '2027-03-26': 'good-friday',
   '2027-04-15': 'ram-navami',
   '2027-04-19': 'mahavir-jayanti',
-  '2027-05-17': 'eid-adha',        /* chaand par depend, ±1 din */
+  '2027-05-17': 'eid-adha',
   '2027-05-20': 'buddha-purnima',
-  '2027-08-15': 'milad-un-nabi',   /* Independence Day se takraav — fixed jeetega */
+  '2027-08-15': 'milad-un-nabi',
   '2027-08-17': 'raksha-bandhan',
   '2027-08-25': 'janmashtami',
   '2027-09-04': 'ganesh-chaturthi',
@@ -159,8 +148,7 @@ var MOVABLE = {
   '2027-10-09': 'dussehra',
   '2027-10-29': 'diwali',
   '2027-11-04': 'chhath',
-  '2027-11-14': 'guru-nanak',      /* Children's Day se takraav — movable jeetega (neeche dekho) */
-  /* ---- 2028 (estimates — official list par confirm karein) ---- */
+  '2027-11-14': 'guru-nanak',
   '2028-02-23': 'maha-shivratri',
   '2028-02-27': 'eid-fitr',
   '2028-03-11': 'holi',
@@ -178,7 +166,6 @@ var MOVABLE = {
   '2028-10-23': 'chhath',
   '2028-11-02': 'guru-nanak'
 };
-/* Takraav (same day 2 festivals) par kaun jeetega: national fixed */
 var NATIONAL = { 'republic-day': 1, 'independence-day': 1, 'gandhi-jayanti': 1, 'new-year': 1 };
 var BY_ID = {};
 FESTIVALS.forEach(function (f) { BY_ID[f.id] = f; });
@@ -187,7 +174,6 @@ function dateKey(date) {
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
 }
 function festivalById(id) { return BY_ID[id] || null; }
-/* Aaj ka festival (student ke local date par), ya null. */
 function festivalForDate(date) {
   date = date || new Date();
   var movable = MOVABLE[dateKey(date)] || null;
@@ -207,16 +193,14 @@ function greetingFor(festival, date) {
 function messageFor(festival, date) {
   return festival ? fillYear(festival.message, date) : '';
 }
-/* Greeting overlay din mein sirf ek baar: seen flag isi key par. */
 function seenKey(festival, date) {
   return 'nova_festival_seen_' + festival.id + '_' + dateKey(date || new Date());
 }
 function shouldShowGreeting(festival, date, seenValue, isPreview) {
   if (!festival) return false;
-  if (isPreview) return true;      /* Dawar preview: har load par */
-  return !seenValue;               /* pehle dekh liya to dobara nahi */
+  if (isPreview) return true;
+  return !seenValue;
 }
-/* Loading screen greeting (v1.8.21): khaas din par greeting app */
 function loadingGreeting(festival, date) {
   if (!festival) return null;
   return { emoji: festival.emoji,
@@ -226,10 +210,9 @@ function loadingGreeting(festival, date) {
 }
 function greetingPlacement(festival, splashPresent, seenValue, isPreview) {
   if (!festival) return null;
-  if (splashPresent) return 'loading';   /* greeting loading mein hi */
+  if (splashPresent) return 'loading';
   return shouldShowGreeting(festival, null, seenValue, isPreview) ? 'overlay' : null;
 }
-/* ?festival=<id|off> preview hook (query string se). */
 function previewFromSearch(search) {
   var m = /[?&]festival=([a-z0-9-]+)/i.exec(String(search || ''));
   if (!m) return null;
@@ -237,9 +220,6 @@ function previewFromSearch(search) {
   if (id === 'off' || id === 'none') return 'off';
   return BY_ID[id] ? id : null;
 }
-/* ------------------------------------------------------------------ */
-/* Browser-only: theme + greeting overlay + particle canvas            */
-/* ------------------------------------------------------------------ */
 var isBrowser = typeof document !== 'undefined';
 function applyTheme(festival) {
   if (!isBrowser) return;
@@ -260,7 +240,6 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;')
     .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-
 function bannerHtml(festival, date) {
   if (!festival) return '';
   return '<div class="festival-banner" role="status">' +
@@ -268,7 +247,6 @@ function bannerHtml(festival, date) {
     '<span class="festival-banner-text"><strong>' + esc(greetingFor(festival, date)) + '!</strong> ' +
     esc(messageFor(festival, date)) + '</span></div>';
 }
-/* Halka particle canvas: fireworks / confetti / petals / snow / glow. */
 function startParticles(canvas, festival) {
   var ctx = canvas.getContext && canvas.getContext('2d');
   if (!ctx) return function () {};
@@ -280,7 +258,7 @@ function startParticles(canvas, festival) {
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick() { return colors[Math.floor(Math.random() * colors.length)]; }
   function burst(x, y) {
-    var n = 34, base = pick(); /* perf: kam particles, same maza */
+    var n = 34, base = pick();
     for (var i = 0; i < n; i++) {
       var ang = (Math.PI * 2 * i) / n + rand(-0.06, 0.06);
       var sp = rand(1.6, 5.2);
@@ -301,7 +279,7 @@ function startParticles(canvas, festival) {
   }
   var lastLaunch = 0, lastSpawn = 0;
   function frame() {
-    if (stopped || (canvas.isConnected === false)) return; /* splash band = canvas band */
+    if (stopped || (canvas.isConnected === false)) return;
     var now = Date.now(), elapsed = now - start;
     ctx.clearRect(0, 0, W, H);
     if (elapsed < DURATION) {
@@ -399,16 +377,14 @@ function showGreeting(festival, date, onClose) {
   el.addEventListener('click', close);
   var btn = el.querySelector('#festivalEnter');
   if (btn) { btn.focus(); }
-  setTimeout(close, 5600); /* auto-dismiss: student kabhi atke nahi */
+  setTimeout(close, 5600);
   return close;
 }
-/* Festival greeting loading screen ke andar: greeting + message + */
 function showInSplash(festival, date) {
   if (!isBrowser || !festival) return false;
   var splash = document.getElementById('novaSplash');
   if (!splash || splash.classList.contains('splash-hide')) return false;
   var info = loadingGreeting(festival, date);
-  /* v1.8.31 (Dawar): festival/New Year pehla view 5-6 second — */
   try {
     if (window.NovaSplash && window.NovaSplash.extendFestival) {
       window.NovaSplash.extendFestival(5500);
@@ -434,7 +410,6 @@ function showInSplash(festival, date) {
   }
   return true;
 }
-/* App open par ek baar chalao: theme lagao + (agar aaj festival hai */
 function init(opts) {
   opts = opts || {};
   var date = opts.date || new Date();
@@ -456,12 +431,10 @@ function init(opts) {
     var splashPresent = !!(splash && !splash.classList.contains('splash-hide'));
     var placement = greetingPlacement(festival, splashPresent, seen, !!preview);
     if (placement === 'loading' && showInSplash(festival, date)) {
-      /* Loading mein greeting dikh gaya = seen; overlay dobara nahi. */
       if (!preview) {
         try { window.localStorage.setItem(seenKey(festival, date), '1'); } catch (e) {}
       }
     } else if (placement === 'overlay' || placement === 'loading') {
-      /* Splash pehle band ho gaya (slow JS) — purana overlay, ek baar. */
       if (shouldShowGreeting(festival, date, seen, !!preview)) {
         setTimeout(function () {
           showGreeting(festival, date, function () {

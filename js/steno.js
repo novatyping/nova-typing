@@ -14,8 +14,8 @@
 
   /* Known voice-name genders (Web Speech API gender nahi deta,
      naam se pehchante hain; explicit Male/Female naam sabse pakka). */
-  var FEMALE = ['female','zira','aria','jenny','sonia','neerja','heera','kalpana','veena','lekha','priya','ananya','sara','samantha','karen','moira','tessa','fiona','susan','catherine','linda','hazel','eva','lucia','joana','salli','joanna','ivy','kendra','kimberly','amy','emma','nicole','veena','aditi','raveena','swara','madhur'];
-  var MALE = ['male','david','ravi','hemant','prabhat','arjun','rohit','daniel','alex','fred','george','ryan','guy','christopher','eric','brian','matthew','james','richard','mark','andrew','arthur','russell','justin','joey','kevin','geraint','rishi','kabir','aditya','shaan'];
+  var FEMALE = ['female','zira','aria','jenny','sonia','neerja','heera','kalpana','veena','lekha','priya','ananya','sara','samantha','karen','moira','tessa','fiona','susan','catherine','linda','hazel','eva','lucia','joana','salli','joanna','ivy','kendra','kimberly','amy','emma','nicole','veena','aditi','raveena','swara'];
+  var MALE = ['male','david','ravi','hemant','prabhat','arjun','rohit','daniel','alex','fred','george','ryan','guy','christopher','eric','brian','matthew','james','richard','mark','andrew','arthur','russell','justin','joey','kevin','geraint','rishi','kabir','aditya','shaan','madhur'];
   function genderOf(voice) {
     var n = ' ' + String((voice && voice.name) || '').toLowerCase() + ' ';
     if (/\bfemale\b/.test(n)) return 'female';

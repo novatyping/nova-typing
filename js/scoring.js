@@ -1,4 +1,3 @@
-/* Nova Typing — scoring engine */
 (function (root, factory) {
 'use strict';
 if (typeof module === 'object' && module.exports) {
@@ -20,7 +19,6 @@ var WEIGHTS = {
   indentation: 0.5,
   correct: 0
 };
-/* CAPF: every error is 1 full mistake. */
 function weightsFor(fullMistakesOnly) {
   if (!fullMistakesOnly) return WEIGHTS;
   var w = {};
@@ -50,25 +48,21 @@ var PUNCT_DEFS = [
 ];
 function round2(x) {
   var r = Math.round((x + Number.EPSILON) * 100) / 100;
-  return r === 0 ? 0 : r; // avoid -0
+  return r === 0 ? 0 : r;
 }
-/** Split text into whitespace-separated tokens (punctuation stays attached). */
 function tokenize(text) {
   if (text == null) return [];
   return String(text).match(/\S+/g) || [];
 }
-/** Key depressions per hour for a given WPM (1 word = 5 keys). */
 function kdphFor(wpm) {
   return wpm * 300;
 }
-/** Key depressions needed to type at `wpm` for `minutes`. */
 function keysFor(wpm, minutes) {
   return wpm * 5 * minutes;
 }
 function stripPunctuation(token) {
   return token.replace(/[^\p{L}\p{N}]/gu, '');
 }
-/* Classify a substituted pair (expected vs typed at the same aligned slot): */
 function classifyPair(expected, typed) {
   if (expected === typed) return 'correct';
   if (expected.toLowerCase() === typed.toLowerCase()) return 'capitalization';
@@ -100,7 +94,6 @@ function makeEntry(expected, typed, category, expectedIndex, typedIndex, weights
     _typedIndex: typedIndex == null ? null : typedIndex
   };
 }
-/* Non-cascading alignment: edit-distance DP over tokens. */
 function alignNonCascading(expected, typed, weights) {
   weights = weights || WEIGHTS;
   var n = expected.length;
@@ -124,7 +117,7 @@ function alignNonCascading(expected, typed, weights) {
           expected[i - 2] === typed[j - 1] &&
           expected[i - 1] === typed[j - 2] &&
           expected[i - 2] !== expected[i - 1]) {
-        var swapCost = cost[i - 2][j - 2] + weights.wordOrder * 2 + EPS * i; // 0.5+0.5, CAPF 1+1
+        var swapCost = cost[i - 2][j - 2] + weights.wordOrder * 2 + EPS * i;
         if (swapCost < best - 1e-9) { best = swapCost; bestChoice = 'swap'; }
       }
       var missingCost = cost[i - 1][j] + weights.missing;
@@ -155,15 +148,14 @@ function alignNonCascading(expected, typed, weights) {
       entries.push(makeEntry(null, typed[j - 1], 'extra', null, j - 1, weights));
       j--;
     } else {
-      break; // unreachable, guards against an infinite loop
+      break;
     }
   }
   entries.reverse();
   return entries;
 }
-/* Spacing / indentation pseudo-entries (non-cascading mode only; in */
 function spacingAndIndentation(originalText, typedText, weights) {
-  var pseudos = []; // {entry, insertBeforeTypedIndex}
+  var pseudos = [];
   var matches = [];
   var re = /\S+/g;
   var match;
@@ -218,7 +210,6 @@ function insertPseudos(entries, pseudos) {
     entries.splice(at, 0, pseudo.entry);
   });
 }
-/* Cascading alignment (CRPF strict): positional comparison. */
 function alignCascading(expected, typedText, weights) {
   var raw = typedText.replace(/\r\n|\r|\n|\t/g, ' ').replace(/ +$/, '');
   var typedRaw = raw === '' ? [] : raw.split(' ');
@@ -255,7 +246,6 @@ function countMark(token, chars) {
   }
   return count;
 }
-/* Punctuation detail (best effort): for each mark present in the aligned */
 function punctuationDetail(expected, typed, basis, entries) {
   var detail = [];
   PUNCT_DEFS.forEach(function (def) {
@@ -268,7 +258,7 @@ function punctuationDetail(expected, typed, basis, entries) {
     for (i = 0; i < typed.length; i++) {
       typedCount += countMark(typed[i], def.chars);
     }
-    if (expectedCount + typedCount === 0) return; // mark not present
+    if (expectedCount + typedCount === 0) return;
     var mismatch = 0;
     if (expectedCount === typedCount) {
       entries.forEach(function (entry) {
@@ -294,7 +284,7 @@ function analyze(originalText, typedText, options) {
   typedText = typedText == null ? '' : String(typedText);
   options = options || {};
   var cascading = !!options.cascading;
-  var fullMistakesOnly = !!options.fullMistakesOnly; // CAPF: every error = 1
+  var fullMistakesOnly = !!options.fullMistakesOnly;
   var weights = weightsFor(fullMistakesOnly);
   var durationMin = Number(options.durationMin);
   if (!isFinite(durationMin) || durationMin <= 0) durationMin = 1;
@@ -303,9 +293,7 @@ function analyze(originalText, typedText, options) {
   var penaltyPerExcess = options.penaltyPerExcess == null ? 10 : Number(options.penaltyPerExcess);
   var backspaceCount = options.backspaceCount == null ? 0 : Number(options.backspaceCount);
   var requiredAccuracy = options.requiredAccuracy == null ? 0 : Number(options.requiredAccuracy);
-  /* 'net-correct' (JKSSB Junior Assistant): net speed = correct words */
   var netCorrectMode = options.scoringMode === 'net-correct';
-  /* 'error-limit' (SSC CHSL/CGL DEST, DSSSB, KVS): net speed counts */
   var errorLimitMode = options.scoringMode === 'error-limit';
   var fixedAllowanceMode = options.scoringMode === 'fixed-allowance';
   var errorLimitPct = options.errorLimitPct == null ? 0 : Number(options.errorLimitPct);
@@ -313,7 +301,7 @@ function analyze(originalText, typedText, options) {
   var expected = tokenize(originalText);
   var typed = tokenize(typedText);
   var entries;
-  var basis; // aligned expected tokens reached (attempted region size)
+  var basis;
   if (cascading) {
     var cascaded = alignCascading(expected, typedText, weights);
     entries = cascaded.entries;
@@ -367,7 +355,6 @@ function analyze(originalText, typedText, options) {
   var wordUnitsDeducted = (netCorrectMode || errorLimitMode) ? wrongWords
     : excessPoints * penaltyPerExcess;
   var referenceAlignedUnits = allowanceBasis - extraTokens;
-  /* Correct key depressions: each correct word's characters + 1 space. */
   var correctKeystrokes = 0;
   entries.forEach(function (entry) {
     if (entry.category === 'correct' && entry.typed) {
@@ -375,10 +362,23 @@ function analyze(originalText, typedText, options) {
     }
   });
   var correctKeyUnits = correctKeystrokes / 5;
-  var keystrokesTyped = typedText.length;
+  var capByTyped = {}, maxExpected = 0;
+  expected.forEach(function (t) { if (t.length > maxExpected) maxExpected = t.length; });
+  entries.forEach(function (e) {
+    if (e._typedIndex != null && e.typed) {
+      capByTyped[e._typedIndex] = e.expected ? e.expected.length : maxExpected;
+    }
+  });
+  var keystrokesTyped = 0;
+  typed.forEach(function (t, i) {
+    var cap = capByTyped[i] != null ? capByTyped[i] : maxExpected;
+    keystrokesTyped += Math.min(t.length, cap || t.length);
+  });
+  if (typed.length > 1) keystrokesTyped += typed.length - 1;
+  if (typed.length && /\s$/.test(typedText)) keystrokesTyped += 1;
   var grossWordUnits = keystrokesTyped / 5;
   var netWordUnits = netCorrectMode ? correctWords
-    : errorLimitMode ? correctKeyUnits
+    : errorLimitMode ? Math.min(correctKeyUnits, grossWordUnits)
     : Math.max(0, grossWordUnits - wordUnitsDeducted);
   var allowanceLeft = allowedPoints;
   entries.forEach(function (entry) {
@@ -393,18 +393,18 @@ function analyze(originalText, typedText, options) {
   var grossWpm = grossWordUnits / durationMin;
   var netWpm = netWordUnits / durationMin;
   var kdph = keystrokesTyped * 60 / durationMin;
-  var accuracy = correctWords / Math.max(1, wordsTyped) * 100;
+  var accuracy = wordsTyped ? correctWords / wordsTyped * 100 : 0;
   var weightedErrorRate;
   if (allowanceBasis > 0) {
     weightedErrorRate = weightedPoints / allowanceBasis * 100;
   } else {
     weightedErrorRate = weightedPoints > 0 ? 100 : 0;
   }
-  var weightedAccuracy = Math.max(0, 100 - weightedErrorRate);
+  var weightedAccuracy = wordsTyped ? Math.max(0, 100 - weightedErrorRate) : 0;
   var actualAccuracy = weightedAccuracy;
   if (weightedPoints > 0 && actualAccuracy >= 100) actualAccuracy = 99.99;
   var accuracyRebate = !netCorrectMode && !errorLimitMode;
-  var examAccuracy = accuracyRebate
+  var examAccuracy = !wordsTyped ? 0 : accuracyRebate
     ? Math.max(0, 100 - (allowanceBasis > 0
         ? excessPoints / allowanceBasis * 100
         : (excessPoints > 0 ? 100 : 0)))
@@ -416,10 +416,13 @@ function analyze(originalText, typedText, options) {
   var completedUnits = errorLimitMode ? Math.floor(correctKeyUnits)
     : penaltyMode ? Math.floor(netWordUnits)
     : allowanceBasis - fullMistakeExpectedTokens;
-  /* Qualification is decided ONLY on post-penalty net speed: */
-  var qualified = netWpm >= requiredWpm - 1e-9 &&
-                  completedUnits >= requiredUnits &&
-                  (!requiredAccuracy || accuracy >= requiredAccuracy - 1e-9) &&
+  var qualifyingAccuracy = netCorrectMode ? actualAccuracy : accuracy;
+  var requiredNetUnits = Math.min(
+    penaltyMode || errorLimitMode ? Math.floor(originalText.length / 5) : expected.length,
+    requiredWpm * durationMin);
+  var qualified = wordsTyped > 0 && netWpm >= requiredWpm - 1e-9 &&
+                  netWordUnits >= requiredNetUnits - 1e-6 &&
+                  (!requiredAccuracy || qualifyingAccuracy >= requiredAccuracy - 1e-9) &&
                   (!errorLimitPct || weightedErrorRate <= errorLimitPct + 1e-9);
   var mistakeSummary = SUMMARY_DEFS.map(function (def) {
     var row = {
@@ -461,18 +464,21 @@ function analyze(originalText, typedText, options) {
   var typedTokens = [];
   entries.forEach(function (entry) {
     if (entry._typedIndex != null && entry.typed) {
-      typedTokens.push({ text: entry.typed, category: entry.category });
+      typedTokens.push({ text: entry.typed, category: entry.category,
+        expected: entry.expected, points: entry.points,
+        penalized: entry.penalized, unattempted: !!entry.unattempted });
     }
   });
   if (typedTokens.length !== typed.length) {
-    typedTokens = typed.map(function (text) {
+    typedTokens = typed.map(function (text, ti) {
       var found = null;
       entries.forEach(function (entry) {
-        if (!found && entry.typed === text && entry._typedIndex != null) {
-          found = entry.category;
-        }
+        if (!found && entry._typedIndex === ti) found = entry;
       });
-      return { text: text, category: found || 'incorrect' };
+      return found ? { text: text, category: found.category,
+          expected: found.expected, points: found.points,
+          penalized: found.penalized, unattempted: !!found.unattempted }
+        : { text: text, category: 'incorrect', expected: null, points: 1 };
     });
   }
   return {
@@ -500,6 +506,7 @@ function analyze(originalText, typedText, options) {
     netWpm: round2(netWpm),
     kdph: round2(kdph),
     accuracy: round2(accuracy),
+    qualifyingAccuracy: round2(qualifyingAccuracy),
     weightedErrorRate: round2(weightedErrorRate),
     weightedAccuracy: round2(weightedAccuracy),
     actualAccuracy: round2(actualAccuracy),

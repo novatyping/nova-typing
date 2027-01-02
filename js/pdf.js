@@ -443,9 +443,9 @@
     document.body.appendChild(a);
     a.click();
     /* Mobile par download shuru hone mein waqt lag sakta hai; anchor +
-       URL 60s rakho (v1.8.39). URL return karo taaki caller fallback
+       URL 180s rakho (fallback link jitna) (v1.8.39). URL return karo taaki caller fallback
        "tap to open" link bhi de sake (v1.8.41). */
-    setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 60000);
+    setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 180000);
     blob._novaUrl = url;
     return blob;
   }

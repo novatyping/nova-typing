@@ -1,6 +1,6 @@
 window.NOVA_CONFIG = {
 siteName: 'Nova Typing',
-version: '1.8.52',
+version: '1.8.53',
 ownerEmail: 'dawershah229@gmail.com',
 developer: 'MrHCM (DAWAR MASOOD)',
 siteUrl: 'https://nova-typing.vercel.app',

@@ -4231,17 +4231,20 @@
   whenIdle(function () {
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       var hadController = !!navigator.serviceWorker.controller;
+      var swVer = (window.NOVA_CONFIG && window.NOVA_CONFIG.version) || '';
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (!hadController) return;
         try {
-          if (sessionStorage.getItem('novaSwReloaded')) return;
-          sessionStorage.setItem('novaSwReloaded', '1');
+          if (sessionStorage.getItem('novaSwReloaded') === swVer) return;
+          sessionStorage.setItem('novaSwReloaded', swVer);
         } catch (e) {}
         location.reload();
       });
-      var swVer = (window.NOVA_CONFIG && window.NOVA_CONFIG.version) || '';
-      navigator.serviceWorker.register('sw.js' + (swVer ? '?v=' + swVer : ''))
-        .then(function (reg) { if (reg && reg.update) reg.update(); })
+      navigator.serviceWorker.register('sw.js')
+        .then(function (reg) {
+          if (!reg || !reg.update) return;
+          reg.update();
+        })
         .catch(function () {});
     }
     refreshSocialLinks();

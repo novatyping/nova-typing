@@ -139,7 +139,7 @@ var EXAMS = [
     scoringMode: 'net-correct', meritMarks: 25,
     note: 'Printed passage (min. 400 words English / 350 Hindi). Speed = (words typed - mistakes) / 10. Marks: 30 WPM = 10, 31-35 = 12, 36-40 = 15, 41-45 = 18, 46-50 = 21, above 50 = 25 (Hindi bands 5 WPM lower). Below 30/25 WPM is disqualified. Notice does not state a backspace rule; Nova keeps it OFF for strict practice.',
     languages: ['en', 'hi'], testCount: 50,
-    emblem: { initials: 'DP', color1: '#7c3aed', color2: '#2e1065', icon: '🚔' }
+    emblem: { initials: 'DP', color1: '#0d9488', color2: '#083344', icon: '🚔' }
   },
   {
     id: 'ssc-cgl', name: 'SSC CGL Data Entry Speed Test', short: 'SSC CGL',

@@ -257,7 +257,7 @@
   });
   function emblemHtml(exam, size) {
     var e = exam.emblem || {};
-    return '<span class="emblem" style="--c1:' + esc(e.color1 || '#7c3aed') + ';--c2:' + esc(e.color2 || '#ec4899') + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' +
+    return '<span class="emblem" style="--c1:' + esc(e.color1 || '#059669') + ';--c2:' + esc(e.color2 || '#0284c7') + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' +
       '<span class="emblem-initials">' + esc(e.initials || exam.short) + '</span></span>';
   }
   function rulesFor(exam, lang) {
@@ -2108,8 +2108,8 @@
     });
     var line = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
     return '<div class="graph-wrap"><svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img" aria-label="' + esc(label) + '">' +
-      '<polyline points="' + line + '" fill="none" stroke="#a855f7" stroke-width="3" stroke-linejoin="round"/>' +
-      pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#ec4899"><title>' + p[2] + ' WPM</title></circle>'; }).join('') +
+      '<polyline points="' + line + '" fill="none" stroke="#0d9488" stroke-width="3" stroke-linejoin="round"/>' +
+      pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#0284c7"><title>' + p[2] + ' WPM</title></circle>'; }).join('') +
       '<text x="' + pad + '" y="16" fill="currentColor" font-size="12">' + esc(label) + ' (max ' + Math.round(max) + ')</text></svg></div>';
   }
   function recentTestRow(a) {
@@ -3653,7 +3653,7 @@
       '<p class="muted small">Darker keys = more mistakes in your tests. Practise these keys in Lessons.</p>' +
       '<div class="heatmap">' + keys.map(function (k) {
         var intensity = Math.round((weak[k] || 0) / maxWeak * 100);
-        return '<span class="heat-key" style="background:rgba(236,72,153,' + (0.08 + intensity / 130) + ')" title="' + k + ': ' + (weak[k] || 0) + ' mistakes">' + k + '</span>';
+        return '<span class="heat-key" style="background:rgba(2,132,199,' + (0.08 + intensity / 130) + ')" title="' + k + ': ' + (weak[k] || 0) + ' mistakes">' + k + '</span>';
       }).join('') + '</div></div></section>';
     $all('[data-quick]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -3788,7 +3788,7 @@
       var colors = w.kind === 'gold' ? ['#fbbf24', '#f59e0b', '#fff7ed']
         : w.kind === 'freeze' ? ['#22d3ee', '#a5f3fc', '#ffffff']
         : w.kind === 'life' ? ['#f87171', '#fda4af', '#ffffff']
-        : ['#a855f7', '#ec4899', '#22d3ee', '#ffffff'];
+        : ['#34d399', '#38bdf8', '#22d3ee', '#ffffff'];
       for (var i = 0; i < 16; i++) {
         var p = document.createElement('span');
         p.className = 'game-particle';

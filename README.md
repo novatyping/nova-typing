@@ -1,4 +1,6 @@
-# Nova Typing — Apni Website (Standalone)
+# Nova Typing
+
+v1.8.52: A2Z bugfix batch — scoring exploit band (counted keys capped/collapsed, empty accuracy 0), Hide Text bind, heartbeat boot, session-expiry login, Live Room late-join single subtraction, backspace bypass guards, result Again/Rank/Image fixes, Match CRPF full mistakes, boundary/JKSSB accuracy, pending cloud upload retry, per-user streak/coach, updates future-forms label, PDF 180s fallback, daily future block, maintenance device-only honest label, 5-toggle topbar grid. v1.8.51: Pre-existing Tests filter — list ke thik upar All (default) / Medium / Hard chips har exam folder mein; filter original sequence rakhta hai (Hard mein TEST 3 pehle, phir TEST 6, 9...), original TEST number + Matter ID barkarar taaki print se match kare, passage content bilkul change nahi; Extra Tough tests Hard filter mein aate hain. v1.8.50: Live Room host eject — har student ke naam ke saath chota red ✕ icon (lobby, race, result; sirf host, confirm ke baad), ejected student ko saaf message, broadcast + 4s polling, participant row ban-record se rejoin blocked, host khud eject nahi ho sakta. v1.8.49: Live Room Create Room crash fix — CHAT_EMOJIS lobby render se pehle define (emojiBarHtml .map undefined error khatam), defensive fallback. v1.8.48: Live Room Sound ON/OFF button har joiner ki screen par (join/create, lobby, race, result) — har student apni bg + key sound choice rakhe, persisted, host se bandhi nahi. v1.8.47: mobile landscape full-screen typing — S2S exact 2-half split (matter/typing, no wasted margins, labels hidden), single/page full screen, top toggles Sound/Highlight/Scroll/Hide Text/Backspace, NEW Hide Text (typed words hidden, passage visible, persisted), Quit/Submit below. v1.8.46: Live Room creator one-button structured instructions card (all set rules) + chat continues on result/leaderboard screen with full history + emoji picker (lobby + result) + smooth progress/chat rendering. v1.8.45: Live Room leaderboard Rank 1/2/3 gold/silver/bronze badges + all-students final-rank list (pending names shown) + chat/instructions fix (messages before channel ready queue hote hain, khaali input par default test instructions, Enter key, save feedback toast, instructions chat mein bhi dikhti hain). v1.8.43: Today's Analysis fix for all students — cloud fetch verifies Supabase auth session (expired/mismatch = visible error + retry + log-in link, never silent empty), profile/analytics re-sync every visit (30s throttle, once-flags removed), Today's Test Analysis above averages/graph in Profile, defensive at parsing (number/numeric-string/ISO). v1.8.42: student blank-PDF compat (Tm absolute text, ProcSet, Info/ID, EOF newline) + Result Image PNG backup button. v1.8.41: result PDF click-gesture fix (preload + sync save + fallback tap-link, visible error) + traffic cheap wins (120s heartbeat, owner query limits, immutable asset cache). v1.8.40: Today's Test Analysis — aaj ke tests ka analysis sirf raat 12 baje (local midnight) tak Profile+Analytics mein, uske baad past list/detail nahi; sirf avg net, avg gross, avg accuracy regular (Today + Overall daily/past). v1.8.39: result PDF blank fix — binary marker + latin-1 bytes (mobile viewers), 60s blob revoke (mobile blank download), Hindi placeholder instead of blank spaces, empty-PDF guard; all PDF paths audited with pdftotext. v1.8.38: profile recent tests cloud fetch+merge (cross-device results show, error+retry). v1.8.37: mobile external (OTG/Bluetooth) keyboard — virtual keyboard default OFF (inputmode=none) on touch devices, ⌨ Keyboard toggle in typing topbar (persisted) for touch-only users; S2S labels English (Passage / Type Here). v1.8.36: mobile keyboard visualViewport fit + landscape side-by-side S2S. — Apni Website (Standalone)
 
 **Type Faster. Qualify Sooner.** Free typing practice for BSF HCM, CRPF HCM, CISF, ITBP, SSB,
 Delhi Police, SSC CGL/CHSL, DSSSB and other typing exams.
@@ -24,19 +26,66 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
 
 ## Website mein kya kya hai
 
-- **Exam Folders** — har exam ka apna folder emblem badge ke saath (BSF, CRPF, CISF, ITBP, SSB,
+- **EXAMS** — har exam ka apna folder emblem badge ke saath (BSF, CRPF, CISF, ITBP, SSB,
   Delhi Police, SSC CGL/CHSL, DSSSB, UPSSSC, KVS & NVS, Haryana High Court, BSF Hindi, 🔥 Extra Tough).
   Har folder mein **do sections**: (1) **Daily Passages** — koi bhi date + Easy/Medium/Hard choose karke
   type ya PDF, har exam ka daily matter doosre exam se alag aur har date par naya; (2) **Pre-existing Tests**
-  TEST-1..50, phir **Load More** se unlimited tests, sab free. Har exam ki apni signature lines har passage
-  mein hoti hain, is liye kisi do exam ke PDF kabhi match nahi hote. **Print All Tests PDF** — AR Typing Platform style bundle:
+  TEST-1..50, phir **Load More** se unlimited tests, sab free. Har test ka topic alag hai
+  (v1.8.32 topic rotation), is liye kisi do passage ki pehli line same nahi hoti. **Print All Tests PDF** — AR Typing Platform style bundle:
   cover page + Passage Index + har passage bordered serif page par, har line ke end par
   cumulative character count, footer mein page number.
-- **Simple one-box typing screen** — sahi word hara, galat laal, wahin par. Koi alag writing bar nahi.
-  Screen-to-Screen aur **Page-to-Screen** (print karke type karo, asal exam jaisa) dono mode.
+- **S2S split typing screen (v1.8.26)** — screen do hisson mein: upar matter
+  (📖 Matter — upar dekho), neeche aapki typing (⌨️ Yahan Type Karo), beech mein
+  divider. S2S default ON, setup/top-bar toggle se single screen bhi; A-/A+ font
+  size dono panes ka. **Page-to-Screen** (print karke type karo) mode bhi hai.
+- **Profile Recent Tests analysis (v1.8.27)** — Profile/Analytics mein kisi
+  recent test par tap karo, usi din ka full analysis khulta hai (net/gross/
+  accuracy, full/half breakdown, mistake words, passage vs typed comparison,
+  score calculation, settings used, Result PDF). Full detail sirf aaj ke din
+  ke liye phone par rehti hai (max 30 tests / ~1.2MB), kal auto-delete ho
+  jati hai taaki space na bhare; summary aur speed graph hamesha rehte hain.
+- **Scoring fix + full audit (v1.8.33)** — Dawar screenshot: BSF gross 63.75,
+  13 mistakes, permissible 20, phir bhi net 42.69. Wajah: gross keystrokes/5
+  se tha, net token count se — dono unit alag the. Ab penalty modes
+  (CAPF 5% rebate, UPSSSC 5 free) mein net = gross word units − sirf
+  excess mistakes ki penalty; permissible ke andar penalty 0, net = gross.
+  Permissible = floor(5% of words reached) (415 par 20; 30 mistakes par
+  excess 10, penalty 100). Har exam folder/language ka worked-example
+  audit `tests/scoring-audit-v33.test.js` mein hai (within limit, excess,
+  pass/fail boundary) — JKSSB/Delhi/Haryana net = correct words,
+  SSC/DSSSB/KVS net = correct keystrokes/5 + error limit.
+- **Passage diversity (v1.8.32)** — Dawar: sab passages same lag rahe the, sab ki start
+  "The Border Security Force..." thi. Ab har exam folder (BSF, CRPF, CISF, ITBP, SSB,
+  SSC, JKSSB, Delhi, DSSSB, UPSSSC, KVS, Hindi, Extra Tough) mein 48 English / 32 Hindi
+  topics rotate hote hain — news, story, biography, science, economy, environment,
+  sports, history, geography, technology, health, education, agriculture, defence,
+  culture, article. Har test ki opening line alag (jagah/naam seed se badalta hai),
+  body mein topic se judi sentences pehle, closing bhi varied. Daily: roz 12 alag
+  topics, har slot ka topic mahine bhar repeat nahi, 31 din ki saari 372 opening
+  lines alag. Folder list mein har test ke saath topic dikhta hai.
+- **Festival pehla view 5.5s (v1.8.31)** — New Year/festival greeting
+  loading screen 5-6 second chalti hai (fireworks ke saath), normal din
+  ~3.2s hi; 1 second baad tap karke skip kar sakte hain, reduced-motion
+  par chhota, failsafe 7s. Preview: `?festival=new-year`.
+- **Ek hi cursor (v1.8.30)** — S2S mein upar reference matter par cursor
+  nahi hota, sirf neeche typing box mein ek black simple patla cursor
+  blink karta hai; single-screen/Page-to-Screen mein bhi wahi ek cursor.
+- **Cache-bust update fix (v1.8.29)** — Dawar ke phone par purani cached
+  CSS/JS chal rahi thi (assets par version nahi tha); ab har css/js link
+  par `?v=` version, SW exact-match, aur naya version aate hi ek baar
+  auto-reload — bina data clear kiye update turant milta hai. Top toggles
+  phone par 2x2 grid mein poore dikhte hain.
+- **Screenshot fixes (v1.8.28)** — Highlight OFF par current word bhi bilkul
+  highlight nahi hota; cursor current word ke RIGHT side par; top toggles
+  phone width par poore dikhte hain (cut nahi); keyboard open par bhi S2S
+  dono panes (upar matter 55%, neeche typing 45%) Quit/Submit ke upar
+  visible rehte hain.
 - **Exact exam scoring** — BSF formula (1 word = 5 key depressions, English 35 WPM = 10,500 KDPH,
   Hindi 30 WPM = 9,000 KDPH, 5% mistakes free, phir −10 words per excess mistake).
-  BSF: cascading OFF + backspace OFF (locked). CRPF: cascading ON + backspace OFF (locked).
+  BSF: cascading OFF, CRPF: cascading ON. Backspace exam default OFF (CAPF) /
+  ON (SSC etc.) / current-word (JKSSB, UPSSSC), lekin candidate setup screen aur
+  typing top bar se Backspace ON/OFF khud choose kar sakta hai (v1.8.17, choice
+  yaad rehti hai; Live Room race mein host ki setting sab ke liye locked).
 - **RWA-style Detailed Result** — Qualified banner, passage progress, Test Information,
   Keystroke Analysis, Speed & Status, Detailed Comparison (hare/laal/jamuni/narangi rang),
   9 qisam ki galtiyon ki table, Score Calculation, Punctuation Detail, Check My Rank, Result PDF.
@@ -65,7 +114,9 @@ Google search mein aane ke liye ready. Sab kuch free hai, koi test locked nahi.
   Create form mein saare options: own/daily/library matter, BSF/CRPF/Super Strict/Friendly presets,
   duration, rebate %, cascading, backspace, page/screen mode, qualifying WPM + accuracy.
   Phir waiting chat, instructions, 1-minute countdown, race, leaderboard podium, result PDF.
-- **Steno Studio** — 80/100/120 WPM dictation natural voice mein (voice choose + preview), transcription Match Code check.
+- **Steno Studio** — AI Dictator natural voice mein (male/female voice choose + preview), roz
+  date-seeded **Daily Steno Matter** (pichhle 7 din bhi), **Upload Your Own Matter** (.txt/.md,
+  file device par hi rehti hai), paste matter, transcription accuracy + Match Code check.
 - **Match Code, Speed Lab (15–120s) + weak-key heatmap, Lessons, Hindi Typing, Self Test.**
 - **💥 Nova Word Blaster game** — girte hue words type karke blast karo; Easy/Normal/Hard, levels,
   👑 BOSS words (2 hits), ⭐ gold / ❤️ life / ❄️ freeze power words, combo, particles aur sound.
@@ -303,3 +354,8 @@ Home aur login screen ki greeting ab student ke local time ke hisaab se
 badalti hai: 5am–12pm **Good Morning**, 12pm–5pm **Good Afternoon**,
 5pm–9pm **Good Evening**, 9pm–5am **Good Night** (neutral English).
 Service-worker cache: `nova-typing-v1.8.5`.
+
+- v1.8.34: Result accuracy switch — Actual Accuracy | Exam Accuracy (after rebate); CAPF 5%/UPSSSC 5-free ke andar exam accuracy 100%, rebate na ho to exam = actual.
+- v1.8.35: Branded PDF/test list rows — left TEST/DAILY badge, middle white strip par BLACK matter name + date/level/words + stable Matter ID (BSF-T01, CRPF-20270101-H1), right PDF + Start/Take Test; PDF title mein bhi ID. Saare exam folders + Daily + News + Hindi + Steno history.
+
+- v1.8.44 Live Room audit: fair race timer (GO se), late-join remaining time, progress sync, full-room cap 100, leaderboard refresh.

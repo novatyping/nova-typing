@@ -470,7 +470,60 @@
 
   function hasDevanagari(text) { return /[\u0900-\u097F]/.test(text || ''); }
 
+
+  /* v1.8.56: Live Room leaderboard share image (host auto-share ready).
+     Rank 1/2/3 gold/silver/bronze badges, phir saare students rank order mein. */
+  function leaderboardImage(rows, meta) {
+    rows = rows || []; meta = meta || {};
+    var W = 1080, rowH = 92, H = 360 + Math.max(1, rows.length) * rowH + 130;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var c = cv.getContext('2d');
+    var g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#03151f'); g.addColorStop(0.55, '#062a38'); g.addColorStop(1, '#0284c7');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.textAlign = 'center'; c.fillStyle = '#6ee7b7';
+    c.font = 'bold 44px Arial,sans-serif'; c.fillText('NOVA TYPING', W / 2, 78);
+    c.fillStyle = '#ffffff'; c.font = 'bold 62px Arial,sans-serif';
+    c.fillText('🏆 Live Room Leaderboard', W / 2, 152);
+    c.font = '36px Arial,sans-serif'; c.fillStyle = '#bae6fd';
+    c.fillText(String(meta.exam || '') + '  ·  ' + String(meta.date || ''), W / 2, 208);
+    c.font = '32px Arial,sans-serif';
+    c.fillText('Final Rank by Net WPM & Accuracy', W / 2, 256);
+    var badges = ['🥇 Rank 1 · Gold', '🥈 Rank 2 · Silver', '🥉 Rank 3 · Bronze'];
+    var fills = ['rgba(245,197,66,.92)', 'rgba(203,213,225,.92)', 'rgba(217,146,84,.92)'];
+    rows.forEach(function (p, i) {
+      var y = 300 + i * rowH;
+      c.fillStyle = i < 3 ? fills[i] : 'rgba(255,255,255,.10)';
+      c.beginPath();
+      if (c.roundRect) c.roundRect(56, y, W - 112, rowH - 14, 22); else c.rect(56, y, W - 112, rowH - 14);
+      c.fill();
+      c.textAlign = 'left'; c.fillStyle = i < 3 ? '#111827' : '#ffffff';
+      c.font = 'bold 30px Arial,sans-serif';
+      var label = i < 3 ? badges[i] : 'Rank ' + (i + 1);
+      c.fillText(label, 88, y + 52);
+      var name = String(p.name || 'Student');
+      c.font = 'bold 34px Arial,sans-serif';
+      while (name.length > 3 && c.measureText(name).width > 250) name = name.slice(0, -1);
+      c.fillText(name, 410, y + 40);
+      c.textAlign = 'right'; c.font = 'bold 36px Arial,sans-serif';
+      c.fillText((+p.netWpm || 0).toFixed(2) + ' WPM', W - 88, y + 38);
+      c.font = '28px Arial,sans-serif';
+      c.fillText('Gross ' + (+p.grossWpm || 0).toFixed(2) + ' · ' + (+p.accuracy || 0).toFixed(1) + '% · ' +
+        (p.qualified ? 'Qualified ✅' : 'Not Qualified'), W - 88, y + 70);
+    });
+    if (!rows.length) {
+      c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = '38px Arial,sans-serif';
+      c.fillText('Results aa rahe hain…', W / 2, 380);
+    }
+    c.textAlign = 'center'; c.fillStyle = '#6ee7b7'; c.font = 'bold 34px Arial,sans-serif';
+    c.fillText('Free practice: nova-typing.vercel.app', W / 2, H - 56);
+    return new Promise(function (res, rej) {
+      cv.toBlob(function (b) { b ? res(b) : rej(new Error('image')); }, 'image/png');
+    });
+  }
+
   global.NovaPdf = {
+    leaderboardImage: leaderboardImage,
     buildPdf: buildPdf, buildPdfAsync: buildPdfAsync,
     download: download, downloadAsync: downloadAsync, saveBlob: saveBlob,
     openBlob: openBlob, wrap: wrap,
